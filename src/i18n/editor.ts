@@ -136,6 +136,8 @@ registerBundle(defineBundle({
   'editor.sigLogoHeader': ['Logo no topo da mensagem', 'Logo at the top of the message', 'Logo en la parte superior'],
   'editor.sigNone': ['Esta conta ainda não tem assinatura.', 'This account has no signature yet.', 'Esta cuenta aún no tiene firma.'],
   'editor.sigCreate': ['Criar assinatura', 'Create signature', 'Crear firma'],
+  'editor.htmlMode': ['Modelo HTML — enviado como está', 'HTML template — sent as is', 'Plantilla HTML — se envía tal cual'],
+  'editor.editAsText': ['Editar como texto', 'Edit as text', 'Editar como texto'],
   'editor.removeBlock': ['Remover bloco', 'Remove block', 'Quitar bloque'],
 
   // Menu "/"

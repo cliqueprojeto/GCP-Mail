@@ -124,9 +124,32 @@ export const Meeting = atom('meeting', { data: 'data-meeting' }, 'data-meeting-b
 
 export const RawHtml = atom('rawHtml', { html: 'data-raw-html' }, 'data-raw-block', (dom, a, editor, getPos) => {
   const host = document.createElement('div');
-  shadowPaper(host, sanitize(a.html));
-  dom.append(host, removeButton(editor, getPos, tr('editor.removeBlock')));
-}, 'ed-atom-paper');
+  const styles = (a.html.match(/<style[^>]*>[\s\S]*?<\/style>/gi) ?? []).join('');
+  const body = a.html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? a.html;
+  shadowPaper(host, safeCss(styles) + sanitize(body));
+  const bar = document.createElement('div');
+  bar.className = 'ed-raw-bar';
+  const label = document.createElement('span');
+  label.textContent = tr('editor.htmlMode');
+  const edit = document.createElement('button');
+  edit.type = 'button';
+  edit.className = 'ed-raw-edit';
+  edit.textContent = tr('editor.editAsText');
+  edit.addEventListener('mousedown', (e) => e.preventDefault());
+  edit.addEventListener('click', () => {
+    const pos = getPos();
+    if (typeof pos !== 'number') return;
+    const node = editor.state.doc.nodeAt(pos);
+    if (node) editor.chain().focus().insertContentAt({ from: pos, to: pos + node.nodeSize }, sanitize(body)).run();
+  });
+  bar.append(label, edit);
+  dom.append(bar, host, removeButton(editor, getPos, tr('editor.removeBlock')));
+}, 'ed-atom-paper ed-raw');
+
+/** CSS de modelos próprios: mantém só blocos <style>, sem @import nem expressões perigosas. */
+export function safeCss(styles: string): string {
+  return styles.replace(/@import[^;]*;/gi, '').replace(/expression\s*\(/gi, '(').replace(/javascript:/gi, '').replace(/<\/?(?!style)[a-z][^>]*>/gi, '');
+}
 
 export const SignatureNode = atom('signature', { html: 'data-html', logo: 'data-logo', logoWidth: 'data-logo-width', placement: 'data-placement', accountId: 'data-account' }, 'data-signature', (dom, a, editor, getPos) => {
   const body = document.createElement('div');

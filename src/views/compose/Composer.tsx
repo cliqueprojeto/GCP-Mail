@@ -320,7 +320,11 @@ function ComposerInner({ init }: { init: ComposerInit }) {
         let rCc: Recipient[] = init.cc ? tokenize(init.cc) : [];
         const rBcc: Recipient[] = init.bcc ? tokenize(init.bcc) : [];
         let subj = init.subject ?? '';
-        editor.commands.setContent(init.html ? sanitize(init.html) : '<p></p>');
+        if (init.html && /<html|<body|<table/i.test(init.html)) {
+          // modelo completo (ex.: campanha): preservado como bloco HTML, com opção de editar como texto
+          editor.commands.setContent('<p></p>');
+          editor.commands.insertContentAt(0, { type: 'rawHtml', attrs: { html: init.html } });
+        } else editor.commands.setContent(init.html ? sanitize(init.html) : '<p></p>');
         if (src) {
           const fromOwn = own.has(src.from.email.toLowerCase());
           if (init.mode === 'reply') rTo = fromOwn ? notOwn(src.to) : [{ name: src.from.name, email: src.from.email }];
@@ -468,7 +472,7 @@ function ComposerInner({ init }: { init: ComposerInit }) {
   // ---------- ações das ferramentas e do menu "/"
   const insertTemplate = (e: Editor, tpl: EmailTemplate, atStart = false) => {
     const raw = tpl.html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? tpl.html;
-    const content = tpl.kind === 'campaign' ? { type: 'rawHtml', attrs: { html: raw } } : sanitize(raw);
+    const content = tpl.kind === 'campaign' || /<table/i.test(raw) ? { type: 'rawHtml', attrs: { html: tpl.html } } : sanitize(raw);
     if (atStart) e.chain().insertContentAt(0, content).run();
     else e.chain().focus().insertContent(content).run();
   };
