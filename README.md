@@ -1,55 +1,87 @@
-# GCP-Mail
+<p align="center"><img src="public/icon.svg" width="112" alt="GCP-Mail"></p>
 
-Cliente de e-mail nativo da Gestão Cultural Pro para organizar contas, conversar e ligar mensagens pelo contexto. A versão 0.1 prioriza Omarchy e distribuições compatíveis com Arch Linux x86_64.
+<h1 align="center">GCP-Mail</h1>
 
-![Caixa de entrada do GCP-Mail no tema Gestão Cultural Pro](docs/screenshots/caixa.webp)
+<p align="center"><strong>Cliente de e-mail premium da Gestão Cultural Pro</strong><br>
+Várias contas em uma caixa unificada, Neuro Mails para ligar conversas, editor com “/”, IA embarcada, calendário, contatos e mail marketing.<br>
+Linux · Windows · Android — Português, English, Español</p>
 
-## Instalar no Omarchy
+<p align="center">
+  <a href="https://github.com/cliqueprojeto/CGP-Mail/releases/latest">Baixar a última versão</a> ·
+  <a href="docs/release-notes.md">Notas de versão</a> ·
+  <a href="docs/conectar-contas.md">Como conectar sua conta</a> ·
+  <a href="#apoie-o-projeto">Apoie o projeto</a>
+</p>
 
-1. Baixe o arquivo `gcp-mail-0.1.0-1-x86_64.pkg.tar.zst` na prévia do projeto. [Versões e downloads](https://github.com/cliqueprojeto/CGP-Mail/releases).
-2. Dê dois cliques no arquivo no gerenciador de arquivos quando a associação com o instalador local de pacotes Arch estiver ativa. Confirme a instalação na janela do sistema.
-3. Abra **GCP-Mail** no menu de aplicativos. O assistente inicial oferece aparência, idioma, agrupamento, caixas e conexão de contas. A demonstração usa dados fictícios e está disponível sem credenciais.
+![Caixa de entrada do GCP-Mail](docs/screenshots/caixa.png)
 
-Em instalações sem associação de arquivo, use `sudo pacman -U ./gcp-mail-0.1.0-1-x86_64.pkg.tar.zst`.
+## Instalar com dois cliques
 
-## O que você pode usar
+| Sistema | Arquivo na [release](https://github.com/cliqueprojeto/CGP-Mail/releases/latest) | Como instalar |
+| --- | --- | --- |
+| Arch Linux, Manjaro, BigLinux, Omarchy | `gcp-mail-x.y.z-1-x86_64.pkg.tar.zst` | Dois cliques no arquivo (instalador de pacotes) ou `sudo pacman -U gcp-mail-*.pkg.tar.zst` |
+| Ubuntu, Debian, Mint, Pop!_OS | `GCP-Mail_x.y.z_amd64.deb` | Dois cliques no arquivo ou `sudo apt install ./GCP-Mail_*.deb` |
+| Fedora, openSUSE | `GCP-Mail-x.y.z-1.x86_64.rpm` | Dois cliques no arquivo ou `sudo dnf install ./GCP-Mail-*.rpm` |
+| Qualquer Linux | `GCP-Mail_x.y.z_amd64.AppImage` | Torne executável e abra |
+| Windows 10/11 | `GCP-Mail_x.y.z_x64-setup.exe` ou `.msi` | Dois cliques no instalador |
+| Android | `GCP-Mail_x.y.z_android.apk` | Abra o arquivo no celular e permita a instalação |
 
-- **Contas e espaços.** Conecte várias contas por sessão. Alterne entre a caixa unificada, um provedor, uma conta e espaços nomeados com as contas de cada projeto. O editor exibe a conta remetente.
-- **Organização.** Agrupe por conversa ou veja mensagens individuais. Use busca, categorias, favoritos, arquivo local, adiamento e tags. Para buscar por uma tag, use `tag:nome`.
-- **Neuro Mails.** Salve mensagens como nós, crie sinapses pelo painel da rede ou com Shift + arrastar, selecione uma mensagem e abra-a com duplo clique. O leitor também abre as mensagens ligadas.
-- **Editor.** Digite `/` no início de uma linha para inserir títulos, listas, checklist, citação, divisor, link, código, assinatura e modelos. A prévia usa o mesmo HTML enviado com uma alternativa em texto simples.
-- **IA configurável.** Use um serviço compatível com Chat Completions por HTTPS ou em localhost. Teste a conexão, salve o histórico local da conversa e extraia tarefas ou sugira tags a partir de um e-mail. Selecione um trecho no editor e use **Ajustar seleção com IA** para revisar antes de aplicar.
-- **Envios programados.** Agende uma mensagem para endereços avulsos ou um segmento. O app precisa estar aberto e a conta conectada. A fila acompanha a resposta SMTP por destinatário e registra resultados incertos para revisão manual.
-- **Aparência.** Tema Gestão Cultural Pro com violeta e Inter quando disponível, além de Sistema, Claro, Escuro e Retrô. Português, inglês e espanhol.
+Nenhum instalador extra é necessário. O app verifica novas versões no GitHub (ao abrir, semanalmente, mensalmente ou nunca — você escolhe em **Configurações → Atualizações**).
 
-![Rede interativa Neuro Mails com uma mensagem selecionada](docs/screenshots/neuro-mails.webp)
+## O que você encontra
 
-## Conexão e dados
+**Contas prontas com ícones.** Gmail, Outlook/Hotmail, Microsoft 365, Yahoo, iCloud, Zoho, Proton Bridge, UOL, BOL, Terra, Locaweb, Hostinger, KingHost, GMX, AOL, Yandex, Fastmail, IMAP ou POP3 próprio. Digite o e-mail e o GCP-Mail detecta os servidores. O teste mostra cada etapa (servidor, TLS, login, pastas, envio) e explica o que fazer quando algo falha.
 
-A prévia carrega até 30 mensagens recentes de cada conta conectada. A leitura IMAP usa `EXAMINE` e `BODY.PEEK`. A leitura POP3 mantém as mensagens no servidor. Favoritos, arquivo, tags, adiamento e sinapses são locais. A senha da conta e a chave de IA ficam na sessão. Rascunhos, espaços, histórico de IA, fila de envios e cópias das mensagens salvas no Neuro Mails ficam no armazenamento local da aplicação.
+**Caixa de entrada organizada.** Caixa unificada, espaços por projeto, categorias configuráveis no estilo Gmail, regras e filtros, marcadores com cor e ícone, favoritos, adiamento com data e hora, conversas agrupadas, busca com operadores (`from:`, `subject:`, `tag:`, `has:attachment`, `is:unread`) e atalhos de teclado.
 
-Use os perfis Gmail e Yahoo com uma senha de app, quando o provedor permitir. O perfil manual aceita IMAP ou POP3 com TLS e SMTP com TLS implícito ou STARTTLS. A tela de Microsoft Outlook informa a dependência de OAuth, que será entregue em versão posterior. As integrações foram exercitadas com serviços de teste locais. [Google](https://support.google.com/mail/answer/185833) · [Microsoft](https://learn.microsoft.com/en-us/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth).
+**Neuro Mails.** Um ambiente em rede para os seus e-mails: busque, selecione um ou vários e crie sinapses. Cada nó mostra remetente, endereço, assunto, data e conta. Grupos por conversa, remetente, domínio ou marcador exibem contadores que se atualizam sozinhos.
 
-## Continuar o desenvolvimento
+![Neuro Mails](docs/screenshots/neuro.png)
+
+**Editor com “/”.** Títulos, listas, checklist, destaques, tabelas, imagens, botões, colunas, enquetes, reuniões, variáveis, modelos e IA. Selecione um trecho para reescrever, traduzir ou mudar o tom. Assinatura por conta com logo, desfazer envio, agendamento e prévia no celular.
+
+**Mail marketing embutido.** Construtor de templates por blocos no estilo Mailchimp/Brevo, galeria de modelos para produção cultural, campanhas por segmento com personalização, descadastro, envio com ritmo controlado e relatório.
+
+![Construtor de templates](docs/screenshots/templates.png)
+
+**IA com a sua chave.** Claude, OpenAI, Gemini, OpenRouter, Groq ou Ollama local. Resumo, tarefas, marcadores, classificação, respostas, tradução e um assistente que também age no app.
+
+**Calendário e contatos.** Mês, semana, dia e agenda; lembretes por notificação e por e-mail; convites `.ics`; calendários do Google/Outlook/iCloud por endereço ICS. Contatos coletados dos e-mails, importação/exportação CSV e vCard e segmentos.
+
+**Do seu jeito.** 38 temas — Gestão Cultural Pro, premium claros e escuros, paletas de editores no estilo Omarchy (Tokyo Night, Catppuccin, Gruvbox, Nord, Dracula…), retrôs (Fósforo CRT, Âmbar 1984, Synthwave, Clássico 95) — além de tema personalizado e acompanhamento do tema do sistema. O contraste do texto é calculado automaticamente em todos eles.
+
+**Seguro e seu.** Senhas no chaveiro do sistema, senha para abrir o app (digital no Android), backup criptografado para restaurar após formatar, imagens externas bloqueadas por padrão e leitura do servidor sem alterações até você agir.
+
+![Temas](docs/screenshots/temas.png)
+
+## Desenvolvimento
+
+Requisitos: Node 22, Rust estável e as dependências do Tauri 2 para o seu sistema ([guia](https://v2.tauri.app/start/prerequisites/)).
 
 ```sh
 git clone https://github.com/cliqueprojeto/CGP-Mail.git
 cd CGP-Mail
-./bin/build
-./build/gcp-mail
-./bin/test
-./bin/package
+npm install
+npm run tauri dev        # app nativo com recarga automática
+npm run dev              # só a interface no navegador, com dados de demonstração
+npm test                 # testes da interface (temas, contraste, ICS, blocos…)
+cd src-tauri && cargo test   # núcleo IMAP/SMTP/POP3 contra servidor TLS local
+npm run tauri build      # instaladores do seu sistema
 ```
 
-A compilação usa C++17, Qt 6.10 ou posterior e qmake6. Os testes locais também usam Python 3 e OpenSSL. O pacote Arch sai em `build/package/`. [Notas da versão](docs/release-notes.md) · [Referências e próximos marcos](docs/roadmap.md) · [Licença](LICENSE).
+Estrutura: `src/` interface (React + TypeScript), `src-tauri/` núcleo nativo (Rust: IMAP, POP3, SMTP, SQLite, cofre de senhas, IA, backup), `tracking/` endpoint opcional de métricas de campanhas, `packaging/arch/` pacote Arch. Releases são publicadas pelo GitHub Actions ao criar uma tag `vX.Y.Z`.
 
-| Tecla | Ação |
-| --- | --- |
-| Ctrl+N | Nova mensagem |
-| Ctrl+K | Buscar |
-| Ctrl+R | Atualizar as contas em exibição |
-| Ctrl+Shift+I | Ajustar a seleção com IA |
-| / | Inserir modelo ou elemento do editor |
-| F1 | Abrir atalhos |
+## Apoie o projeto
 
-Desenvolvido por Bruno Albertini. [Gestão Cultural Pro](https://gestaoculturalpro.com.br/).
+O GCP-Mail é gratuito e sem anúncios. Se ele ajuda no seu dia a dia, considere apoiar o desenvolvimento — também pelo menu **Apoie o projeto** dentro do app.
+
+- **PIX (Brasil):** abra o app em **Apoie o projeto** para ler o QR Code ou copiar o código.
+- **Stripe (internacional):** [donate.stripe.com/fZu4gzeBSfhbd7451F6Ri00](https://donate.stripe.com/fZu4gzeBSfhbd7451F6Ri00)
+
+## Licença
+
+Copyright © 2026 Bruno Albertini | Gestão Cultural Pro. Todos os direitos reservados. Veja [LICENSE](LICENSE).
+
+---
+
+Desenvolvido por **Bruno Albertini** | [Gestão Cultural Pro](https://gestaoculturalpro.com.br)

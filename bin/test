@@ -1,8 +1,0 @@
-#!/usr/bin/env sh
-set -eu
-root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-mkdir -p "$root/build/tests"
-cd "$root/build/tests"
-"${QMAKE:-qmake6}" "$root/tests/mail-tests.pro"
-make -j "${JOBS:-2}"
-python3 "$root/tests/tls-fixture.py" ./mail-tests

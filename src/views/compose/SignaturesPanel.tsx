@@ -1,0 +1,177 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import { Bold, Eye, ImagePlus, Italic, Link as LinkIcon, PenLine, Save, Signature as SignatureIcon, Trash2, Underline as UnderlineIcon } from 'lucide-react';
+import { useApp } from '../../store/app';
+import { useT, locales } from '../../i18n';
+import '../../i18n/editor';
+import { api } from '../../lib/api';
+import type { Signature } from '../../lib/types';
+import { Button, Card, Empty, Segmented } from '../../ui';
+import { ProviderIcon } from '../../ui/ProviderIcon';
+import { buildEmail, enc } from '../../lib/emailHtml';
+import { imageToPng, loadSignatures } from './signature';
+import { LinkDialog } from './dialogs';
+import './compose.css';
+
+const PRESETS = [{ w: 96, k: 'sig.small' }, { w: 144, k: 'sig.medium' }, { w: 216, k: 'sig.large' }];
+
+/** Editor de assinaturas por conta (incorporado em Configurações). */
+export function SignaturesPanel({ bare = false }: { bare?: boolean } = {}) {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  const accounts = useApp((s) => s.accounts);
+  const toast = useApp((s) => s.toast);
+  const [list, setList] = useState<Signature[]>([]);
+  const [accountId, setAccountId] = useState(accounts[0]?.id ?? '');
+  const [html, setHtml] = useState('');
+  const [logo, setLogo] = useState<string | undefined>();
+  const [width, setWidth] = useState(144);
+  const [placement, setPlacement] = useState<'signature' | 'header'>('signature');
+  const [pane, setPane] = useState<'edit' | 'preview'>('edit');
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const editor = useEditor({
+    extensions: [StarterKit.configure({ heading: false, codeBlock: false, blockquote: false, horizontalRule: false, link: { openOnClick: false, autolink: true } })],
+    content: '',
+    editorProps: { attributes: { class: 'cmp-prose sig-prose', 'aria-label': t('sig.text') } },
+    onUpdate: ({ editor: e }) => setHtml(e.isEmpty ? '' : e.getHTML()),
+  });
+  const st = useEditorState({ editor, selector: ({ editor: e }) => ({ bold: e?.isActive('bold') ?? false, italic: e?.isActive('italic') ?? false, underline: e?.isActive('underline') ?? false, link: e?.isActive('link') ?? false }) });
+
+  useEffect(() => { void loadSignatures().then(setList); }, []);
+  useEffect(() => { if (!accountId && accounts[0]) setAccountId(accounts[0].id); }, [accounts, accountId]);
+
+  // carrega a assinatura da conta selecionada
+  useEffect(() => {
+    if (!editor) return;
+    const sig = list.find((s) => s.accountId === accountId);
+    const h = sig?.html ?? '';
+    // adiado: no modo estrito o editor pode estar sendo recriado neste ciclo
+    const id = setTimeout(() => { try { if (!editor.isDestroyed) editor.commands.setContent(h || '<p></p>'); } catch { /* editor recriado */ } }, 0);
+    setHtml(h);
+    setLogo(sig?.logoDataUrl);
+    setWidth(sig?.logoWidth ?? 144);
+    setPlacement(sig?.logoPlacement ?? 'signature');
+    return () => clearTimeout(id);
+  }, [accountId, list, editor]);
+
+  const preview = useMemo(() => {
+    const date = new Date(Date.now() - 86400000).toLocaleString(locales[lang], { dateStyle: 'medium', timeStyle: 'short' });
+    const body = `<p>${t('sig.sampleBody')}</p>`
+      + `<div data-signature="" data-html="${enc(html)}" data-logo="${logo ?? ''}" data-logo-width="${width}" data-placement="${placement}"></div>`
+      + `<div data-quoted="reply" data-header="${enc(t('editor.quoteHeader', { d: date, n: 'Marina Costa', e: 'marina@exemplo.org' }))}" data-html="${enc(`<p>${t('sig.sampleQuote')}</p>`)}"></div>`;
+    return buildEmail(body, { preview: true }).html;
+  }, [html, logo, width, placement, lang, t]);
+
+  if (!accounts.length) return <Card title={t('sig.title')} subtitle={t('sig.sub')} icon={<SignatureIcon size={20} />}><Empty icon={<SignatureIcon size={26} />} title={t('sig.noAccounts')} /></Card>;
+
+  const save = async () => {
+    setSaving(true);
+    const existing = list.find((s) => s.accountId === accountId);
+    const doc: Signature = { id: existing?.id ?? `sig-${accountId}`, accountId, html, logoDataUrl: logo, logoWidth: width, logoPlacement: placement };
+    try {
+      await api.put('signatures', doc);
+      setList([...list.filter((s) => s.id !== doc.id), doc]);
+      toast(t('sig.saved'), 'success');
+    } catch (e) { toast(t('common.error', { e: String(e) }), 'error'); }
+    setSaving(false);
+  };
+  const remove = async () => {
+    const existing = list.find((s) => s.accountId === accountId);
+    if (existing) await api.remove('signatures', existing.id).catch(() => {});
+    setList(list.filter((s) => s.accountId !== accountId));
+    toast(t('sig.deleted'));
+  };
+  const importLogo = async (f: File) => {
+    try { setLogo(await imageToPng(f, 480)); } catch { toast(t('sig.badImage'), 'error'); }
+  };
+
+  const content = (
+    <>
+      <div className="sig-accounts" role="tablist">
+        {accounts.map((a) => (
+          <button key={a.id} type="button" role="tab" aria-selected={a.id === accountId} className={`sig-account ${a.id === accountId ? 'is-active' : ''}`} onClick={() => setAccountId(a.id)}>
+            <ProviderIcon id={a.provider} size={20} />
+            <span className="ellipsis">{a.email}</span>
+            {list.some((s) => s.accountId === a.id) && <span className="sig-dot" aria-hidden />}
+          </button>
+        ))}
+      </div>
+
+      <div className="sig-tabs">
+        <Segmented size="sm" value={pane} onChange={setPane} options={[{ value: 'edit', label: t('editor.edit'), icon: <PenLine size={14} /> }, { value: 'preview', label: t('editor.preview'), icon: <Eye size={14} /> }]} />
+      </div>
+
+      <div className="sig-grid" data-pane={pane}>
+        <div className="sig-edit">
+          <span className="field-label">{t('sig.text')}</span>
+          <div className="sig-editor">
+            <div className="sig-tb">
+              <button type="button" className={`tb-btn ${st?.bold ? 'is-active' : ''}`} aria-label={t('editor.tb.bold')} title={t('editor.tb.bold')} onMouseDown={(e) => e.preventDefault()} onClick={() => editor?.chain().focus().toggleBold().run()}><Bold size={15} /></button>
+              <button type="button" className={`tb-btn ${st?.italic ? 'is-active' : ''}`} aria-label={t('editor.tb.italic')} title={t('editor.tb.italic')} onMouseDown={(e) => e.preventDefault()} onClick={() => editor?.chain().focus().toggleItalic().run()}><Italic size={15} /></button>
+              <button type="button" className={`tb-btn ${st?.underline ? 'is-active' : ''}`} aria-label={t('editor.tb.underline')} title={t('editor.tb.underline')} onMouseDown={(e) => e.preventDefault()} onClick={() => editor?.chain().focus().toggleUnderline().run()}><UnderlineIcon size={15} /></button>
+              <button type="button" className={`tb-btn ${st?.link ? 'is-active' : ''}`} aria-label={t('editor.tb.link')} title={t('editor.tb.link')} onMouseDown={(e) => e.preventDefault()} onClick={() => setLinkOpen(true)}><LinkIcon size={15} /></button>
+            </div>
+            <EditorContent editor={editor} />
+            {!html && <div className="sig-placeholder" aria-hidden>{t('sig.placeholder')}</div>}
+          </div>
+
+          <span className="field-label">{t('sig.logo')}</span>
+          <div className="sig-logo-row">
+            <div className="sig-logo-box">{logo ? <img src={logo} alt="" style={{ width: Math.min(width, 120) }} /> : <ImagePlus size={22} />}</div>
+            <div className="col grow">
+              <div className="row wrap">
+                <Button size="sm" icon={<ImagePlus size={15} />} onClick={() => fileRef.current?.click()}>{logo ? t('sig.replaceLogo') : t('sig.importLogo')}</Button>
+                {logo && <Button size="sm" variant="ghost" icon={<Trash2 size={15} />} onClick={() => setLogo(undefined)}>{t('sig.removeLogo')}</Button>}
+              </div>
+              <span className="field-hint">{t('sig.logoHint')}</span>
+            </div>
+          </div>
+          {logo && (
+            <>
+              <div className="field">
+                <span className="field-label">{t('sig.size')} · {width}px</span>
+                <div className="row wrap">
+                  <Segmented size="sm" value={String(PRESETS.find((p) => p.w === width)?.w ?? '')} onChange={(v) => setWidth(Number(v))} options={PRESETS.map((p) => ({ value: String(p.w), label: `${t(p.k)} · ${p.w}` }))} />
+                  <input type="range" min={48} max={240} step={4} value={width} onChange={(e) => setWidth(Number(e.target.value))} aria-label={t('sig.size')} className="grow" />
+                </div>
+              </div>
+              <div className="field">
+                <span className="field-label">{t('sig.placement')}</span>
+                <Segmented size="sm" value={placement} onChange={setPlacement} options={[{ value: 'signature', label: t('sig.inSignature') }, { value: 'header', label: t('sig.inHeader') }]} />
+              </div>
+            </>
+          )}
+          <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importLogo(f); }} />
+        </div>
+
+        <div className="sig-preview">
+          <span className="field-label"><Eye size={14} /> {t('sig.preview')}</span>
+          <iframe title={t('sig.preview')} sandbox="" srcDoc={preview} className="sig-frame" />
+        </div>
+      </div>
+
+      <div className="sig-actions">
+        <Button variant="ghost" icon={<Trash2 size={15} />} onClick={() => void remove()} disabled={!list.some((s) => s.accountId === accountId)}>{t('common.delete')}</Button>
+        <span className="grow" />
+        <Button variant="primary" icon={<Save size={15} />} loading={saving} onClick={() => void save()}>{t('common.save')}</Button>
+      </div>
+
+      {linkOpen && editor && (
+        <LinkDialog initial={{ url: editor.getAttributes('link').href ?? '', text: '', hasText: !editor.state.selection.empty || editor.isActive('link') }} onClose={() => setLinkOpen(false)}
+          onRemove={editor.isActive('link') ? () => { editor.chain().focus().extendMarkRange('link').unsetLink().run(); setLinkOpen(false); } : undefined}
+          onSubmit={(url, text) => {
+            if (editor.state.selection.empty && !editor.isActive('link')) editor.chain().focus().insertContent({ type: 'text', text: text || url, marks: [{ type: 'link', attrs: { href: url } }] }).run();
+            else editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
+            setLinkOpen(false);
+          }} />
+      )}
+    </>
+  );
+  return bare
+    ? <div className="sig-panel">{content}</div>
+    : <Card title={t('sig.title')} subtitle={t('sig.sub')} icon={<SignatureIcon size={20} />} className="sig-panel">{content}</Card>;
+}

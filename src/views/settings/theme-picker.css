@@ -1,0 +1,19 @@
+.theme-picker { display: flex; flex-direction: column; gap: 18px; }
+.tp-group { display: flex; flex-direction: column; gap: 8px; }
+.tp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; }
+.tp-card { position: relative; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 12px 0 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); border-radius: var(--radius-sm); cursor: pointer; font-weight: 600; font-size: 13px; text-align: left; transition: border-color .15s, background .15s; }
+.tp-card:hover { border-color: var(--border-strong); background: var(--hover); }
+.tp-card.is-active { border-color: var(--accent-text); background: var(--accent-soft); color: var(--accent-soft-text); box-shadow: 0 0 0 1px var(--accent-text) inset; }
+.tp-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-check { color: var(--accent-soft-text); flex: none; }
+.tp-swatch { width: 34px; height: 30px; border-radius: 8px; border: 1px solid; display: inline-flex; align-items: center; justify-content: center; gap: 3px; flex: none; }
+.tp-swatch i { width: 4px; height: 15px; border-radius: 3px; display: block; }
+.tp-system { background: linear-gradient(135deg, #ffffff 0 50%, #111 50% 100%); border-color: var(--border); color: #888; }
+.tp-extra { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.tp-extra p { margin: 0; font-size: 13px; }
+.tp-extra-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+.tp-extra-row > .field { flex: 1; min-width: 200px; }
+.tp-color { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.tp-preview { display: inline-flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); }
+.tp-preview-text { color: var(--text); font-weight: 700; }
+.tp-preview-btn { background: var(--accent); color: var(--accent-fg); padding: 4px 12px; border-radius: 6px; font-weight: 700; font-size: 12px; }

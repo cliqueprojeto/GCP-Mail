@@ -1,0 +1,824 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { EditorContent, useEditor, type Editor } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import Image from '@tiptap/extension-image';
+import TaskList from '@tiptap/extension-task-list';
+import TaskItem from '@tiptap/extension-task-item';
+import Placeholder from '@tiptap/extension-placeholder';
+import TextAlign from '@tiptap/extension-text-align';
+import Highlight from '@tiptap/extension-highlight';
+import { Color, TextStyle } from '@tiptap/extension-text-style';
+import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
+import {
+  CalendarClock, ChevronDown, ChevronUp, Clock, Eye, File as FileIcon, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Forward,
+  Mail, Maximize2, Minimize2, Minus, Monitor, PenLine, Reply, ReplyAll, Send, Smartphone, Sparkles, Trash2, TriangleExclamationPoint, Upload, X,
+} from 'lucide-react';
+import { useApp, type ComposerInit } from '../../store/app';
+import { locales, translate, useT } from '../../i18n';
+import '../../i18n/editor';
+import { api } from '../../lib/api';
+import { aiRun, htmlToText, type AiAction } from '../../lib/ai';
+import { buildEmail, dec, enc, sanitize } from '../../lib/emailHtml';
+import { scheduleMail } from '../../lib/scheduler';
+import type { Contact, Draft, EmailTemplate, MessageFull, OutgoingAttachment, OutgoingMail, Signature } from '../../lib/types';
+import { Button, IconButton, Menu, Modal, Segmented, Spinner, type MenuItem } from '../../ui';
+import { ProviderIcon } from '../../ui/ProviderIcon';
+import {
+  Callout, Column, Columns, EmailButton, MentionCommand, Meeting, Poll, Quoted, RawHtml, SignatureNode, SlashCommand,
+  setMentionHandler, setMentionSource, setSlashSource,
+} from './extensions';
+import { buildSlashItems, type SlashAction } from './slashItems';
+import { MentionMenu, SlashMenu } from './SuggestionMenu';
+import { RecipientField, tokenize, type Recipient } from './RecipientField';
+import { SelectionBubble, Toolbar, AI_ACTIONS, aiActionLabelKey, type ToolAction } from './Toolbar';
+import {
+  AiPromptDialog, AiResultDialog, ButtonDialog, EmojiDialog, LinkDialog, MeetingDialog, PollDialog, ScheduleDialog, ScheduledListDialog, TemplateDialog,
+  type AiResultState,
+} from './dialogs';
+import { applySignature, fileToBase64, imageForEmail, loadSignatures, signatureFor } from './signature';
+import './compose.css';
+
+type T = (k: string, v?: Record<string, string | number>) => string;
+const tNow: T = (k, v) => translate(useApp.getState().lang, k, v);
+
+interface LocalAttachment extends OutgoingAttachment { id: string; size: number }
+
+/** Anexos não persistem no rascunho (podem ser grandes); ficam em memória durante a sessão. */
+const draftAttachments = new Map<string, LocalAttachment[]>();
+const MAX_TOTAL = 25 * 1024 * 1024;
+
+const fmtSize = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`);
+const addrStr = (list: Recipient[]) => list.filter((r) => !r.invalid).map((r) => (r.name ? `${r.name} <${r.email}>` : r.email)).join(', ');
+const toAddr = (list: Recipient[]) => list.filter((r) => !r.invalid).map((r) => ({ name: r.name, email: r.email }));
+
+function mimeIcon(mime: string) {
+  if (mime.startsWith('image/')) return <FileImage size={16} />;
+  if (mime.startsWith('video/')) return <FileVideo size={16} />;
+  if (mime.startsWith('audio/')) return <FileAudio size={16} />;
+  if (/zip|rar|7z|tar|gzip/.test(mime)) return <FileArchive size={16} />;
+  if (/sheet|excel|csv/.test(mime)) return <FileSpreadsheet size={16} />;
+  if (/pdf|word|document|text/.test(mime)) return <FileText size={16} />;
+  return <FileIcon size={16} />;
+}
+
+export function sendErrorText(code?: string, detail?: string): string {
+  const known = ['auth-failed', 'app-password-required', 'oauth-required', 'tls', 'timeout', 'dns', 'refused'];
+  if (code && known.includes(code)) return tNow(`editor.err.${code}`);
+  return tNow('editor.err.unknown', { d: detail || code || '?' });
+}
+
+async function rememberContacts(list: { name?: string; email: string }[]) {
+  try {
+    const contacts = await api.list<Contact>('contacts');
+    const now = new Date().toISOString();
+    for (const [i, r] of list.entries()) {
+      const found = contacts.find((c) => c.email.toLowerCase() === r.email.toLowerCase());
+      if (found) await api.put('contacts', { ...found, name: found.name || r.name || '', count: (found.count ?? 0) + 1, lastContact: now });
+      else await api.put<Contact>('contacts', { id: `c-${Date.now().toString(36)}-${i}`, name: r.name || r.email.split('@')[0], email: r.email, tags: [], source: 'mail', createdAt: now, lastContact: now, count: 1 });
+    }
+  } catch { /* contatos são opcionais */ }
+}
+
+/** Envio com janela de "Desfazer". Fica fora do componente porque o editor fecha antes. */
+function dispatchSend(mail: OutgoingMail, draftId: string, mode: ComposerInit['mode']) {
+  const st = useApp.getState();
+  const secs = Math.max(0, st.settings.undoSendSeconds ?? 5);
+  let canceled = false;
+  const reopen = () => { if (!useApp.getState().composer) useApp.getState().openComposer({ mode, draftId }); };
+  const go = async () => {
+    if (canceled) return;
+    try {
+      const res = await api.send(mail);
+      if (res.ok) {
+        useApp.getState().toast(tNow('editor.sent'), 'success');
+        draftAttachments.delete(draftId);
+        await api.remove('drafts', draftId).catch(() => {});
+        void rememberContacts([...mail.to, ...(mail.cc ?? []), ...(mail.bcc ?? [])]);
+        useApp.getState().refresh();
+      } else {
+        useApp.getState().toast(sendErrorText(res.errorCode, res.errorDetail), 'error');
+        reopen();
+      }
+    } catch (e) {
+      useApp.getState().toast(sendErrorText('unknown', String(e)), 'error');
+      reopen();
+    }
+  };
+  if (secs > 0) {
+    st.toast(tNow('editor.sendingIn', { s: secs }), 'info', {
+      label: tNow('common.undo'),
+      run: () => { canceled = true; useApp.getState().toast(tNow('editor.sendCanceled')); reopen(); },
+    });
+    setTimeout(() => { void go(); }, secs * 1000);
+  } else void go();
+}
+
+const RE_PREFIX = /^\s*((re|res|aw|sv)\s*:\s*)+/i;
+const FWD_PREFIX = /^\s*((fwd?|enc|rv|tr|wg)\s*:\s*)+/i;
+
+function textToHtml(s: string): string {
+  if (/<\/?(p|h[1-6]|ul|ol|li|strong|em|br|a|table|div)\b/i.test(s)) {
+    const body = s.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? s;
+    return sanitize(body.replace(/^```(html)?|```$/g, ''));
+  }
+  const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return s.trim().split(/\n{2,}/).map((block) => {
+    const lines = block.split('\n');
+    if (lines.every((l) => /^\s*[-*•]\s+/.test(l))) return `<ul>${lines.map((l) => `<li><p>${esc(l.replace(/^\s*[-*•]\s+/, ''))}</p></li>`).join('')}</ul>`;
+    if (lines.every((l) => /^\s*\d+[.)]\s+/.test(l))) return `<ol>${lines.map((l) => `<li><p>${esc(l.replace(/^\s*\d+[.)]\s+/, ''))}</p></li>`).join('')}</ol>`;
+    return `<p>${lines.map(esc).join('<br>')}</p>`;
+  }).join('');
+}
+
+/** Faixa do conteúdo do usuário (antes da assinatura/citação). */
+function userRange(editor: Editor): { from: number; to: number } {
+  let end = editor.state.doc.content.size;
+  editor.state.doc.forEach((node, offset) => {
+    if ((node.type.name === 'signature' || node.type.name === 'quoted') && offset < end) end = offset;
+  });
+  return { from: 0, to: end };
+}
+
+const keyOf = new WeakMap<object, number>();
+let keySeq = 0;
+
+export default function Composer() {
+  const init = useApp((s) => s.composer);
+  if (!init) return null;
+  if (!keyOf.has(init)) keyOf.set(init, ++keySeq);
+  return <ComposerInner key={keyOf.get(init)} init={init} />;
+}
+
+type Dialog =
+  | { kind: 'link' } | { kind: 'button' } | { kind: 'poll' } | { kind: 'meeting' } | { kind: 'emoji' } | { kind: 'template' }
+  | { kind: 'aiWrite' } | { kind: 'aiTemplate' } | { kind: 'schedule' } | { kind: 'scheduled' } | { kind: 'close' } | { kind: 'noSubject'; schedule?: Date } | null;
+
+function ComposerInner({ init }: { init: ComposerInit }) {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  const accounts = useApp((s) => s.accounts);
+  const settings = useApp((s) => s.settings);
+  const close = useApp((s) => s.closeComposer);
+  const toast = useApp((s) => s.toast);
+
+  const draftId = useRef(init.draftId ?? `d-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`).current;
+  const [accountId, setAccountId] = useState<string | undefined>(init.source?.accountId ?? init.accountId ?? settings.defaultAccountId ?? accounts[0]?.id);
+  const [to, setTo] = useState<Recipient[]>([]);
+  const [cc, setCc] = useState<Recipient[]>([]);
+  const [bcc, setBcc] = useState<Recipient[]>([]);
+  const [showCc, setShowCc] = useState(false);
+  const [showBcc, setShowBcc] = useState(false);
+  const [subject, setSubject] = useState('');
+  const [attachments, setAttachments] = useState<LocalAttachment[]>(() => draftAttachments.get(draftId) ?? []);
+  const [win, setWin] = useState<'normal' | 'min' | 'max'>('normal');
+  const [tab, setTab] = useState<'edit' | 'desktop' | 'mobile' | 'text'>('edit');
+  const [sigs, setSigs] = useState<Signature[]>([]);
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [ai, setAi] = useState<(AiResultState & { scope: 'selection' | 'doc'; from: number; to: number }) | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [suggestions, setSuggestions] = useState<Recipient[]>([]);
+  const [ready, setReady] = useState(false);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const [loadingFwd, setLoadingFwd] = useState(false);
+  const [mode, setMode] = useState(init.mode);
+  const refs = useRef<{ inReplyTo?: string; references?: string[]; sourceId?: string }>({});
+  const dirty = useRef(false);
+  const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const imageInput = useRef<HTMLInputElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const actionRef = useRef<(a: SlashAction, e: Editor) => void>(() => {});
+  const suggestionsRef = useRef<Recipient[]>([]);
+  suggestionsRef.current = suggestions;
+  const account = accounts.find((a) => a.id === accountId);
+
+  const editor = useEditor({
+    extensions: [
+      StarterKit.configure({ link: { openOnClick: false, autolink: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' } } }),
+      Image.configure({ allowBase64: true }),
+      TaskList, TaskItem.configure({ nested: true }),
+      Placeholder.configure({ placeholder: () => translate(useApp.getState().lang, 'editor.placeholder') }),
+      TextAlign.configure({ types: ['heading', 'paragraph'] }),
+      Highlight.configure({ multicolor: true }),
+      TextStyle, Color,
+      Table.configure({ resizable: false }), TableRow, TableHeader, TableCell,
+      Callout, Columns, Column, EmailButton, Poll, Meeting, RawHtml, SignatureNode, Quoted,
+      SlashCommand, MentionCommand,
+    ],
+    content: '',
+    onUpdate: () => markDirty(),
+    editorProps: {
+      attributes: { class: 'cmp-prose', spellcheck: 'true' },
+      handleDrop: (_view, event) => {
+        const files = Array.from((event as DragEvent).dataTransfer?.files ?? []);
+        if (!files.length) return false;
+        event.preventDefault();
+        setDragOver(false);
+        void addFiles(files);
+        return true;
+      },
+      handlePaste: (_view, event) => {
+        const files = Array.from(event.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
+        if (!files.length) return false;
+        event.preventDefault();
+        for (const f of files) void imageForEmail(f).then((src) => editorRef.current?.chain().focus().setImage({ src }).run());
+        return true;
+      },
+    },
+  });
+  const editorRef = useRef<Editor | null>(null);
+  editorRef.current = editor;
+
+  // ---------- rascunho
+  const hasContent = useCallback(() => {
+    const text = editorRef.current?.getText().trim() ?? '';
+    return !!(to.length || cc.length || bcc.length || subject.trim() || text || attachments.length);
+  }, [to, cc, bcc, subject, attachments]);
+
+  const stateRef = useRef({ to, cc, bcc, subject, accountId, attachments, mode });
+  stateRef.current = { to, cc, bcc, subject, accountId, attachments, mode };
+
+  const saveDraft = useCallback(async (force = false) => {
+    const e = editorRef.current;
+    if (!e) return;
+    const s = stateRef.current;
+    if (!force && !dirty.current) return;
+    const empty = !(s.to.length || s.cc.length || s.bcc.length || s.subject.trim() || e.getText().trim() || s.attachments.length);
+    if (empty && !force) return;
+    draftAttachments.set(draftId, s.attachments);
+    const draft: Draft = {
+      id: draftId, accountId: s.accountId, to: addrStr(s.to), cc: addrStr(s.cc), bcc: addrStr(s.bcc), subject: s.subject, html: e.getHTML(),
+      mode: s.mode, sourceId: refs.current.sourceId, updatedAt: new Date().toISOString(), inReplyTo: refs.current.inReplyTo, references: refs.current.references,
+    };
+    try { await api.put('drafts', draft); dirty.current = false; setSavedAt(new Date()); } catch { /* tenta de novo depois */ }
+  }, [draftId]);
+
+  const markDirty = useCallback(() => {
+    if (!readyRef.current) return;
+    dirty.current = true;
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => { void saveDraft(); }, 3000);
+  }, [saveDraft]);
+  const readyRef = useRef(false);
+  readyRef.current = ready;
+  useEffect(() => { markDirty(); }, [to, cc, bcc, subject, accountId, attachments, markDirty]);
+  useEffect(() => () => clearTimeout(saveTimer.current), []);
+
+  // ---------- sugestões de destinatários
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const map = new Map<string, Recipient>();
+      try { for (const c of await api.list<Contact>('contacts')) if (!c.unsubscribed) map.set(c.email.toLowerCase(), { name: c.name, email: c.email }); } catch { /* */ }
+      try {
+        const own = new Set(useApp.getState().accounts.map((a) => a.email.toLowerCase()));
+        for (const m of await api.query({ folderRole: 'all', limit: 300 })) {
+          for (const a of [m.from, ...m.to, ...(m.cc ?? [])]) {
+            const k = a.email.toLowerCase();
+            if (!own.has(k) && !map.has(k) && !/no-?reply|naoresponda|nao-responda|mailer-daemon/i.test(k)) map.set(k, { name: a.name, email: a.email });
+          }
+        }
+      } catch { /* */ }
+      if (alive) setSuggestions([...map.values()]);
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  // ---------- integração com os menus "/" e "@"
+  useEffect(() => {
+    setSlashSource(() => buildSlashItems((a, e) => actionRef.current(a, e)));
+    setMentionSource(() => suggestionsRef.current.map((r) => ({ name: r.name ?? '', email: r.email })));
+    setMentionHandler((m) => setTo((cur) => (cur.some((r) => r.email.toLowerCase() === m.email.toLowerCase()) ? cur : [...cur, { name: m.name, email: m.email }])));
+  }, []);
+
+  // ---------- inicialização
+  useEffect(() => {
+    if (!editor) return;
+    let alive = true;
+    (async () => {
+      const sigList = await loadSignatures();
+      if (!alive) return;
+      setSigs(sigList);
+      const own = new Set(accounts.map((a) => a.email.toLowerCase()));
+      const notOwn = (l: { name?: string; email: string }[]) => l.filter((a) => !own.has(a.email.toLowerCase())).map((a) => ({ name: a.name, email: a.email }));
+      if (init.draftId) {
+        const d = await api.get<Draft>('drafts', init.draftId).catch(() => null);
+        if (d) {
+          if (d.accountId) setAccountId(d.accountId);
+          setTo(tokenize(d.to ?? '')); setCc(tokenize(d.cc ?? '')); setBcc(tokenize(d.bcc ?? ''));
+          if (d.cc) setShowCc(true);
+          if (d.bcc) setShowBcc(true);
+          setSubject(d.subject ?? '');
+          setMode(d.mode ?? init.mode);
+          refs.current = { inReplyTo: d.inReplyTo as string | undefined, references: d.references as string[] | undefined, sourceId: d.sourceId };
+          editor.commands.setContent(d.html || '<p></p>');
+        }
+      } else {
+        const src = init.source;
+        const acc = src?.accountId ?? init.accountId ?? settings.defaultAccountId ?? accounts[0]?.id;
+        let rTo: Recipient[] = init.to ? tokenize(init.to) : [];
+        let rCc: Recipient[] = init.cc ? tokenize(init.cc) : [];
+        const rBcc: Recipient[] = init.bcc ? tokenize(init.bcc) : [];
+        let subj = init.subject ?? '';
+        editor.commands.setContent(init.html ? sanitize(init.html) : '<p></p>');
+        if (src) {
+          const fromOwn = own.has(src.from.email.toLowerCase());
+          if (init.mode === 'reply') rTo = fromOwn ? notOwn(src.to) : [{ name: src.from.name, email: src.from.email }];
+          else if (init.mode === 'replyAll') {
+            rTo = fromOwn ? notOwn(src.to) : [{ name: src.from.name, email: src.from.email }, ...notOwn(src.to)];
+            rCc = notOwn(src.cc ?? []);
+          }
+          const base = src.subject || '';
+          if (init.mode === 'forward') subj = FWD_PREFIX.test(base) ? base : `${t('editor.prefix.fwd')} ${base}`;
+          else subj = RE_PREFIX.test(base) ? base : `${t('editor.prefix.re')} ${base}`;
+          if (init.mode !== 'forward') {
+            refs.current.inReplyTo = src.messageId;
+            refs.current.references = [...(src.references ?? []), ...(src.messageId ? [src.messageId] : [])];
+          }
+          refs.current.sourceId = src.id;
+          editor.commands.insertContentAt(editor.state.doc.content.size, quotedNode(src, init.mode, lang));
+          if (init.mode === 'forward' && src.attachments?.some((a) => !a.inline)) void loadForwardAttachments(src);
+        }
+        if (init.templateId) {
+          const tpl = await api.get<EmailTemplate>('templates', init.templateId).catch(() => null);
+          if (tpl) insertTemplate(editor, tpl, true);
+        }
+        setAccountId(acc);
+        setTo(rTo);
+        setCc(rCc);
+        if (rCc.length) setShowCc(true);
+        setBcc(rBcc);
+        if (rBcc.length) setShowBcc(true);
+        setSubject(subj);
+        applySignature(editor, signatureFor(sigList, acc));
+      }
+      setReady(true);
+      setTimeout(() => {
+        if (init.mode === 'forward' || (!init.draftId && !init.to && !init.bcc && init.mode === 'new')) document.querySelector<HTMLInputElement>('.composer .rcpt-input')?.focus();
+        else editor.commands.focus('start');
+      }, 60);
+    })();
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor]);
+
+  const loadForwardAttachments = async (src: MessageFull) => {
+    setLoadingFwd(true);
+    const out: LocalAttachment[] = [];
+    for (const a of src.attachments.filter((x) => !x.inline)) {
+      try { out.push({ id: `fa-${a.index}`, filename: a.filename, mime: a.mime, data: await api.attachmentData(src.id, a.index), size: a.size }); } catch { /* ignora anexo ilegível */ }
+    }
+    setAttachments((cur) => [...cur, ...out]);
+    setLoadingFwd(false);
+  };
+
+  // ---------- troca de conta → troca assinatura
+  const changeAccount = (id: string) => {
+    setAccountId(id);
+    if (editor) applySignature(editor, signatureFor(sigs, id));
+  };
+
+  // ---------- anexos
+  const addFiles = async (files: File[]) => {
+    const out: LocalAttachment[] = [];
+    for (const f of files) out.push({ id: `a-${Date.now().toString(36)}-${out.length}`, filename: f.name, mime: f.type || 'application/octet-stream', data: await fileToBase64(f), size: f.size });
+    setAttachments((cur) => {
+      const next = [...cur, ...out];
+      const total = next.reduce((s, a) => s + a.size, 0);
+      if (total > MAX_TOTAL) toast(t('editor.tooBig', { s: fmtSize(total) }), 'error');
+      return next;
+    });
+  };
+  const totalSize = attachments.reduce((s, a) => s + a.size, 0);
+
+  // ---------- IA
+  const aiFail = (e: unknown) => {
+    const msg = e instanceof Error ? e.message : String(e);
+    setAiBusy(false);
+    if (msg.includes(translate(lang, 'ai.noProfile')) || msg === translate('pt', 'ai.noProfile')) {
+      setAi(null);
+      toast(translate(lang, 'ai.noProfile'), 'error', { label: t('editor.openSettings'), run: () => { setWin('min'); useApp.getState().go('settings'); } });
+      return null;
+    }
+    return msg;
+  };
+
+  const callAi = (action: string, text: string) => {
+    if (action.startsWith('tone:')) {
+      const tone = { formal: 'formal', friendly: 'amigável', persuasive: 'persuasivo', neutral: 'neutro' }[action.slice(5)] ?? 'profissional';
+      return aiRun('tone', text, { tone });
+    }
+    if (action.startsWith('translate:')) return aiRun('translate', text, { target: action.slice(10) });
+    return aiRun(action as AiAction, text);
+  };
+
+  const runAdjust = (action: string, scope: 'selection' | 'doc', range: { from: number; to: number }, original: string) => {
+    setAi({ original, result: null, action, label: t(aiActionLabelKey(action)), scope, ...range });
+    callAi(action, original).then(
+      (result) => setAi((cur) => (cur && cur.action === action ? { ...cur, result } : cur)),
+      (e) => { const msg = aiFail(e); if (msg) setAi((cur) => (cur ? { ...cur, result: '', error: msg } : cur)); },
+    );
+  };
+
+  const aiOnSelection = (action: string) => {
+    if (!editor) return;
+    const { from, to: end, empty } = editor.state.selection;
+    if (empty) {
+      const r = userRange(editor);
+      const text = editor.state.doc.textBetween(r.from, r.to, '\n\n').trim();
+      if (!text) { toast(t('dlg.ai.empty')); return; }
+      runAdjust(action, 'doc', r, text);
+      return;
+    }
+    const text = editor.state.doc.textBetween(from, end, '\n\n').trim();
+    if (!text) { toast(t('dlg.ai.selectFirst')); return; }
+    runAdjust(action, 'selection', { from, to: end }, text);
+  };
+
+  const applyAi = (how: 'replace' | 'insert') => {
+    if (!editor || !ai?.result) return;
+    const html = textToHtml(ai.result);
+    if (how === 'replace') editor.chain().focus().insertContentAt({ from: ai.from, to: ai.to }, html).run();
+    else editor.chain().focus().insertContentAt(ai.to, html).run();
+    setAi(null);
+  };
+
+  const aiInsert = async (job: () => Promise<string>, wrap?: (html: string) => string) => {
+    if (!editor) return;
+    setAiBusy(true);
+    try {
+      const out = await job();
+      const html = textToHtml(out);
+      editor.chain().focus().insertContent(wrap ? wrap(html) : html).run();
+    } catch (e) {
+      const msg = aiFail(e);
+      if (msg) toast(t('common.error', { e: msg }), 'error');
+    } finally { setAiBusy(false); }
+  };
+
+  const suggestSubject = async () => {
+    const text = editor?.getText().trim();
+    if (!text) { toast(t('dlg.ai.empty')); return; }
+    setAiBusy(true);
+    try { setSubject((await aiRun('subject', text.slice(0, 4000))).replace(/^["'“]|["'”]$/g, '').split('\n')[0]); toast(t('ai.subjectDone'), 'success'); }
+    catch (e) { const msg = aiFail(e); if (msg) toast(t('common.error', { e: msg }), 'error'); }
+    finally { setAiBusy(false); }
+  };
+
+  // ---------- ações das ferramentas e do menu "/"
+  const insertTemplate = (e: Editor, tpl: EmailTemplate, atStart = false) => {
+    const raw = tpl.html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? tpl.html;
+    const content = tpl.kind === 'campaign' ? { type: 'rawHtml', attrs: { html: raw } } : sanitize(raw);
+    if (atStart) e.chain().insertContentAt(0, content).run();
+    else e.chain().focus().insertContent(content).run();
+  };
+
+  const insertSignature = (e: Editor) => {
+    const sig = signatureFor(sigs, accountId);
+    if (!sig) { toast(t('editor.sigNone'), 'info', { label: t('editor.sigCreate'), run: () => { setWin('min'); useApp.getState().go('settings'); } }); return; }
+    applySignature(e, sig);
+  };
+
+  const onTool = (a: ToolAction) => {
+    if (!editor) return;
+    switch (a) {
+      case 'link': setDialog({ kind: 'link' }); break;
+      case 'image': imageInput.current?.click(); break;
+      case 'attach': fileInput.current?.click(); break;
+      case 'emoji': setDialog({ kind: 'emoji' }); break;
+      case 'signature': insertSignature(editor); break;
+      case 'template': setDialog({ kind: 'template' }); break;
+      case 'slash': {
+        const { from } = editor.state.selection;
+        const before = from > 1 ? editor.state.doc.textBetween(from - 1, from) : '';
+        editor.chain().focus().insertContent(before && before !== ' ' ? ' /' : '/').run();
+        break;
+      }
+    }
+  };
+
+  actionRef.current = (a: SlashAction, e: Editor) => {
+    switch (a) {
+      case 'image': imageInput.current?.click(); break;
+      case 'attach': fileInput.current?.click(); break;
+      case 'button': setDialog({ kind: 'button' }); break;
+      case 'link': setDialog({ kind: 'link' }); break;
+      case 'emoji': setDialog({ kind: 'emoji' }); break;
+      case 'signature': insertSignature(e); break;
+      case 'template': setDialog({ kind: 'template' }); break;
+      case 'poll': setDialog({ kind: 'poll' }); break;
+      case 'meeting': setDialog({ kind: 'meeting' }); break;
+      case 'aiWrite': setDialog({ kind: 'aiWrite' }); break;
+      case 'aiTemplate': setDialog({ kind: 'aiTemplate' }); break;
+      case 'aiContinue': {
+        const before = e.state.doc.textBetween(0, e.state.selection.from, '\n\n').trim().slice(-3000);
+        if (!before) { toast(t('dlg.ai.empty')); break; }
+        void aiInsert(() => aiRun('custom', before, { prompt: 'Continue escrevendo o texto a seguir de forma natural, mantendo idioma e tom. Escreva de 1 a 2 parágrafos novos, sem repetir o que já existe.' }));
+        break;
+      }
+      case 'aiSummarize': {
+        const r = userRange(e);
+        const text = e.state.doc.textBetween(r.from, r.to, '\n\n').trim() || htmlToText(e.getHTML());
+        if (!text) { toast(t('dlg.ai.empty')); break; }
+        void aiInsert(() => aiRun('summarize', text), (html) => `<div data-callout="info">${html}</div>`);
+        break;
+      }
+      case 'aiTranslate': aiOnSelection(lang === 'en' ? 'translate:pt' : 'translate:en'); break;
+      case 'aiTone': aiOnSelection('tone:formal'); break;
+    }
+  };
+
+  // ---------- envio
+  const buildMail = (): OutgoingMail | null => {
+    if (!editor) return null;
+    if (!account) { toast(t('editor.noAccount'), 'error'); return null; }
+    const all = [...to, ...cc, ...bcc];
+    if (all.some((r) => r.invalid)) { toast(t('editor.fixInvalid'), 'error'); return null; }
+    if (!all.length) { toast(t('editor.needRecipient'), 'error'); return null; }
+    const built = buildEmail(editor.getHTML());
+    return {
+      accountId: account.id, to: toAddr(to), cc: toAddr(cc), bcc: toAddr(bcc), subject: subject.trim(),
+      html: built.html, text: built.text,
+      attachments: [...built.attachments, ...attachments.map(({ filename, mime, data }) => ({ filename, mime, data }))],
+      inReplyTo: refs.current.inReplyTo, references: refs.current.references, saveToSent: true,
+    };
+  };
+
+  const send = async (at?: Date, skipSubjectCheck = false) => {
+    if (!subject.trim() && !skipSubjectCheck) {
+      const all = [...to, ...cc, ...bcc];
+      if (all.length && !all.some((r) => r.invalid)) { setDialog({ kind: 'noSubject', schedule: at }); return; }
+    }
+    const mail = buildMail();
+    if (!mail) return;
+    clearTimeout(saveTimer.current);
+    await saveDraft(true);
+    if (at) {
+      await scheduleMail(mail, at);
+      await api.remove('drafts', draftId).catch(() => {});
+      draftAttachments.delete(draftId);
+      toast(t('editor.scheduledFor', { d: at.toLocaleString(locales[lang], { dateStyle: 'medium', timeStyle: 'short' }) }), 'success');
+      useApp.getState().refresh();
+      close();
+      return;
+    }
+    close();
+    dispatchSend(mail, draftId, mode);
+  };
+
+  const presetDate = (kind: 'tomorrow8' | 'tomorrow13' | 'monday8') => {
+    const d = new Date();
+    if (kind === 'monday8') { const add = ((8 - d.getDay()) % 7) || 7; d.setDate(d.getDate() + add); d.setHours(8, 0, 0, 0); }
+    else { d.setDate(d.getDate() + 1); d.setHours(kind === 'tomorrow8' ? 8 : 13, 0, 0, 0); }
+    return d;
+  };
+
+  const requestClose = () => {
+    if (hasContent()) setDialog({ kind: 'close' });
+    else { void api.remove('drafts', draftId).catch(() => {}); close(); }
+  };
+  const discard = async () => {
+    clearTimeout(saveTimer.current);
+    draftAttachments.delete(draftId);
+    await api.remove('drafts', draftId).catch(() => {});
+    useApp.getState().refresh();
+    close();
+  };
+
+  // ---------- teclado
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (document.querySelector('.modal-backdrop')) return;
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); void send(); }
+    else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'i') { e.preventDefault(); aiOnSelection('rewrite'); }
+    else if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('.slash-menu, .menu')) { e.preventDefault(); setWin('min'); }
+  };
+
+  const preview = useMemo(() => (tab !== 'edit' && editor ? buildEmail(editor.getHTML(), { preview: true }) : null), [tab, editor]);
+
+  const modeIcon = mode === 'reply' ? <Reply size={16} /> : mode === 'replyAll' ? <ReplyAll size={16} /> : mode === 'forward' ? <Forward size={16} /> : <PenLine size={16} />;
+  const title = subject.trim() || t(`editor.mode.${mode}`);
+
+  const accountItems: MenuItem[] = accounts.map((a) => ({ label: `${a.name ? `${a.name} · ` : ''}${a.email}`, icon: <ProviderIcon id={a.provider} size={18} />, checked: a.id === accountId, onClick: () => changeAccount(a.id) }));
+  const scheduleItems: MenuItem[] = [
+    { label: t('editor.tomorrow8'), icon: <Clock size={15} />, hint: presetDate('tomorrow8').toLocaleDateString(locales[lang], { day: '2-digit', month: 'short' }), onClick: () => void send(presetDate('tomorrow8')) },
+    { label: t('editor.tomorrow13'), icon: <Clock size={15} />, hint: presetDate('tomorrow13').toLocaleDateString(locales[lang], { day: '2-digit', month: 'short' }), onClick: () => void send(presetDate('tomorrow13')) },
+    { label: t('editor.monday8'), icon: <Clock size={15} />, hint: presetDate('monday8').toLocaleDateString(locales[lang], { day: '2-digit', month: 'short' }), onClick: () => void send(presetDate('monday8')) },
+    { label: t('editor.pickDate'), icon: <CalendarClock size={15} />, onClick: () => setDialog({ kind: 'schedule' }) },
+    { divider: true, label: '' },
+    { label: t('editor.viewScheduled'), icon: <Mail size={15} />, onClick: () => setDialog({ kind: 'scheduled' }) },
+  ];
+
+  const linkInit = () => {
+    if (!editor) return { url: '', text: '', hasText: false };
+    const { from, to: end, empty } = editor.state.selection;
+    return { url: editor.getAttributes('link').href ?? '', text: editor.state.doc.textBetween(from, end), hasText: !empty || editor.isActive('link') };
+  };
+
+  if (win === 'min') {
+    return (
+      <div className="composer is-min" onKeyDown={onKeyDown}>
+        <button type="button" className="cmp-minbar" onClick={() => setWin('normal')} title={t('editor.restore')}>
+          <span className="cmp-head-icon">{modeIcon}</span>
+          <span className="cmp-min-title ellipsis">{title}</span>
+          {!!to.length && <span className="cmp-min-to ellipsis">{to.map((r) => r.name || r.email).join(', ')}</span>}
+          <ChevronUp size={16} />
+        </button>
+        <IconButton size="sm" label={t('editor.maximize')} icon={<Maximize2 size={15} />} onClick={() => setWin('max')} />
+        <IconButton size="sm" label={t('editor.close')} icon={<X size={16} />} onClick={requestClose} />
+        {dialog?.kind === 'close' && renderCloseDialog()}
+      </div>
+    );
+  }
+
+  function renderCloseDialog() {
+    return (
+      <Modal open onClose={() => setDialog(null)} title={t('editor.closeTitle')} subtitle={t('editor.closeText')} icon={<Mail size={20} />} width={460}
+        footer={<>
+          <Button variant="ghost" icon={<Trash2 size={15} />} onClick={() => { setDialog(null); void discard(); }}>{t('editor.discard')}</Button>
+          <span className="grow" />
+          <Button onClick={() => setDialog(null)}>{t('common.cancel')}</Button>
+          <Button variant="primary" onClick={async () => { setDialog(null); await saveDraft(true); useApp.getState().refresh(); close(); }}>{t('editor.saveDraft')}</Button>
+        </>}>
+        <p className="muted" style={{ margin: 0 }}>{title}</p>
+      </Modal>
+    );
+  }
+
+  return (
+    <>
+      {win === 'max' && <div className="cmp-scrim" onClick={() => setWin('normal')} />}
+      <section className={`composer ${win === 'max' ? 'is-max' : ''} ${dragOver ? 'is-drag' : ''}`} role="dialog" aria-label={t(`editor.mode.${mode}`)} onKeyDown={onKeyDown}
+        onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragOver(true); } }}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(false); }}
+        onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); setDragOver(false); void addFiles(Array.from(e.dataTransfer.files)); } }}>
+        <header className="cmp-head">
+          <span className="cmp-head-icon">{modeIcon}</span>
+          <span className="cmp-head-title ellipsis">{title}</span>
+          {savedAt && <span className="cmp-saved">{t('editor.savedDraft')}</span>}
+          <IconButton size="sm" label={t('editor.minimize')} icon={<Minus size={16} />} onClick={() => setWin('min')} className="cmp-hide-mobile" />
+          <IconButton size="sm" label={win === 'max' ? t('editor.restore') : t('editor.maximize')} icon={win === 'max' ? <Minimize2 size={15} /> : <Maximize2 size={15} />} onClick={() => setWin(win === 'max' ? 'normal' : 'max')} className="cmp-hide-mobile" />
+          <IconButton size="sm" label={t('editor.close')} icon={<X size={17} />} onClick={requestClose} />
+        </header>
+
+        <div className="cmp-fields">
+          <div className="cmp-row">
+            <span className="cmp-label">{t('editor.from')}</span>
+            {accounts.length ? (
+              <Menu width={340} items={accountItems} trigger={(open) => (
+                <button type="button" className="cmp-from" onClick={open}>
+                  {account && <ProviderIcon id={account.provider} size={20} />}
+                  <span className="ellipsis">{account ? `${account.name ? `${account.name} ` : ''}<${account.email}>` : '—'}</span>
+                  <ChevronDown size={15} />
+                </button>
+              )} />
+            ) : <span className="field-error">{t('editor.noAccount')}</span>}
+          </div>
+          <RecipientField label={t('editor.to')} value={to} onChange={setTo} suggestions={suggestions}
+            extra={<span className="cmp-ccbtns">
+              {!showCc && <button type="button" onClick={() => setShowCc(true)}>{t('editor.cc')}</button>}
+              {!showBcc && <button type="button" onClick={() => setShowBcc(true)}>{t('editor.bcc')}</button>}
+            </span>} />
+          {showCc && <RecipientField label={t('editor.cc')} value={cc} onChange={setCc} suggestions={suggestions} />}
+          {showBcc && <RecipientField label={t('editor.bcc')} value={bcc} onChange={setBcc} suggestions={suggestions} />}
+          <div className="cmp-row">
+            <span className="cmp-label">{t('editor.subject')}</span>
+            <input className="cmp-subject" value={subject} onChange={(e) => setSubject(e.target.value)} aria-label={t('editor.subject')} />
+            <IconButton size="sm" label={t('editor.suggestSubject')} icon={<Sparkles size={15} />} onClick={() => void suggestSubject()} className="cmp-ai-subject" />
+          </div>
+        </div>
+
+        {editor && tab === 'edit' && <Toolbar editor={editor} onTool={onTool} onAi={aiOnSelection} />}
+
+        <div className="cmp-body">
+          <div className={`cmp-editor ${tab !== 'edit' ? 'is-hidden' : ''}`}>
+            {!ready && <div className="cmp-loading"><Spinner /></div>}
+            <EditorContent editor={editor} />
+            {editor && <SelectionBubble editor={editor} onTool={onTool} onAi={aiOnSelection} />}
+          </div>
+          {tab !== 'edit' && preview && (
+            <div className="cmp-preview">
+              {tab === 'text' ? <pre className="cmp-plain">{preview.text}</pre> : (
+                <div className={`cmp-frame-wrap ${tab}`}>
+                  <iframe className="cmp-frame" title={t('editor.preview')} sandbox="allow-popups" srcDoc={preview.html} />
+                </div>
+              )}
+            </div>
+          )}
+          {dragOver && <div className="cmp-drop"><Upload size={28} /><span>{t('editor.dropFiles')}</span></div>}
+          {aiBusy && <div className="cmp-ai-busy"><Sparkles size={14} /> {t('ai.working')}</div>}
+        </div>
+
+        {(attachments.length > 0 || loadingFwd) && (
+          <div className="cmp-attachments">
+            {attachments.map((a) => (
+              <span key={a.id} className="att-chip" title={a.filename}>
+                <span className="att-icon">{mimeIcon(a.mime)}</span>
+                <span className="att-name ellipsis">{a.filename}</span>
+                <span className="att-size">{fmtSize(a.size)}</span>
+                <button type="button" aria-label={t('common.delete')} onClick={() => setAttachments(attachments.filter((x) => x.id !== a.id))}><X size={13} /></button>
+              </span>
+            ))}
+            {loadingFwd && <span className="att-chip is-loading"><Spinner size={14} /> {t('editor.loadingAttachments')}</span>}
+            {totalSize > MAX_TOTAL && <span className="att-warn"><TriangleExclamationPoint size={14} /> {t('editor.tooBig', { s: fmtSize(totalSize) })}</span>}
+          </div>
+        )}
+
+        <footer className="cmp-foot">
+          <div className="cmp-send">
+            <Button variant="primary" icon={<Send size={16} />} onClick={() => void send()} title={t('editor.sendHint')} disabled={!accounts.length}>{t('editor.send')}</Button>
+            <Menu width={280} items={scheduleItems} trigger={(open) => (
+              <button type="button" className="btn btn-primary btn-md cmp-send-more" aria-label={t('editor.scheduleMenu')} title={t('editor.scheduleMenu')} onClick={open} disabled={!accounts.length}><ChevronDown size={16} /></button>
+            )} />
+          </div>
+          <Segmented size="sm" value={tab} onChange={setTab} options={[
+            { value: 'edit', label: '', icon: <PenLine size={15} />, title: t('editor.edit') },
+            { value: 'desktop', label: '', icon: <Monitor size={15} />, title: `${t('editor.preview')} · ${t('editor.desktop')}` },
+            { value: 'mobile', label: '', icon: <Smartphone size={15} />, title: `${t('editor.preview')} · ${t('editor.mobile')}` },
+            { value: 'text', label: '', icon: <FileText size={15} />, title: t('editor.plainText') },
+          ]} />
+          <span className="cmp-tab-label">{tab === 'edit' ? '' : <><Eye size={13} /> {tab === 'text' ? t('editor.plainText') : `${t('editor.preview')} · ${t(tab === 'desktop' ? 'editor.desktop' : 'editor.mobile')}`}</>}</span>
+          <span className="grow" />
+          <IconButton label={t('editor.tb.attach')} icon={<Upload size={17} />} onClick={() => fileInput.current?.click()} />
+          <IconButton label={t('editor.discard')} icon={<Trash2 size={17} />} onClick={() => void discard()} />
+        </footer>
+
+        <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={async (e) => {
+          const files = Array.from(e.target.files ?? []);
+          e.target.value = '';
+          for (const f of files) { const src = await imageForEmail(f); editor?.chain().focus().setImage({ src, alt: f.name }).run(); }
+        }} />
+        <input ref={fileInput} type="file" multiple hidden onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ''; void addFiles(files); }} />
+      </section>
+      <SlashMenu />
+      <MentionMenu />
+
+      {dialog?.kind === 'link' && editor && (
+        <LinkDialog initial={linkInit()} onClose={() => setDialog(null)}
+          onRemove={editor.isActive('link') ? () => { editor.chain().focus().extendMarkRange('link').unsetLink().run(); setDialog(null); } : undefined}
+          onSubmit={(url, text) => {
+            const { empty } = editor.state.selection;
+            if (empty && !editor.isActive('link')) editor.chain().focus().insertContent({ type: 'text', text: text || url, marks: [{ type: 'link', attrs: { href: url } }] }).insertContent(' ').run();
+            else editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
+            setDialog(null);
+          }} />
+      )}
+      {dialog?.kind === 'button' && editor && <ButtonDialog onClose={() => setDialog(null)} onSubmit={(b) => { editor.chain().focus().insertContent({ type: 'emailButton', attrs: b }).run(); setDialog(null); }} />}
+      {dialog?.kind === 'poll' && editor && (
+        <PollDialog email={account?.email ?? ''} onClose={() => setDialog(null)} onSubmit={(p) => {
+          editor.chain().focus().insertContent({ type: 'poll', attrs: { data: JSON.stringify({ ...p, label: t('dlg.poll.answer') }) } }).run();
+          setDialog(null);
+        }} />
+      )}
+      {dialog?.kind === 'meeting' && editor && (
+        <MeetingDialog onClose={() => setDialog(null)} onSubmit={async (m) => {
+          editor.chain().focus().insertContent({ type: 'meeting', attrs: { data: JSON.stringify({ ...m, joinLabel: t('dlg.meeting.join'), locale: locales[lang] }) } }).run();
+          setDialog(null);
+          try {
+            await api.put('events', { id: `ev-${Date.now().toString(36)}`, title: m.title, start: m.start, end: m.end, location: m.location || m.link, description: [m.notes, m.link].filter(Boolean).join('\n'), calendarId: 'local', reminders: [{ minutes: 15, channel: 'app' }], attendees: toAddr(to).map((a) => a.email) });
+            toast(t('dlg.meeting.created'), 'success');
+          } catch (e) { toast(t('common.error', { e: String(e) }), 'error'); }
+        }} />
+      )}
+      {dialog?.kind === 'emoji' && editor && <EmojiDialog onClose={() => setDialog(null)} onPick={(em) => { editor.chain().focus().insertContent(em).run(); setDialog(null); }} />}
+      {dialog?.kind === 'template' && editor && <TemplateDialog onClose={() => setDialog(null)} onPick={(tpl) => { insertTemplate(editor, tpl); setDialog(null); }} />}
+      {dialog?.kind === 'aiWrite' && (
+        <AiPromptDialog title={t('dlg.aiWrite.title')} placeholder={t('dlg.aiWrite.ph')} onClose={() => setDialog(null)} onSubmit={(p) => {
+          setDialog(null);
+          void aiInsert(() => aiRun('custom', p, { prompt: 'Escreva o corpo de um e-mail conforme o pedido a seguir, com parágrafos curtos e sem assunto.' }));
+        }} />
+      )}
+      {dialog?.kind === 'aiTemplate' && (
+        <AiPromptDialog title={t('dlg.aiTemplate.title')} placeholder={t('dlg.aiTemplate.ph')} onClose={() => setDialog(null)} onSubmit={(p) => { setDialog(null); void aiInsert(() => aiRun('template', p)); }} />
+      )}
+      {dialog?.kind === 'schedule' && <ScheduleDialog onClose={() => setDialog(null)} onSubmit={(d) => { setDialog(null); void send(d); }} />}
+      {dialog?.kind === 'scheduled' && <ScheduledListDialog onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'close' && renderCloseDialog()}
+      {dialog?.kind === 'noSubject' && (
+        <Modal open onClose={() => setDialog(null)} title={t('editor.emptySubject')} icon={<Mail size={20} />} width={420}
+          footer={<><Button onClick={() => setDialog(null)}>{t('common.cancel')}</Button><Button variant="primary" icon={<Send size={15} />} onClick={() => { const at = dialog.schedule; setDialog(null); void send(at, true); }}>{t('editor.sendAnyway')}</Button></>}>
+          <span />
+        </Modal>
+      )}
+      {ai && (
+        <AiResultDialog state={ai} actions={AI_ACTIONS.map((a) => ({ value: a, label: t(aiActionLabelKey(a)) }))}
+          onAction={(a) => runAdjust(a, ai.scope, { from: ai.from, to: ai.to }, ai.original)}
+          onRetry={() => runAdjust(ai.action, ai.scope, { from: ai.from, to: ai.to }, ai.original)}
+          onClose={() => setAi(null)} onReplace={() => applyAi('replace')} onInsert={() => applyAi('insert')} />
+      )}
+    </>
+  );
+}
+
+function quotedNode(src: MessageFull, mode: ComposerInit['mode'], lang: 'pt' | 'en' | 'es') {
+  const tl = (k: string, v?: Record<string, string | number>) => translate(lang, k, v);
+  const date = new Date(src.date).toLocaleString(locales[lang], { dateStyle: 'medium', timeStyle: 'short' });
+  const body = src.html ? (src.html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? src.html) : `<p>${(src.text ?? src.snippet ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br>')}</p>`;
+  const who = src.from.name || src.from.email;
+  const header = mode === 'forward'
+    ? [tl('editor.forwardHeader'), `${tl('editor.fwdFrom')}: ${who} <${src.from.email}>`, `${tl('editor.fwdDate')}: ${date}`, `${tl('editor.fwdSubject')}: ${src.subject}`, `${tl('editor.fwdTo')}: ${src.to.map((a) => a.email).join(', ')}`].join('\n')
+    : tl('editor.quoteHeader', { d: date, n: who, e: src.from.email });
+  return { type: 'quoted', attrs: { kind: mode === 'forward' ? 'forward' : 'reply', header, html: body } };
+}
+
+// exportado para testes/integração
+export { enc, dec };

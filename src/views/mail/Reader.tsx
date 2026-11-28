@@ -1,0 +1,297 @@
+import { useEffect, useState } from 'react';
+import {
+  Archive, ArrowLeft, Bot, CalendarPlus, ChevronDown, Download, FileText, Forward, Inbox, ListChecks, MailOpen, MoreHorizontal,
+  Network, Paperclip, Reply, ReplyAll, ShieldAlert, Sparkles, Star, Tags, Trash2, Languages, MailX, Folders,
+} from 'lucide-react';
+import { useT } from '../../i18n';
+import { useApp } from '../../store/app';
+import { api, isTauri } from '../../lib/api';
+import { aiRun, parseTags } from '../../lib/ai';
+import { formatFullDate, formatSize } from '../../lib/format';
+import type { MessageFull, MessageSummary, Tag } from '../../lib/types';
+import { Avatar, Button, Empty, IconButton, Menu, Spinner } from '../../ui';
+import { ProviderIcon } from '../../ui/ProviderIcon';
+import { LIcon } from '../../ui/LIcon';
+import { MessageBody } from './MessageBody';
+import { CategoryMenuItems, SnoozeButton, TagButton } from './menus';
+import { mailActions } from './actions';
+import { reloadTags } from '../../lib/bootstrap';
+import { mailKind } from '../../lib/mailIcons';
+
+function TagChips({ ids }: { ids: string[] }) {
+  const tags = useApp((s) => s.tags);
+  return <>{ids.map((id) => tags.find((t) => t.id === id)).filter(Boolean).map((tag) => <span key={tag!.id} className="chip" style={{ ['--chip' as string]: tag!.color }}><LIcon name={tag!.icon ?? 'tag'} size={12} />{tag!.name}</span>)}</>;
+}
+
+function AttachmentList({ msg }: { msg: MessageFull }) {
+  const t = useT();
+  const toast = useApp((s) => s.toast);
+  const files = msg.attachments.filter((a) => !a.inline);
+  if (!files.length) return null;
+  const save = async (index: number, filename: string, mime: string) => {
+    try {
+      if (isTauri) {
+        const { save: dlg } = await import('@tauri-apps/plugin-dialog');
+        const path = await dlg({ defaultPath: filename });
+        if (!path) return;
+        await api.saveAttachment(msg.id, index, path);
+        toast(t('mail.saved'), 'success');
+      } else {
+        const b64 = await api.attachmentData(msg.id, index);
+        const a = document.createElement('a');
+        a.href = `data:${mime};base64,${b64}`;
+        a.download = filename;
+        a.click();
+      }
+    } catch (e) { toast(t('common.error', { e: String(e) }), 'error'); }
+  };
+  return (
+    <div className="attachments">
+      <div className="attachments-head"><Paperclip size={15} /> {t('mail.attachments', { n: files.length })}</div>
+      <div className="attachments-grid">
+        {files.map((a) => (
+          <button key={a.index} className="attachment" onClick={() => void save(a.index, a.filename, a.mime)} title={t('mail.save')}>
+            <span className="attachment-icon"><FileText size={18} /></span>
+            <span className="attachment-text"><strong className="ellipsis">{a.filename}</strong><small>{formatSize(a.size)}</small></span>
+            <Download size={16} className="attachment-dl" />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function AiBox({ msg, onClose }: { msg: MessageFull; onClose: () => void }) {
+  const t = useT();
+  const s = useApp();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [result, setResult] = useState<{ kind: string; text: string } | null>(null);
+  const input = `De: ${msg.from.name ?? ''} <${msg.from.email}>\nAssunto: ${msg.subject}\n\n${msg.text || msg.snippet}`.slice(0, 12000);
+  const run = async (kind: 'summarize' | 'tasks' | 'tags' | 'reply' | 'translate' | 'classify') => {
+    setBusy(kind); setResult(null);
+    try {
+      const target = s.lang === 'pt' ? 'en' : 'pt';
+      const text = await aiRun(kind, input, kind === 'translate' ? { target: s.lang === 'pt' ? 'pt' : s.lang } : {});
+      setResult({ kind, text });
+      void target;
+    } catch (e) { s.toast(String(e instanceof Error ? e.message : e), 'error', { label: t('nav.settings'), run: () => s.go('settings') }); }
+    finally { setBusy(null); }
+  };
+  const applyTags = async () => {
+    if (!result) return;
+    const names = parseTags(result.text);
+    const ids: string[] = [];
+    for (const n of names) {
+      let tag = s.tags.find((x) => x.name.toLowerCase() === n);
+      if (!tag) { tag = { id: `tag-${Date.now().toString(36)}-${ids.length}`, name: n, color: '#5e3feb', icon: 'sparkles' } as Tag; await api.put('tags', tag); }
+      ids.push(tag.id);
+    }
+    await api.updateLocal([msg.id], { addTags: ids });
+    await reloadTags();
+    s.refresh();
+    onClose();
+  };
+  const applyCategory = async () => {
+    if (!result) return;
+    const c = result.text.trim().toLowerCase().replace(/[^a-z]/g, '');
+    if (s.categories.some((x) => x.id === c)) { await api.updateLocal([msg.id], { category: c }); s.refresh(); onClose(); }
+  };
+  const actions: [Parameters<typeof run>[0], string, React.ReactNode][] = [
+    ['summarize', t('ai.summarize'), <Sparkles size={15} />],
+    ['tasks', t('ai.tasks'), <ListChecks size={15} />],
+    ['tags', t('ai.suggestTags'), <Tags size={15} />],
+    ['reply', t('ai.smartReply'), <Reply size={15} />],
+    ['translate', t('ai.translate'), <Languages size={15} />],
+    ['classify', t('ai.classify'), <Folders size={15} />],
+  ];
+  return (
+    <div className="ai-box">
+      <div className="ai-box-actions">
+        {actions.map(([k, label, icon]) => <Button key={k} size="sm" variant={result?.kind === k ? 'soft' : 'secondary'} icon={busy === k ? <Spinner size={14} /> : icon} onClick={() => void run(k)} disabled={!!busy}>{label}</Button>)}
+      </div>
+      {busy && <p className="muted ai-working"><Spinner size={14} /> {t('ai.working')}</p>}
+      {result && (
+        <div className="ai-result">
+          <div className="section-label"><Bot size={13} /> {t('ai.result')}</div>
+          <div className="ai-result-text">{result.text}</div>
+          <div className="row wrap">
+            {result.kind === 'tags' && <Button size="sm" variant="primary" onClick={() => void applyTags()}>{t('ai.applyTags')}</Button>}
+            {result.kind === 'classify' && <Button size="sm" variant="primary" onClick={() => void applyCategory()}>{t('common.apply')}</Button>}
+            {result.kind === 'reply' && <Button size="sm" variant="primary" icon={<Reply size={15} />} onClick={() => s.openComposer({ mode: 'reply', source: msg, html: result.text.split('\n').map((l) => `<p>${l}</p>`).join('') })}>{t('ai.useReply')}</Button>}
+            <Button size="sm" variant="ghost" onClick={() => void navigator.clipboard.writeText(result.text)}>{t('common.copy')}</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ThreadItem({ m, expanded, onToggle, last }: { m: MessageSummary; expanded: boolean; onToggle: () => void; last: boolean }) {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  const accounts = useApp((s) => s.accounts);
+  const [full, setFull] = useState<MessageFull | null>(null);
+  useEffect(() => {
+    if (!expanded || full) return;
+    let alive = true;
+    void api.message(m.id).then((f) => alive && setFull(f)).catch((e) => useApp.getState().toast(String(e), 'error'));
+    return () => { alive = false; };
+  }, [expanded, m.id, full]);
+  const isMe = accounts.some((a) => a.email.toLowerCase() === m.from.email.toLowerCase());
+  return (
+    <article className={`thread-item ${expanded ? 'is-open' : ''}`}>
+      <header className="thread-item-head" onClick={onToggle} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onToggle()}>
+        <Avatar name={m.from.name} email={m.from.email} size={38} />
+        <div className="grow thread-item-meta">
+          <div className="row">
+            <strong className="ellipsis">{isMe ? `${m.from.name ?? m.from.email} (${t('mail.me')})` : m.from.name || m.from.email}</strong>
+            <span className="muted addr ellipsis">&lt;{m.from.email}&gt;</span>
+          </div>
+          {expanded
+            ? <div className="muted small ellipsis">{t('mail.to')} {m.to.map((a) => a.name || a.email).join(', ')}{m.cc?.length ? ` · ${t('mail.cc')} ${m.cc.map((a) => a.name || a.email).join(', ')}` : ''}</div>
+            : <div className="muted small ellipsis">{m.snippet}</div>}
+        </div>
+        <div className="thread-item-side">
+          {m.hasAttachments && <Paperclip size={14} className="muted" />}
+          <time className="muted small">{formatFullDate(m.date, lang)}</time>
+        </div>
+      </header>
+      {expanded && (
+        <div className="thread-item-body">
+          {!full ? <div className="row muted" style={{ padding: 20 }}><Spinner /> {t('common.loading')}</div> : (
+            <>
+              <MessageBody html={full.html} text={full.text} fromEmail={full.from.email} />
+              <AttachmentList msg={full} />
+              {last && (
+                <div className="thread-reply-bar">
+                  <Button icon={<Reply size={16} />} onClick={() => useApp.getState().openComposer({ mode: 'reply', source: full })}>{t('mail.reply')}</Button>
+                  <Button icon={<ReplyAll size={16} />} onClick={() => useApp.getState().openComposer({ mode: 'replyAll', source: full })}>{t('mail.replyAll')}</Button>
+                  <Button icon={<Forward size={16} />} onClick={() => useApp.getState().openComposer({ mode: 'forward', source: full })}>{t('mail.forward')}</Button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
+export function Reader({ onBack }: { onBack: () => void }) {
+  const t = useT();
+  const s = useApp();
+  const id = s.selectedId;
+  const [head, setHead] = useState<MessageFull | null>(null);
+  const [thread, setThread] = useState<MessageSummary[]>([]);
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [aiOpen, setAiOpen] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!id) return;
+    let alive = true;
+    setHead(null); setThread([]); setAiOpen(false); setError('');
+    (async () => {
+      try {
+        const m = await api.message(id);
+        if (!alive) return;
+        setHead(m);
+        let list: MessageSummary[] = [m];
+        if (s.settings.groupThreads) {
+          const tl = await api.query({ threadId: m.threadId, accountIds: [m.accountId], limit: 100 }).catch(() => []);
+          if (tl.length) list = tl;
+        }
+        if (!alive) return;
+        setThread(list);
+        const lastUnread = list.filter((x) => !x.seen).map((x) => x.id);
+        setOpen(Object.fromEntries([...lastUnread, list[list.length - 1].id, id].map((x) => [x, true])));
+        const unseen = list.filter((x) => !x.seen).map((x) => x.id);
+        if (unseen.length) setTimeout(() => { void api.setFlags(unseen, { seen: true }).then(() => useApp.getState().refresh()); }, 700);
+      } catch (e) { if (alive) setError(String(e)); }
+    })();
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  if (!id) return <Empty icon={<MailOpen size={28} />} title={t('mail.noSelection')} text={t('mail.noSelectionHint')} />;
+  if (error) return <Empty icon={<MailX size={28} />} title={t('common.error', { e: '' })} text={error} />;
+  if (!head) return <div className="boot"><Spinner size={24} /></div>;
+
+  const acc = s.accounts.find((a) => a.id === head.accountId);
+  const kind = mailKind(head);
+  const msgs = thread.length ? thread : [head];
+  const inArchive = head.archived || /archive|arquivo|all mail|todos/i.test(head.folder);
+
+  return (
+    <div className="reader">
+      <div className="reader-toolbar">
+        <IconButton className="reader-back" label={t('mail.back')} icon={<ArrowLeft size={18} />} onClick={onBack} />
+        {inArchive
+          ? <IconButton label={t('mail.unarchive')} icon={<Inbox size={18} />} onClick={() => void mailActions.unarchive([head])} />
+          : <IconButton label={t('mail.archive')} icon={<Archive size={18} />} onClick={() => void mailActions.archive([head])} />}
+        <IconButton label={t('mail.delete')} icon={<Trash2 size={18} />} onClick={() => void mailActions.trash([head])} />
+        <IconButton label={t('mail.spam')} icon={<ShieldAlert size={18} />} onClick={() => void mailActions.spam([head])} />
+        <span className="toolbar-sep" />
+        <IconButton label={t('mail.markUnread')} icon={<MailOpen size={18} />} onClick={() => { void mailActions.read([head], false); s.select(null); }} />
+        <SnoozeButton msgs={[head]} />
+        <TagButton msgs={[head]} />
+        <IconButton label={t('mail.toNeuro')} icon={<Network size={18} />} onClick={() => mailActions.neuro(msgs)} />
+        <span className="grow" />
+        <Button size="sm" variant={aiOpen ? 'soft' : 'secondary'} icon={<Sparkles size={15} />} onClick={() => setAiOpen(!aiOpen)}>IA</Button>
+        <Menu align="right" width={250} trigger={(o) => <IconButton label={t('mail.more')} icon={<MoreHorizontal size={18} />} onClick={o} />}
+          items={[
+            { label: t('mail.reply'), icon: <Reply size={15} />, onClick: () => s.openComposer({ mode: 'reply', source: head }) },
+            { label: t('mail.replyAll'), icon: <ReplyAll size={15} />, onClick: () => s.openComposer({ mode: 'replyAll', source: head }) },
+            { label: t('mail.forward'), icon: <Forward size={15} />, onClick: () => s.openComposer({ mode: 'forward', source: head }) },
+            { divider: true, label: '' },
+            { label: t('mail.createEvent'), icon: <CalendarPlus size={15} />, onClick: () => void import('../../lib/reminders').then((m) => m.createEventFromMessage(head)) },
+            ...CategoryMenuItems([head]),
+            ...(head.listUnsubscribe ? [{ divider: true, label: '' }, { label: t('mail.unsubscribe'), icon: <MailX size={15} />, onClick: () => void unsubscribe(head) }] : []),
+          ]} />
+      </div>
+
+      <div className="reader-scroll">
+        <div className="reader-head">
+          <span className="kind-icon" style={{ ['--kind' as string]: kind.color }} title={kind.kind}><LIcon name={kind.icon} size={20} /></span>
+          <div className="grow">
+            <h1 className="reader-subject">{head.subject || t('mail.noSubject')}</h1>
+            <div className="reader-meta">
+              {acc && <span className="chip" style={{ ['--chip' as string]: acc.color ?? '#5e3feb' }}><ProviderIcon id={acc.provider} size={14} />{acc.email}</span>}
+              <TagChips ids={head.tags} />
+              {msgs.length > 1 && <span className="badge">{t('mail.inThread', { n: msgs.length })}</span>}
+            </div>
+          </div>
+          <IconButton label={head.flagged ? t('mail.unstar') : t('mail.star')} icon={<Star size={19} fill={head.flagged ? 'currentColor' : 'none'} />} className={head.flagged ? 'star-on' : ''} onClick={() => { void mailActions.star([head], !head.flagged); setHead({ ...head, flagged: !head.flagged }); }} />
+        </div>
+        {aiOpen && <AiBox msg={head} onClose={() => setAiOpen(false)} />}
+        {head.listUnsubscribe && (
+          <div className="unsub-bar"><MailX size={15} /><span className="grow">{t('mail.unsubscribe')}?</span><Button size="sm" variant="ghost" onClick={() => void unsubscribe(head)}>{t('mail.unsubscribe')}</Button></div>
+        )}
+        <div className="thread">
+          {msgs.length > 3 && !open.__all && (
+            <button className="thread-collapsed" onClick={() => setOpen({ ...open, __all: true })}><ChevronDown size={15} /> {t('mail.inThread', { n: msgs.length })}</button>
+          )}
+          {msgs.map((m, i) => {
+            const hidden = msgs.length > 3 && !open.__all && i > 0 && i < msgs.length - 2 && !open[m.id];
+            if (hidden) return null;
+            return <ThreadItem key={m.id} m={m} last={i === msgs.length - 1} expanded={!!open[m.id]} onToggle={() => setOpen({ ...open, [m.id]: !open[m.id] })} />;
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+async function unsubscribe(m: MessageSummary) {
+  const s = useApp.getState();
+  const header = m.listUnsubscribe ?? '';
+  const mailto = header.match(/<mailto:([^>]+)>/i)?.[1];
+  const http = header.match(/<(https:[^>]+)>/i)?.[1];
+  if (mailto) {
+    const [addr, query] = mailto.split('?');
+    const subject = new URLSearchParams(query ?? '').get('subject') ?? 'unsubscribe';
+    const r = await api.send({ accountId: m.accountId, to: [{ email: decodeURIComponent(addr) }], subject, html: '<p>unsubscribe</p>', text: 'unsubscribe', saveToSent: false }).catch(() => null);
+    if (r?.ok) { s.toast(s.lang === 'pt' ? 'Pedido de descadastro enviado.' : 'Unsubscribe request sent.', 'success'); return; }
+  }
+  if (http) void api.openUrl(http);
+}

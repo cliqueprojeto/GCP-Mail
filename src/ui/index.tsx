@@ -1,0 +1,232 @@
+// Componentes de interface compartilhados. Estilos em src/styles/app.css.
+import { X, Loader2, ChevronDown, Check } from 'lucide-react';
+import { forwardRef, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { createPortal } from 'react-dom';
+import { bestText, ensureContrast } from '../theme/color';
+
+/** Cor de avatar a partir de um matiz, escurecida até garantir texto branco legível (4.5:1). */
+function avatarColor(h: number): string {
+  const f = (n: number) => { const k = (n + h / 30) % 12; const a = 0.6 * Math.min(0.42, 1 - 0.42); return 0.42 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+  const hex = '#' + [f(0), f(8), f(4)].map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
+  return ensureContrast(hex, '#ffffff', 4.5);
+}
+
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'soft';
+
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: Variant;
+  icon?: ReactNode;
+  iconRight?: ReactNode;
+  loading?: boolean;
+  size?: 'sm' | 'md' | 'lg';
+  block?: boolean;
+}
+
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({ variant = 'secondary', icon, iconRight, loading, size = 'md', block, className = '', children, disabled, ...rest }, ref) {
+  return (
+    <button ref={ref} className={`btn btn-${variant} btn-${size} ${block ? 'btn-block' : ''} ${className}`} disabled={disabled || loading} {...rest}>
+      {loading ? <Loader2 className="spin" size={16} /> : icon}
+      {children && <span>{children}</span>}
+      {iconRight}
+    </button>
+  );
+});
+
+export function IconButton({ label, icon, active, className = '', size = 'md', ...rest }: { label: string; icon: ReactNode; active?: boolean; size?: 'sm' | 'md' } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button type="button" className={`icon-btn icon-btn-${size} ${active ? 'is-active' : ''} ${className}`} aria-label={label} title={label} {...rest}>
+      {icon}
+    </button>
+  );
+}
+
+export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { icon?: ReactNode; label?: string; hint?: ReactNode; error?: string; right?: ReactNode }>(
+  function Input({ icon, label, hint, error, right, className = '', id, ...rest }, ref) {
+    const autoId = useRef(`f-${Math.random().toString(36).slice(2, 8)}`).current;
+    const fid = id ?? autoId;
+    const field = (
+      <div className={`input-wrap ${icon ? 'has-icon' : ''} ${error ? 'has-error' : ''} ${className}`}>
+        {icon && <span className="input-icon">{icon}</span>}
+        <input ref={ref} id={fid} className="input" aria-invalid={!!error} {...rest} />
+        {right && <span className="input-right">{right}</span>}
+      </div>
+    );
+    if (!label && !hint && !error) return field;
+    return (
+      <div className="field">
+        {label && <label htmlFor={fid} className="field-label">{label}</label>}
+        {field}
+        {error ? <div className="field-error">{error}</div> : hint ? <div className="field-hint">{hint}</div> : null}
+      </div>
+    );
+  },
+);
+
+export function Textarea({ label, hint, className = '', ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label?: string; hint?: string }) {
+  return (
+    <div className="field">
+      {label && <label className="field-label">{label}</label>}
+      <textarea className={`input textarea ${className}`} {...rest} />
+      {hint && <div className="field-hint">{hint}</div>}
+    </div>
+  );
+}
+
+export function Select<T extends string>({ value, onChange, options, label, className = '' }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label?: string; className?: string }) {
+  const sel = (
+    <div className={`select-wrap ${className}`}>
+      <select className="input select" value={value} onChange={(e) => onChange(e.target.value as T)} aria-label={label}>
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+      <ChevronDown size={16} className="select-caret" />
+    </div>
+  );
+  if (!label) return sel;
+  return <div className="field"><label className="field-label">{label}</label>{sel}</div>;
+}
+
+export function Toggle({ checked, onChange, label, description }: { checked: boolean; onChange: (v: boolean) => void; label: ReactNode; description?: ReactNode }) {
+  return (
+    <label className="toggle-row">
+      <span className="toggle-text">
+        <span className="toggle-label">{label}</span>
+        {description && <span className="toggle-desc">{description}</span>}
+      </span>
+      <button type="button" role="switch" aria-checked={checked} className={`toggle ${checked ? 'on' : ''}`} onClick={() => onChange(!checked)}>
+        <span className="toggle-knob" />
+      </button>
+    </label>
+  );
+}
+
+export function Segmented<T extends string>({ value, onChange, options, size = 'md' }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode; icon?: ReactNode; title?: string }[]; size?: 'sm' | 'md' }) {
+  return (
+    <div className={`segmented segmented-${size}`} role="tablist">
+      {options.map((o) => (
+        <button key={o.value} type="button" role="tab" aria-selected={value === o.value} title={o.title} className={value === o.value ? 'is-active' : ''} onClick={() => onChange(o.value)}>
+          {o.icon}{o.label && <span>{o.label}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Modal({ open, onClose, title, subtitle, icon, children, footer, width = 560, className = '' }: { open: boolean; onClose: () => void; title?: ReactNode; subtitle?: ReactNode; icon?: ReactNode; children: ReactNode; footer?: ReactNode; width?: number; className?: string }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+  if (!open) return null;
+  return createPortal(
+    <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className={`modal ${className}`} style={{ maxWidth: width }} role="dialog" aria-modal="true">
+        {(title || icon) && (
+          <div className="modal-head">
+            {icon && <span className="modal-icon">{icon}</span>}
+            <div className="modal-titles">
+              {title && <h2 className="modal-title">{title}</h2>}
+              {subtitle && <p className="modal-subtitle">{subtitle}</p>}
+            </div>
+            <IconButton label="Fechar" icon={<X size={18} />} onClick={onClose} />
+          </div>
+        )}
+        <div className="modal-body">{children}</div>
+        {footer && <div className="modal-foot">{footer}</div>}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+export interface MenuItem {
+  label: string;
+  icon?: ReactNode;
+  onClick?: () => void;
+  danger?: boolean;
+  checked?: boolean;
+  divider?: boolean;
+  hint?: string;
+}
+
+/** Menu suspenso ancorado ao botão de gatilho. */
+export function Menu({ trigger, items, align = 'left', width = 220 }: { trigger: (open: () => void, isOpen: boolean) => ReactNode; items: MenuItem[]; align?: 'left' | 'right'; width?: number }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', close);
+    window.addEventListener('keydown', key);
+    return () => { document.removeEventListener('mousedown', close); window.removeEventListener('keydown', key); };
+  }, [open]);
+  return (
+    <div className="menu-anchor" ref={ref}>
+      {trigger(() => setOpen((o) => !o), open)}
+      {open && (
+        <div className={`menu menu-${align}`} style={{ width }} role="menu">
+          {items.map((it, i) => it.divider ? <div key={i} className="menu-divider" /> : (
+            <button key={i} type="button" role="menuitem" className={`menu-item ${it.danger ? 'is-danger' : ''}`} onClick={() => { setOpen(false); it.onClick?.(); }}>
+              <span className="menu-item-icon">{it.icon}</span>
+              <span className="menu-item-label">{it.label}</span>
+              {it.hint && <span className="menu-item-hint">{it.hint}</span>}
+              {it.checked && <Check size={15} className="menu-item-check" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Badge({ children, tone = 'neutral', color }: { children: ReactNode; tone?: 'neutral' | 'accent' | 'danger' | 'success' | 'warning'; color?: string }) {
+  return <span className={`badge badge-${tone}`} style={color ? { ['--chip' as string]: color } : undefined}>{children}</span>;
+}
+
+export function Card({ children, className = '', title, subtitle, icon, actions }: { children?: ReactNode; className?: string; title?: ReactNode; subtitle?: ReactNode; icon?: ReactNode; actions?: ReactNode }) {
+  return (
+    <section className={`card ${className}`}>
+      {(title || icon) && (
+        <header className="card-head">
+          {icon && <span className="card-icon">{icon}</span>}
+          <div className="card-titles">
+            {title && <h3 className="card-title">{title}</h3>}
+            {subtitle && <p className="card-subtitle">{subtitle}</p>}
+          </div>
+          {actions && <div className="card-actions">{actions}</div>}
+        </header>
+      )}
+      {children}
+    </section>
+  );
+}
+
+export function Empty({ icon, title, text, action }: { icon: ReactNode; title: ReactNode; text?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="empty">
+      <span className="empty-icon">{icon}</span>
+      <h3>{title}</h3>
+      {text && <p>{text}</p>}
+      {action}
+    </div>
+  );
+}
+
+export function Spinner({ size = 18 }: { size?: number }) {
+  return <Loader2 className="spin" size={size} />;
+}
+
+export function Avatar({ name, email, size = 36, color }: { name?: string; email: string; size?: number; color?: string }) {
+  const label = (name || email).trim();
+  const initials = label.split(/[\s.@_-]+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || '?';
+  let h = 0;
+  for (const ch of email) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  const bg = color ?? avatarColor(h);
+  return <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.38, background: bg, color: bestText(bg) }} aria-hidden>{initials}</span>;
+}
+
+export function Kbd({ children }: { children: ReactNode }) {
+  return <kbd className="kbd">{children}</kbd>;
+}

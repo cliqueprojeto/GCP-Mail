@@ -1,0 +1,40 @@
+.ob { height: 100vh; height: 100dvh; overflow: auto; display: grid; place-items: center; padding: 24px; background:
+  radial-gradient(1200px 600px at 10% -10%, var(--accent-soft), transparent 60%),
+  radial-gradient(900px 500px at 110% 110%, var(--accent-soft), transparent 60%), var(--bg); }
+.ob-card { width: min(980px, 100%); min-height: min(720px, calc(100dvh - 48px)); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: 22px; box-shadow: var(--shadow); overflow: hidden; }
+.ob-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 24px; border-bottom: 1px solid var(--border); }
+.ob-brand { display: flex; align-items: center; gap: 10px; font-size: 16px; }
+.ob-steps { display: flex; gap: 4px; }
+.ob-step { display: flex; align-items: center; gap: 8px; border: 0; background: none; color: var(--muted); padding: 6px 10px; border-radius: 99px; cursor: pointer; font-weight: 600; font-size: 13px; }
+.ob-step:hover { background: var(--hover); color: var(--text); }
+.ob-step-dot { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--border-strong); }
+.ob-step.is-current { color: var(--accent-soft-text); background: var(--accent-soft); }
+.ob-step.is-current .ob-step-dot { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.ob-step.is-done .ob-step-dot { background: var(--success-soft); color: var(--success); border-color: transparent; }
+.ob-body { flex: 1; padding: 28px 32px; overflow: auto; }
+.ob-title { margin: 0 0 4px; font-size: 22px; letter-spacing: -.01em; }
+.ob-sub { margin: 0 0 20px; }
+.ob-welcome { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; max-width: 640px; margin: 0 auto; padding-top: 12px; }
+.ob-welcome h1 { margin: 8px 0 0; font-size: 30px; letter-spacing: -.02em; }
+.ob-welcome p { margin: 0; font-size: 15px; line-height: 1.6; }
+.ob-features { list-style: none; padding: 0; margin: 10px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; text-align: left; }
+.ob-features li { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); font-weight: 600; font-size: 13.5px; }
+.ob-features li span { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-soft-text); flex: none; }
+.ob-lang { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 8px; }
+.ob-org { max-width: 640px; }
+.ob-org .toggle-row { border-bottom: 1px solid var(--border); padding: 14px 0; }
+.ob-connected { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; padding: 10px 12px; border-radius: var(--radius); background: var(--success-soft); color: var(--success); font-weight: 600; font-size: 13px; }
+.ob-connected .chip { color: var(--text); }
+.ob-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 24px; border-top: 1px solid var(--border); background: var(--surface); }
+@media (max-width: 760px) {
+  .ob { padding: 0; place-items: stretch; }
+  .ob-card { border-radius: 0; min-height: 100dvh; border: 0; }
+  .ob-head { flex-direction: column; align-items: stretch; padding: 14px 16px; }
+  .ob-steps { justify-content: space-between; }
+  .ob-step-label { display: none; }
+  .ob-step.is-current .ob-step-label { display: inline; }
+  .ob-body { padding: 20px 16px; }
+  .ob-features { grid-template-columns: 1fr; }
+  .ob-welcome h1 { font-size: 24px; }
+  .ob-foot { padding: 12px 16px; }
+}

@@ -1,0 +1,169 @@
+import { useEffect, useState } from 'react';
+import { ArrowDown, ArrowUp, Filter, Inbox, Pencil, Plus, Tags, Trash2, X } from 'lucide-react';
+import { useT } from '../../../i18n';
+import { useApp } from '../../../store/app';
+import { api } from '../../../lib/api';
+import { reloadCategories } from '../../../lib/bootstrap';
+import type { Category, Rule, Tag } from '../../../lib/types';
+import { Button, Card, Empty, IconButton, Input, Modal, Segmented, Select, Toggle } from '../../../ui';
+import { LIcon } from '../../../ui/LIcon';
+import { IconColorPicker, TagDialog } from '../../../shell/dialogs';
+import { categoryLabel } from '../../mail/menus';
+
+export function CategoriesSection() {
+  const t = useT();
+  const s = useApp();
+  const [edit, setEdit] = useState<Category | null>(null);
+  const save = async (c: Category) => { await api.put('categories', c); await reloadCategories(); };
+  const move = async (i: number, d: number) => {
+    const list = [...s.categories];
+    const j = i + d;
+    if (j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    for (const [k, c] of list.entries()) await api.put('categories', { ...c, order: k });
+    await reloadCategories();
+  };
+  return (
+    <Card icon={<Inbox size={20} />} title={t('set.boxes')} subtitle={t('set.boxes.sub')}
+      actions={<Button variant="primary" icon={<Plus size={16} />} onClick={() => setEdit({ id: `cat-${Date.now().toString(36)}`, name: '', icon: 'folder', color: '#7c3aed', order: s.categories.length, match: [{ field: 'from', contains: '' }], enabled: true })}>{t('set.cat.new')}</Button>}>
+      <div className="list-cards">
+        {s.categories.map((c, i) => (
+          <div key={c.id} className="list-card">
+            <span className="cat-swatch" style={{ ['--c' as string]: c.color }}><LIcon name={c.icon} size={18} /></span>
+            <div className="list-card-main">
+              <strong>{categoryLabel(c.id, c.name, c.builtin, s.lang)}</strong>
+              <small>{c.match.filter((m) => m.contains).map((m) => `${t(`set.field.${m.field}`)} “${m.contains}”`).join(' · ') || (c.builtin ? '✦ IA/heurística' : '—')}</small>
+            </div>
+            <div className="list-card-actions">
+              <IconButton size="sm" label="↑" icon={<ArrowUp size={15} />} onClick={() => void move(i, -1)} />
+              <IconButton size="sm" label="↓" icon={<ArrowDown size={15} />} onClick={() => void move(i, 1)} />
+              <IconButton size="sm" label={t('common.edit')} icon={<Pencil size={15} />} onClick={() => setEdit(c)} />
+              <button type="button" role="switch" aria-checked={c.enabled} className={`toggle ${c.enabled ? 'on' : ''}`} onClick={() => void save({ ...c, enabled: !c.enabled })}><span className="toggle-knob" /></button>
+            </div>
+          </div>
+        ))}
+      </div>
+      {edit && <CategoryDialog cat={edit} onClose={() => setEdit(null)} onSave={async (c) => { await save(c); setEdit(null); }} />}
+    </Card>
+  );
+}
+
+function CategoryDialog({ cat, onClose, onSave }: { cat: Category; onClose: () => void; onSave: (c: Category) => void }) {
+  const t = useT();
+  const [c, setC] = useState<Category>(cat);
+  const fields: Category['match'][number]['field'][] = ['from', 'domain', 'subject', 'to', 'header'];
+  const remove = async () => { await api.remove('categories', c.id); await reloadCategories(); onClose(); };
+  return (
+    <Modal open onClose={onClose} width={620} icon={<LIcon name={c.icon} size={20} />} title={c.name || t('set.cat.new')}
+      footer={<>{!c.builtin && cat.name && <Button variant="ghost" className="mr-auto danger-text" icon={<Trash2 size={16} />} onClick={() => void remove()}>{t('common.delete')}</Button>}<Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" disabled={!c.name.trim()} onClick={() => onSave({ ...c, match: c.match.filter((m) => m.contains.trim()) })}>{t('common.save')}</Button></>}>
+      <div className="col" style={{ gap: 14 }}>
+        <Input label={t('common.name')} value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} autoFocus />
+        <div className="field">
+          <span className="field-label">{t('set.cat.match')}</span>
+          <span className="field-hint">{t('set.cat.matchHint')}</span>
+          {c.match.map((m, i) => (
+            <div key={i} className="cond-row">
+              <Select value={m.field} onChange={(v) => setC({ ...c, match: c.match.map((x, k) => (k === i ? { ...x, field: v } : x)) })} options={fields.map((f) => ({ value: f, label: t(`set.field.${f}`) }))} />
+              <Input value={m.contains} placeholder="newsletter, @loja.com…" onChange={(e) => setC({ ...c, match: c.match.map((x, k) => (k === i ? { ...x, contains: e.target.value } : x)) })} />
+              <IconButton label={t('common.delete')} icon={<X size={16} />} onClick={() => setC({ ...c, match: c.match.filter((_, k) => k !== i) })} />
+            </div>
+          ))}
+          <Button size="sm" variant="ghost" icon={<Plus size={15} />} onClick={() => setC({ ...c, match: [...c.match, { field: 'from', contains: '' }] })}>{t('set.addCondition')}</Button>
+        </div>
+        <IconColorPicker icon={c.icon} color={c.color} onIcon={(icon) => setC({ ...c, icon })} onColor={(color) => setC({ ...c, color })} />
+      </div>
+    </Modal>
+  );
+}
+
+export function RulesSection() {
+  const t = useT();
+  const s = useApp();
+  const [rules, setRules] = useState<Rule[]>([]);
+  const [edit, setEdit] = useState<Rule | null>(null);
+  const load = async () => setRules(await api.list<Rule>('rules'));
+  useEffect(() => { void load(); }, []);
+  const describe = (r: Rule) => `${r.conditions.map((c) => `${t(`set.field.${c.field}`)} “${c.value}”`).join(r.matchAll ? ' + ' : ' / ')} → ${r.actions.map((a) => t(`set.act.${a.type}`) + (a.value ? `: ${a.type === 'tag' ? s.tags.find((x) => x.id === a.value)?.name ?? a.value : categoryLabel(a.value, s.categories.find((x) => x.id === a.value)?.name ?? a.value, true, s.lang)}` : '')).join(', ')}`;
+  return (
+    <Card icon={<Filter size={20} />} title={t('set.rules')} subtitle={t('set.rules.sub')}
+      actions={<Button variant="primary" icon={<Plus size={16} />} onClick={() => setEdit({ id: `rule-${Date.now().toString(36)}`, name: '', enabled: true, matchAll: true, conditions: [{ field: 'from', op: 'contains', value: '' }], actions: [{ type: 'category', value: 'principal' }] })}>{t('set.rule.new')}</Button>}>
+      {!rules.length ? <Empty icon={<Filter size={26} />} title={t('set.rule.new')} text={t('set.rules.sub')} /> : (
+        <div className="list-cards">
+          {rules.map((r) => (
+            <div key={r.id} className="list-card">
+              <span className="cat-swatch" style={{ ['--c' as string]: '#5e3feb' }}><Filter size={17} /></span>
+              <div className="list-card-main"><strong>{r.name || describe(r)}</strong><small>{describe(r)}</small></div>
+              <div className="list-card-actions">
+                <IconButton size="sm" label={t('common.edit')} icon={<Pencil size={15} />} onClick={() => setEdit(r)} />
+                <IconButton size="sm" label={t('common.delete')} icon={<Trash2 size={15} />} onClick={() => void api.remove('rules', r.id).then(load)} />
+                <button type="button" role="switch" aria-checked={r.enabled} className={`toggle ${r.enabled ? 'on' : ''}`} onClick={() => void api.put('rules', { ...r, enabled: !r.enabled }).then(load)}><span className="toggle-knob" /></button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {edit && <RuleDialog rule={edit} onClose={() => setEdit(null)} onSave={async (r) => { await api.put('rules', r); await load(); setEdit(null); }} />}
+    </Card>
+  );
+}
+
+function RuleDialog({ rule, onClose, onSave }: { rule: Rule; onClose: () => void; onSave: (r: Rule) => void }) {
+  const t = useT();
+  const s = useApp();
+  const [r, setR] = useState<Rule>(rule);
+  const fields: Rule['conditions'][number]['field'][] = ['from', 'domain', 'subject', 'to', 'body'];
+  const ops: Rule['conditions'][number]['op'][] = ['contains', 'equals', 'startsWith'];
+  const types: Rule['actions'][number]['type'][] = ['category', 'tag', 'star', 'read', 'archive'];
+  return (
+    <Modal open onClose={onClose} width={700} icon={<Filter size={20} />} title={r.name || t('set.rule.new')}
+      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={() => onSave({ ...r, conditions: r.conditions.filter((c) => c.value.trim()) })} disabled={!r.conditions.some((c) => c.value.trim()) || !r.actions.length}>{t('common.save')}</Button></>}>
+      <div className="col" style={{ gap: 14 }}>
+        <Input label={t('common.name')} value={r.name} onChange={(e) => setR({ ...r, name: e.target.value })} placeholder="Notas fiscais → Financeiro" />
+        <Segmented value={r.matchAll ? 'all' : 'any'} onChange={(v) => setR({ ...r, matchAll: v === 'all' })} options={[{ value: 'all', label: t('set.rule.all') }, { value: 'any', label: t('set.rule.any') }]} />
+        {r.conditions.map((c, i) => (
+          <div key={i} className="cond-row cond-row-4">
+            <Select value={c.field} onChange={(v) => setR({ ...r, conditions: r.conditions.map((x, k) => (k === i ? { ...x, field: v } : x)) })} options={fields.map((f) => ({ value: f, label: t(`set.field.${f}`).replace(/ (contém|contains|contiene|é|is|es)$/, '') }))} />
+            <Select value={c.op} onChange={(v) => setR({ ...r, conditions: r.conditions.map((x, k) => (k === i ? { ...x, op: v } : x)) })} options={ops.map((o) => ({ value: o, label: t(`set.op.${o}`) }))} />
+            <Input value={c.value} onChange={(e) => setR({ ...r, conditions: r.conditions.map((x, k) => (k === i ? { ...x, value: e.target.value } : x)) })} />
+            <IconButton label={t('common.delete')} icon={<X size={16} />} onClick={() => setR({ ...r, conditions: r.conditions.filter((_, k) => k !== i) })} />
+          </div>
+        ))}
+        <Button size="sm" variant="ghost" icon={<Plus size={15} />} onClick={() => setR({ ...r, conditions: [...r.conditions, { field: 'subject', op: 'contains', value: '' }] })}>{t('set.addCondition')}</Button>
+        <div className="section-label">{t('set.rule.then')}</div>
+        {r.actions.map((a, i) => (
+          <div key={i} className="cond-row">
+            <Select value={a.type} onChange={(v) => setR({ ...r, actions: r.actions.map((x, k) => (k === i ? { type: v, value: v === 'category' ? 'principal' : v === 'tag' ? s.tags[0]?.id : undefined } : x)) })} options={types.map((x) => ({ value: x, label: t(`set.act.${x}`) }))} />
+            {a.type === 'category' ? <Select value={a.value ?? 'principal'} onChange={(v) => setR({ ...r, actions: r.actions.map((x, k) => (k === i ? { ...x, value: v } : x)) })} options={s.categories.map((c) => ({ value: c.id, label: categoryLabel(c.id, c.name, c.builtin, s.lang) }))} />
+              : a.type === 'tag' ? <Select value={a.value ?? ''} onChange={(v) => setR({ ...r, actions: r.actions.map((x, k) => (k === i ? { ...x, value: v } : x)) })} options={s.tags.map((x) => ({ value: x.id, label: x.name }))} />
+              : <span />}
+            <IconButton label={t('common.delete')} icon={<X size={16} />} onClick={() => setR({ ...r, actions: r.actions.filter((_, k) => k !== i) })} />
+          </div>
+        ))}
+        <Button size="sm" variant="ghost" icon={<Plus size={15} />} onClick={() => setR({ ...r, actions: [...r.actions, { type: 'star' }] })}>{t('set.addAction')}</Button>
+        <Toggle checked={r.enabled} onChange={(v) => setR({ ...r, enabled: v })} label={r.enabled ? '✓' : '—'} />
+      </div>
+    </Modal>
+  );
+}
+
+export function TagsSection() {
+  const t = useT();
+  const tags = useApp((s) => s.tags);
+  const [edit, setEdit] = useState<Tag | null | undefined>(undefined);
+  return (
+    <Card icon={<Tags size={20} />} title={t('set.tags')} subtitle={t('set.tags.sub')} actions={<Button variant="primary" icon={<Plus size={16} />} onClick={() => setEdit(null)}>{t('tags.new')}</Button>}>
+      <div className="list-cards">
+        {tags.map((tag) => (
+          <div key={tag.id} className="list-card">
+            <span className="cat-swatch" style={{ ['--c' as string]: tag.color }}><LIcon name={tag.icon ?? 'tag'} size={17} /></span>
+            <div className="list-card-main"><strong>{tag.name}</strong><small>tag:{tag.name.toLowerCase()}</small></div>
+            <div className="list-card-actions">
+              <IconButton size="sm" label={t('common.edit')} icon={<Pencil size={15} />} onClick={() => setEdit(tag)} />
+            </div>
+          </div>
+        ))}
+      </div>
+      {edit !== undefined && <TagDialog tag={edit} onClose={() => setEdit(undefined)} />}
+    </Card>
+  );
+}

@@ -1,0 +1,53 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "GCP-Mail",
+  "version": "1.0.0",
+  "identifier": "br.com.gestaoculturalpro.gcpmail",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:1420",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "GCP-Mail",
+        "width": 1360,
+        "height": 860,
+        "minWidth": 360,
+        "minHeight": 560,
+        "center": true,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["deb", "rpm", "appimage", "nsis", "msi"],
+    "publisher": "Gestão Cultural Pro",
+    "copyright": "Bruno Albertini | Gestão Cultural Pro",
+    "homepage": "https://gestaoculturalpro.com.br",
+    "category": "Productivity",
+    "shortDescription": "Cliente de e-mail premium",
+    "longDescription": "GCP-Mail: cliente de e-mail com Neuro Mails, IA, calendário, contatos e campanhas. Desenvolvido por Bruno Albertini | Gestão Cultural Pro.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "linux": {
+      "deb": { "section": "mail" },
+      "rpm": { "release": "1" }
+    },
+    "windows": {
+      "nsis": { "installMode": "currentUser" }
+    }
+  }
+}

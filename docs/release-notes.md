@@ -1,12 +1,54 @@
-# GCP-Mail 0.1.0 · Prévia Omarchy
+# Notas de versão do GCP-Mail
 
-Primeira versão para Omarchy e Arch Linux x86_64. O pacote registra o ícone e o atalho do aplicativo. O assistente de primeiro uso permite experimentar a demonstração e ajustar a organização antes de conectar uma conta.
+## 1.0.0 — reconstrução completa
 
-- Conexão de múltiplas contas na sessão com IMAP, POP3 e SMTP por TLS, visão por conta e provedor, espaços nomeados e caixas por conversas ou mensagens.
-- Neuro Mails com grafo interativo de mensagens, pesquisa, zoom, arraste, sinapses e abertura direta.
-- Editor com `/`, modelos e blocos de e-mail, prévia responsiva e envio multipart com HTML e texto simples.
-- IA configurável com chat local, tarefas, tags para revisão e correção ou reescrita de trechos selecionados.
-- Envio agendado com segmentos locais de até cem destinatários e status individual por destinatário. A fila funciona enquanto o app estiver aberto e a conta estiver conectada.
-- Tema padrão Gestão Cultural Pro, opções claro, escuro, sistema e retrô, interface em português, inglês e espanhol.
+A versão 1.0 substitui a prévia 0.1 (Qt/QML) por uma base nova em **Tauri 2 + React + Rust**, com a mesma aparência no Linux, no Windows e no Android.
 
-O pacote pode ser consultado com `pacman -Qip`. Use `sha256sum -c SHA256SUMS` para comparar o arquivo baixado com a soma da release. Os testes usam servidores locais de e-mail e certificados temporários. Contas dos provedores e builds para outras plataformas ainda precisam de validação.
+### Contas e conexão
+- Assistente de conexão com ícones dos provedores: Gmail, Outlook/Hotmail, Microsoft 365, Yahoo, iCloud, Zoho, Proton Bridge, UOL, BOL, Terra, Locaweb, Hostinger, KingHost, GMX, AOL, Yandex, Fastmail, IMAP e POP3 próprios.
+- Detecção automática pelo endereço (base de provedores + autoconfiguração do Thunderbird/ISPDB).
+- Teste de conexão em etapas (servidor, conexão, TLS, autenticação, pastas, envio SMTP) com mensagens de erro acionáveis — por exemplo, o Gmail recusando a senha normal agora mostra como gerar a **senha de app** com um botão direto para a página do Google.
+- IMAP (TLS e STARTTLS), POP3 (mantém cópia no servidor) e SMTP (465/587). Senhas no chaveiro do sistema, com alternativa criptografada local.
+- Sincronização incremental em segundo plano, somente leitura no servidor até você agir.
+
+### Caixa de entrada
+- Caixa unificada, por conta, por pasta e por **espaços** (grupos de contas).
+- Abas de categorias no estilo Gmail (Principal, Promoções, Atualizações, Social, Fóruns) **configuráveis**, com direcionamento automático e regras.
+- Conversas agrupadas com contador, ícones contextuais por tipo de e-mail, favoritos, marcadores com cor e ícone, arquivo, spam, lixeira.
+- **Adiar** com atalhos (hoje mais tarde, amanhã, fim de semana, próxima semana, daqui a um mês) ou data e hora à escolha; o e-mail volta com notificação.
+- Busca local com operadores (`from:`, `to:`, `subject:`, `tag:`, `has:attachment`, `is:unread`, `is:starred`, `category:`) e busca no servidor.
+- Leitor seguro: HTML isolado, imagens externas bloqueadas até você permitir, anexos, descadastro com um clique.
+- Atalhos estilo Gmail (C, /, J, K, E, #, S, R, U).
+
+### Neuro Mails
+- Ambiente separado em rede: busque e-mails, selecione um ou vários e crie **sinapses** (em cadeia, todos com todos ou ligados a um nó central).
+- Detalhes de cada nó: remetente e endereço, destinatários, assunto, data, conta, marcadores e sinapses.
+- **Grupos dinâmicos** por conversa, remetente, domínio, marcador, assunto ou conta, com contadores de e-mails e não lidos que se atualizam sozinhos.
+- Vários mapas, layouts (força, radial, linha do tempo), exportação em imagem.
+
+### Editor
+- Comandos com **“/”**: títulos, listas, checklist, citação, destaques, divisor, código, tabela, imagem, botão, colunas, link, emoji, data, menção, variáveis, assinatura, modelos, enquete, reunião, anexo e ações de IA.
+- Ajuste da seleção com IA (reescrever, corrigir, encurtar, detalhar, simplificar, mudar o tom, traduzir), assinaturas por conta com logo, rascunhos automáticos, desfazer envio, agendamento e prévia desktop/celular.
+
+### Mail marketing e modelos
+- Construtor de templates por blocos no estilo Mailchimp/Brevo, com galeria de modelos para produção cultural.
+- Campanhas com público por segmento, personalização, descadastro, envio com limite de ritmo, agendamento e relatório. Rastreamento opcional de aberturas e cliques com um endpoint próprio (`tracking/`).
+
+### Calendário e contatos
+- Calendário (mês, semana, dia, agenda), lembretes por notificação e por e-mail, convites `.ics`, assinatura de calendários do Google/Outlook/iCloud por endereço ICS.
+- Contatos coletados dos e-mails, importação/exportação CSV e vCard, segmentos por regras.
+
+### IA embarcada
+- Perfis com sua própria chave: Anthropic Claude, OpenAI, Google Gemini, OpenRouter, Groq, Ollama local ou qualquer API compatível, com teste da chave.
+- Resumo, tarefas, marcadores sugeridos, classificação, resposta, tradução e um **assistente** que também age no app (buscar, criar marcador, trocar tema, abrir telas, começar um e-mail).
+
+### Aparência, segurança e manutenção
+- 38 temas (marca Gestão Cultural Pro, premium claros e escuros, editores estilo Omarchy, retrôs) mais tema personalizado e acompanhamento do tema do sistema. **O contraste do texto é calculado automaticamente** e verificado por testes em todos os temas.
+- Português, inglês e espanhol.
+- Senha ao abrir o app (e digital no Android), backup e restauração criptografados, verificação de novas versões no GitHub ao abrir, semanal, mensal ou desativada.
+- Instaladores: `.deb`, `.rpm`, `.AppImage`, `.pkg.tar.zst` (Arch, Manjaro, BigLinux, Omarchy), Windows (`.exe` e `.msi`) e Android (`.apk`).
+
+### Limitações conhecidas
+- **Outlook/Hotmail e Microsoft 365:** a Microsoft exige login OAuth para IMAP/SMTP. O núcleo já suporta XOAUTH2, mas o login pelo navegador ainda não está disponível; até lá, encaminhe o Outlook para outra conta conectada.
+- Calendários do Google/Outlook são sincronizados em modo leitura (endereço ICS). Sincronização bidirecional (CalDAV/CardDAV) está planejada.
+- Envios agendados, lembretes e campanhas rodam enquanto o app está aberto.

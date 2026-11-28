@@ -1,0 +1,95 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import DOMPurify from 'dompurify';
+import { ImageOff } from 'lucide-react';
+import { useT } from '../../i18n';
+import { useApp } from '../../store/app';
+import { api } from '../../lib/api';
+import { Button } from '../../ui';
+
+function escapeHtml(s: string) {
+  return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+}
+
+function textToHtml(text: string) {
+  const linked = escapeHtml(text).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>');
+  return `<div style="white-space:pre-wrap;font-family:inherit">${linked}</div>`;
+}
+
+/** Corpo do e-mail isolado em iframe sem scripts, com bloqueio de imagens remotas. */
+export function MessageBody({ html, text, fromEmail }: { html?: string; text?: string; fromEmail: string }) {
+  const t = useT();
+  const policy = useApp((s) => s.settings.remoteImages);
+  const patch = useApp((s) => s.patchSettings);
+  const [allow, setAllow] = useState(policy === 'always');
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [height, setHeight] = useState(120);
+
+  const { doc, blocked } = useMemo(() => {
+    const raw = html && html.trim() ? html : textToHtml(text ?? '');
+    let blockedCount = 0;
+    DOMPurify.removeAllHooks();
+    DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+      if (node.tagName === 'A') { node.setAttribute('target', '_blank'); node.setAttribute('rel', 'noopener noreferrer'); }
+      if (!allow && node.tagName === 'IMG') {
+        const src = node.getAttribute('src') ?? '';
+        if (/^https?:/i.test(src)) { node.setAttribute('data-blocked-src', src); node.setAttribute('src', 'data:image/gif;base64,R0lGODlhAQABAAAAACw='); node.setAttribute('style', `${node.getAttribute('style') ?? ''};outline:1px dashed #c9c9d6;min-width:20px;min-height:20px`); blockedCount++; }
+      }
+      if (!allow && node.hasAttribute('style') && /url\(\s*['"]?https?:/i.test(node.getAttribute('style') ?? '')) {
+        node.setAttribute('style', (node.getAttribute('style') ?? '').replace(/url\([^)]*\)/gi, 'none'));
+        blockedCount++;
+      }
+      if (!allow && node.hasAttribute('background')) { node.removeAttribute('background'); blockedCount++; }
+    });
+    const clean = DOMPurify.sanitize(raw, { WHOLE_DOCUMENT: true, ADD_TAGS: ['style'], FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'input', 'button'], ADD_ATTR: ['target'] });
+    DOMPurify.removeAllHooks();
+    const base = `<base target="_blank"><meta name="color-scheme" content="light"><style>
+      html{height:auto}html,body{margin:0;padding:0;background:#ffffff;color:#1d1b26;font:14.5px/1.6 Inter,'Segoe UI',system-ui,-apple-system,Roboto,sans-serif;word-wrap:break-word;overflow-wrap:anywhere}
+      body{padding:20px 22px}
+      img{max-width:100%;height:auto}
+      table{max-width:100%}
+      a{color:#4c2fd9}
+      blockquote{margin:8px 0;padding:2px 0 2px 12px;border-left:3px solid #d8d3f5;color:#555}
+      pre{white-space:pre-wrap}
+    </style>`;
+    return { doc: clean.replace(/<head>/i, `<head>${base}`).replace(/^(?![\s\S]*<head>)/, base), blocked: blockedCount };
+  }, [html, text, allow]);
+
+  useEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    const fit = () => {
+      const d = el.contentDocument;
+      if (!d?.body) return;
+      setHeight(Math.max(60, Math.ceil(d.body.getBoundingClientRect().height) + 2));
+      d.querySelectorAll('a[href]').forEach((a) => {
+        (a as HTMLAnchorElement).onclick = (e) => {
+          e.preventDefault();
+          const href = (a as HTMLAnchorElement).getAttribute('href') ?? '';
+          if (href.startsWith('mailto:')) {
+            const addr = decodeURIComponent(href.slice(7).split('?')[0]);
+            useApp.getState().openComposer({ mode: 'new', to: addr });
+          } else if (/^https?:/i.test(href)) void api.openUrl(href);
+        };
+      });
+    };
+    el.addEventListener('load', fit);
+    const ro = new ResizeObserver(() => fit());
+    ro.observe(el);
+    const timer = setTimeout(fit, 400);
+    return () => { el.removeEventListener('load', fit); ro.disconnect(); clearTimeout(timer); };
+  }, [doc]);
+
+  return (
+    <div className="msg-body">
+      {blocked > 0 && !allow && (
+        <div className="remote-banner">
+          <ImageOff size={16} />
+          <span className="grow">{t('mail.remoteBlocked')}</span>
+          <Button size="sm" variant="secondary" onClick={() => setAllow(true)}>{t('mail.showImages')}</Button>
+          <Button size="sm" variant="ghost" onClick={() => { patch({ remoteImages: 'always' }); setAllow(true); }}>{t('mail.alwaysShow')}</Button>
+        </div>
+      )}
+      <iframe ref={frame} title={`mail-${fromEmail}`} className="msg-frame" sandbox="allow-same-origin allow-popups" srcDoc={doc} style={{ height }} />
+    </div>
+  );
+}

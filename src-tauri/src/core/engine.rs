@@ -1,0 +1,613 @@
+//! Núcleo de e-mail: contas, sessões, sincronização, envio.
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use serde_json::{json, Value};
+use tokio::sync::Mutex as AsyncMutex;
+
+use super::db::Db;
+use super::imap::{self, Session};
+use super::net::{MResult, MailError};
+use super::parse::{self, ClassifyInput};
+use super::pop3::Pop3;
+use super::secrets::Secrets;
+use super::smtp;
+use super::types::*;
+
+pub type EventSink = Arc<dyn Fn(&str, Value) + Send + Sync>;
+
+pub struct Core {
+    pub db: Db,
+    pub secrets: Arc<Secrets>,
+    sessions: Mutex<HashMap<String, Arc<AsyncMutex<Option<Session>>>>>,
+    events: EventSink,
+}
+
+fn secret_key(id: &str) -> String {
+    format!("account:{id}")
+}
+fn oauth_key(id: &str) -> String {
+    format!("oauth:{id}")
+}
+
+/// Separa `conta:pasta:uid` (a pasta pode conter ':').
+pub fn split_id(id: &str) -> Option<(String, String, u32)> {
+    let (acc, rest) = id.split_once(':')?;
+    let (folder, uid) = rest.rsplit_once(':')?;
+    Some((acc.to_string(), folder.to_string(), uid.parse().ok()?))
+}
+
+fn report_err(steps: Vec<ConnectionStep>, e: MailError) -> ConnectionReport {
+    ConnectionReport { ok: false, steps, error_code: Some(e.code), error_detail: Some(e.detail), folders: None }
+}
+
+const SIDE_FOLDERS: &[&str] = &["sent", "drafts", "archive", "spam", "trash"];
+
+impl Core {
+    pub fn new(db: Db, secrets: Secrets, events: EventSink) -> Self {
+        Self { db, secrets: Arc::new(secrets), sessions: Mutex::new(HashMap::new()), events }
+    }
+
+    fn emit(&self, name: &str, v: Value) {
+        (self.events)(name, v)
+    }
+
+    fn password(&self, id: &str) -> String {
+        self.secrets.get(&secret_key(id)).unwrap_or_default()
+    }
+    fn oauth(&self, acc: &Account) -> Option<String> {
+        if acc.config.auth == AuthKind::Oauth2 {
+            self.secrets.get(&oauth_key(&acc.id))
+        } else {
+            None
+        }
+    }
+
+    fn slot(&self, id: &str) -> Arc<AsyncMutex<Option<Session>>> {
+        self.sessions.lock().unwrap().entry(id.to_string()).or_insert_with(|| Arc::new(AsyncMutex::new(None))).clone()
+    }
+
+    async fn session(&self, acc: &Account) -> MResult<tokio::sync::OwnedMutexGuard<Option<Session>>> {
+        let mut g = self.slot(&acc.id).lock_owned().await;
+        let alive = match g.as_mut() {
+            Some(s) => imap::noop(s).await,
+            None => false,
+        };
+        if !alive {
+            *g = None;
+            let mut steps = vec![];
+            let s = imap::connect(&acc.config, &self.password(&acc.id), self.oauth(acc).as_deref(), &mut steps).await?;
+            *g = Some(s);
+        }
+        Ok(g)
+    }
+
+    // ---------------- contas ----------------
+    pub async fn test_account(&self, cfg: &AccountConfig, password: &str) -> ConnectionReport {
+        let mut steps = vec![];
+        let folders;
+        match cfg.incoming_protocol {
+            IncomingProtocol::Imap => match imap::connect(cfg, password, None, &mut steps).await {
+                Ok(mut s) => match imap::list_folders(&mut s, "test").await {
+                    Ok(f) => {
+                        folders = f.len() as u32;
+                        steps.push(ConnectionStep { step: "list".into(), ok: true, detail: Some(format!("{folders} pastas")) });
+                        let _ = s.logout().await;
+                    }
+                    Err(e) => {
+                        steps.push(ConnectionStep { step: "list".into(), ok: false, detail: Some(e.detail.clone()) });
+                        return report_err(steps, e);
+                    }
+                },
+                Err(e) => return report_err(steps, e),
+            },
+            IncomingProtocol::Pop3 => match Pop3::connect(cfg, password, &mut steps).await {
+                Ok(mut p) => {
+                    let n = p.uidl().await.map(|u| u.len()).unwrap_or(0);
+                    steps.push(ConnectionStep { step: "list".into(), ok: true, detail: Some(format!("{n} mensagens")) });
+                    folders = 1;
+                    p.quit().await;
+                }
+                Err(e) => return report_err(steps, e),
+            },
+        }
+        match smtp::test(cfg, password, None).await {
+            Ok(()) => steps.push(ConnectionStep { step: "smtp".into(), ok: true, detail: Some(format!("{}:{}", cfg.smtp.host, cfg.smtp.port)) }),
+            Err(e) => {
+                steps.push(ConnectionStep { step: "smtp".into(), ok: false, detail: Some(e.detail.clone()) });
+                return report_err(steps, e);
+            }
+        }
+        ConnectionReport { ok: true, steps, error_code: None, error_detail: None, folders: Some(folders) }
+    }
+
+    pub fn add_account(&self, cfg: AccountConfig, password: &str) -> Result<Account, String> {
+        let existing = self.db.accounts()?;
+        if let Some(a) = existing.iter().find(|a| a.config.email.eq_ignore_ascii_case(&cfg.email) && a.config.incoming.host == cfg.incoming.host && a.config.incoming.port == cfg.incoming.port && a.config.incoming_protocol == cfg.incoming_protocol) {
+            // Reconexão da mesma conta: atualiza configuração e senha.
+            let mut a = a.clone();
+            a.config = cfg;
+            a.status = Some("ok".into());
+            a.last_error = None;
+            self.secrets.set(&secret_key(&a.id), password)?;
+            self.db.save_account(&a)?;
+            return Ok(a);
+        }
+        let acc = Account { id: uuid::Uuid::new_v4().simple().to_string()[..12].to_string(), config: cfg, created_at: chrono::Utc::now().to_rfc3339(), last_sync: None, status: Some("ok".into()), last_error: None };
+        self.secrets.set(&secret_key(&acc.id), password)?;
+        self.db.save_account(&acc)?;
+        Ok(acc)
+    }
+
+    pub async fn update_account(&self, acc: Account, password: Option<String>) -> Result<Account, String> {
+        self.db.account(&acc.id)?;
+        if let Some(p) = password.filter(|p| !p.is_empty()) {
+            self.secrets.set(&secret_key(&acc.id), &p)?;
+        }
+        self.db.save_account(&acc)?;
+        *self.slot(&acc.id).lock().await = None;
+        Ok(acc)
+    }
+
+    pub async fn remove_account(&self, id: &str) -> Result<(), String> {
+        let slot = self.sessions.lock().unwrap().remove(id);
+        if let Some(slot) = slot {
+            if let Ok(mut g) = slot.try_lock() {
+                if let Some(mut s) = g.take() {
+                    let _ = tokio::time::timeout(std::time::Duration::from_secs(3), s.logout()).await;
+                }
+            }
+        }
+        let _ = self.secrets.delete(&secret_key(id));
+        let _ = self.secrets.delete(&oauth_key(id));
+        self.db.delete_account(id)
+    }
+
+    // ---------------- sincronização ----------------
+    fn classify_ctx(&self) -> (Vec<Value>, Vec<Value>) {
+        (self.db.doc_list("categories").unwrap_or_default(), self.db.doc_list("rules").unwrap_or_default())
+    }
+
+    /// Converte bytes parciais/completos em resumo e grava. Retorna (novo?, ações de servidor das regras).
+    #[allow(clippy::too_many_arguments)]
+    fn store_parsed(&self, acc: &Account, folder: &str, uid: u32, raw: &[u8], flags: (bool, bool, bool), size: Option<u32>, internal_date: Option<String>, bs_attachment: Option<bool>, ctx: &(Vec<Value>, Vec<Value>), pop_uidl: Option<&str>) -> Result<(bool, bool, bool), String> {
+        let p = parse::parse_message(raw, false);
+        let thread = parse::thread_id(&p, &acc.id);
+        let to_text = p.to.iter().map(|a| a.email.clone()).collect::<Vec<_>>().join(" ");
+        let ci = ClassifyInput { from: &p.from.email, to: &to_text, subject: &p.subject, body: &p.snippet, list_unsubscribe: p.list_unsubscribe.as_deref(), list_id: p.list_id.as_deref(), precedence: p.precedence.as_deref() };
+        let outcome = parse::apply_user_rules(&ci, &ctx.0, &ctx.1);
+        let category = outcome.category.clone().unwrap_or_else(|| parse::builtin_category(&ci).to_string());
+        let date = p.date.clone().or(internal_date).unwrap_or_else(|| chrono::Utc::now().to_rfc3339());
+        let m = MessageSummary {
+            id: format!("{}:{}:{}", acc.id, folder, uid),
+            account_id: acc.id.clone(),
+            folder: folder.to_string(),
+            uid,
+            message_id: p.message_id.clone(),
+            thread_id: thread,
+            subject: if p.subject.is_empty() { "(sem assunto)".into() } else { p.subject.clone() },
+            from: p.from.clone(),
+            to: p.to.clone(),
+            cc: p.cc.clone(),
+            date,
+            snippet: p.snippet.clone(),
+            seen: flags.0 || outcome.read,
+            flagged: flags.1 || outcome.star,
+            answered: flags.2,
+            has_attachments: bs_attachment.unwrap_or(p.has_attachments),
+            size,
+            category,
+            tags: outcome.tags.clone(),
+            snoozed_until: None,
+            archived: outcome.archive,
+            list_unsubscribe: p.list_unsubscribe.clone(),
+            in_reply_to: p.in_reply_to.clone(),
+            references: p.references.clone(),
+        };
+        let body_text = parse::make_snippet(&p.snippet, 2000);
+        let new = self.db.insert_message(&m, &body_text, pop_uidl)?;
+        Ok((new, new && outcome.star && !flags.1, new && outcome.read && !flags.0))
+    }
+
+    pub async fn sync_account(&self, account_id: &str, folder: Option<String>, limit: u32) -> SyncReport {
+        let acc = match self.db.account(account_id) {
+            Ok(a) => a,
+            Err(e) => return SyncReport { account_id: account_id.into(), ok: false, error_code: Some("unknown".into()), error_detail: Some(e), ..Default::default() },
+        };
+        let limit = limit.clamp(1, 2000);
+        let res = match acc.config.incoming_protocol {
+            IncomingProtocol::Imap => self.sync_imap(&acc, folder, limit).await,
+            IncomingProtocol::Pop3 => self.sync_pop(&acc, limit).await,
+        };
+        let mut acc2 = self.db.account(account_id).unwrap_or(acc);
+        match res {
+            Ok((new_msgs, folders, inbox_new)) => {
+                acc2.last_sync = Some(chrono::Utc::now().to_rfc3339());
+                acc2.status = Some("ok".into());
+                acc2.last_error = None;
+                let _ = self.db.save_account(&acc2);
+                if inbox_new > 0 {
+                    self.emit("mail-new", json!({"accountId": account_id, "count": inbox_new}));
+                }
+                self.emit("sync-progress", json!({"accountId": account_id, "stage": "done", "done": 1, "total": 1}));
+                SyncReport { account_id: account_id.into(), ok: true, new_messages: new_msgs, folders, error_code: None, error_detail: None }
+            }
+            Err(e) => {
+                acc2.status = Some("error".into());
+                acc2.last_error = Some(e.code.clone());
+                let _ = self.db.save_account(&acc2);
+                self.emit("sync-progress", json!({"accountId": account_id, "stage": "error", "done": 0, "total": 0}));
+                SyncReport { account_id: account_id.into(), ok: false, new_messages: 0, folders: 0, error_code: Some(e.code), error_detail: Some(e.detail) }
+            }
+        }
+    }
+
+    async fn sync_imap(&self, acc: &Account, only: Option<String>, limit: u32) -> MResult<(u32, u32, u32)> {
+        self.emit("sync-progress", json!({"accountId": acc.id, "stage": "connect", "done": 0, "total": 1}));
+        let mut g = self.session(acc).await?;
+        let r = self.sync_imap_inner(acc, g.as_mut().unwrap(), only, limit).await;
+        if r.is_err() {
+            *g = None;
+        }
+        r
+    }
+
+    async fn sync_imap_inner(&self, acc: &Account, s: &mut Session, only: Option<String>, limit: u32) -> MResult<(u32, u32, u32)> {
+        let folders = imap::list_folders(s, &acc.id).await?;
+        for f in &folders {
+            let _ = self.db.save_folder(f);
+        }
+        let ctx = self.classify_ctx();
+        let mut targets: Vec<(Folder, u32)> = vec![];
+        match &only {
+            Some(path) => {
+                if let Some(f) = folders.iter().find(|f| &f.path == path) {
+                    targets.push((f.clone(), limit));
+                }
+            }
+            None => {
+                if let Some(f) = folders.iter().find(|f| f.role == "inbox") {
+                    targets.push((f.clone(), limit));
+                }
+                for role in SIDE_FOLDERS {
+                    if let Some(f) = folders.iter().filter(|f| f.role == *role).min_by_key(|f| f.path.len()) {
+                        targets.push((f.clone(), limit.min(50)));
+                    }
+                }
+            }
+        }
+        let total = targets.len() as u32;
+        let mut new_total = 0;
+        let mut inbox_new = 0;
+        for (i, (f, lim)) in targets.iter().enumerate() {
+            self.emit("sync-progress", json!({"accountId": acc.id, "stage": f.role, "done": i, "total": total}));
+            let state = match imap::examine(s, &f.path).await {
+                Ok(st) => st,
+                Err(e) if e.code == "unknown" => continue, // pasta inacessível
+                Err(e) => return Err(e),
+            };
+            if let Some(v) = state.uid_validity {
+                match self.db.folder_uidvalidity(&acc.id, &f.path) {
+                    Some(old) if old != v => {
+                        let _ = self.db.clear_folder(&acc.id, &f.path);
+                        let _ = self.db.set_folder_uidvalidity(&acc.id, &f.path, v);
+                    }
+                    None => {
+                        let _ = self.db.set_folder_uidvalidity(&acc.id, &f.path, v);
+                    }
+                    _ => {}
+                }
+            }
+            let max_uid = self.db.max_uid(&acc.id, &f.path);
+            // Atualiza flags e remoções das mensagens recentes já conhecidas.
+            let recent = self.db.recent_uids(&acc.id, &f.path, 300);
+            if !recent.is_empty() {
+                if let Ok(flags) = imap::fetch_flags(s, &recent).await {
+                    let present: std::collections::HashSet<u32> = flags.iter().map(|f| f.0).collect();
+                    for (uid, seen, flagged, answered) in &flags {
+                        let _ = self.db.set_flags_by_uid(&acc.id, &f.path, *uid, *seen, *flagged, *answered);
+                    }
+                    let gone: Vec<String> = recent.iter().filter(|u| !present.contains(u)).map(|u| format!("{}:{}:{}", acc.id, f.path, u)).collect();
+                    if !gone.is_empty() && gone.len() < recent.len() {
+                        let _ = self.db.delete_messages(&gone);
+                    }
+                }
+            }
+            let fetched = imap::fetch_new(s, &state, max_uid, *lim).await?;
+            let mut star_uids = vec![];
+            let mut read_uids = vec![];
+            for fx in &fetched {
+                let (new, star, read) = self
+                    .store_parsed(acc, &f.path, fx.uid, &fx.partial, (fx.seen, fx.flagged, fx.answered), fx.size, fx.internal_date.clone(), fx.bs_attachment, &ctx, None)
+                    .map_err(|e| MailError::new("unknown", e))?;
+                if new {
+                    new_total += 1;
+                    if f.role == "inbox" && max_uid > 0 && !fx.seen {
+                        inbox_new += 1;
+                    }
+                }
+                if star {
+                    star_uids.push(fx.uid);
+                }
+                if read {
+                    read_uids.push(fx.uid);
+                }
+            }
+            // Ações explícitas das regras do usuário (favoritar/marcar como lida).
+            if !star_uids.is_empty() {
+                let _ = imap::store_flags(s, &f.path, &star_uids, None, Some(true)).await;
+            }
+            if !read_uids.is_empty() {
+                let _ = imap::store_flags(s, &f.path, &read_uids, Some(true), None).await;
+            }
+            let mut ff = f.clone();
+            ff.total = state.exists;
+            let _ = self.db.save_folder(&ff);
+        }
+        Ok((new_total, folders.len() as u32, inbox_new))
+    }
+
+    async fn sync_pop(&self, acc: &Account, limit: u32) -> MResult<(u32, u32, u32)> {
+        for (path, name, role) in [("INBOX", "INBOX", "inbox"), ("local/Arquivo", "Arquivo", "archive"), ("local/Lixeira", "Lixeira", "trash"), ("local/Enviados", "Enviados", "sent")] {
+            let _ = self.db.save_folder(&Folder { account_id: acc.id.clone(), path: path.into(), name: name.into(), role: role.into(), unread: 0, total: 0 });
+        }
+        let mut steps = vec![];
+        let mut p = Pop3::connect(&acc.config, &self.password(&acc.id), &mut steps).await?;
+        let list = p.uidl().await?;
+        let known = self.db.pop_uidls(&acc.id);
+        let first = known.is_empty();
+        let ctx = self.classify_ctx();
+        let mut fresh: Vec<&(u32, String)> = list.iter().filter(|(_, u)| !known.contains(u)).collect();
+        if fresh.len() > limit as usize {
+            fresh.drain(0..fresh.len() - limit as usize);
+        }
+        let mut new_total = 0;
+        for (n, uidl) in fresh {
+            let raw = p.top(*n, 40).await?;
+            // UID local estável derivado do número de mensagem visto pela primeira vez.
+            let uid = self.db.max_uid(&acc.id, "INBOX").max(self.db.max_uid(&acc.id, "local/Arquivo")).max(self.db.max_uid(&acc.id, "local/Lixeira")) + 1;
+            let (new, _, _) = self.store_parsed(acc, "INBOX", uid, &raw, (false, false, false), None, None, None, &ctx, Some(uidl)).map_err(|e| MailError::new("unknown", e))?;
+            if new {
+                new_total += 1;
+            }
+        }
+        p.quit().await;
+        Ok((new_total, 1, if first { 0 } else { new_total }))
+    }
+
+    // ---------------- leitura ----------------
+    async fn raw_body(&self, id: &str) -> MResult<Vec<u8>> {
+        if let Some(b) = self.db.body(id) {
+            return Ok(b);
+        }
+        let m = self.db.summary(id).map_err(|e| MailError::new("unknown", e))?;
+        let acc = self.db.account(&m.account_id).map_err(|e| MailError::new("unknown", e))?;
+        let raw = match acc.config.incoming_protocol {
+            IncomingProtocol::Imap => {
+                let mut g = self.session(&acc).await?;
+                let r = imap::fetch_full(g.as_mut().unwrap(), &m.folder, m.uid).await;
+                if r.is_err() {
+                    *g = None;
+                }
+                r?
+            }
+            IncomingProtocol::Pop3 => {
+                let uidl: Option<String> = self.db.with(|c| c.query_row("SELECT pop_uidl FROM messages WHERE id=?", [id], |r| r.get(0))).ok().flatten();
+                let uidl = uidl.ok_or_else(|| MailError::new("unknown", "Mensagem sem UIDL"))?;
+                let mut steps = vec![];
+                let mut p = Pop3::connect(&acc.config, &self.password(&acc.id), &mut steps).await?;
+                let n = p.uidl().await?.into_iter().find(|(_, u)| *u == uidl).map(|(n, _)| n).ok_or_else(|| MailError::new("unknown", "Mensagem removida do servidor"))?;
+                let raw = p.retr(n).await?;
+                p.quit().await;
+                raw
+            }
+        };
+        let parsed = parse::parse_message(&raw, true);
+        let _ = self.db.save_body(id, &raw, &parsed.text.clone().unwrap_or_default());
+        Ok(raw)
+    }
+
+    pub async fn get_message(&self, id: &str) -> Result<MessageFull, String> {
+        let summary = self.db.summary(id)?;
+        let raw = self.raw_body(id).await.map_err(|e| e.detail)?;
+        let p = parse::parse_message(&raw, true);
+        let keep = ["Reply-To", "List-Unsubscribe", "List-Id", "Return-Path", "Authentication-Results", "X-Mailer", "Delivered-To", "Message-ID", "Date"];
+        let headers: HashMap<String, String> = p.headers.iter().filter(|(k, _)| keep.iter().any(|x| x.eq_ignore_ascii_case(k))).map(|(k, v)| (k.clone(), v.clone())).collect();
+        Ok(MessageFull { summary, html: p.html, text: p.text, attachments: p.attachments, headers: Some(headers) })
+    }
+
+    pub async fn attachment(&self, id: &str, index: u32) -> Result<(Vec<u8>, String), String> {
+        let raw = self.raw_body(id).await.map_err(|e| e.detail)?;
+        let p = parse::parse_message(&raw, false);
+        let name = p.attachments.get(index as usize).map(|a| a.filename.clone()).unwrap_or_else(|| "anexo".into());
+        let data = parse::attachment_bytes(&raw, index).ok_or("Anexo não encontrado")?;
+        Ok((data, name))
+    }
+
+    fn group(&self, ids: &[String]) -> HashMap<(String, String), Vec<(String, u32)>> {
+        let mut g: HashMap<(String, String), Vec<(String, u32)>> = HashMap::new();
+        for id in ids {
+            if let Some((a, f, u)) = split_id(id) {
+                g.entry((a, f)).or_default().push((id.clone(), u));
+            }
+        }
+        g
+    }
+
+    pub async fn set_flags(&self, ids: &[String], seen: Option<bool>, flagged: Option<bool>) -> Result<(), String> {
+        self.db.update_flags_local(ids, seen, flagged)?;
+        let mut errors = vec![];
+        for ((acc_id, folder), items) in self.group(ids) {
+            let Ok(acc) = self.db.account(&acc_id) else { continue };
+            if acc.config.incoming_protocol != IncomingProtocol::Imap {
+                continue;
+            }
+            let uids: Vec<u32> = items.iter().map(|i| i.1).collect();
+            match self.session(&acc).await {
+                Ok(mut g) => {
+                    if let Err(e) = imap::store_flags(g.as_mut().unwrap(), &folder, &uids, seen, flagged).await {
+                        *g = None;
+                        errors.push(e.detail);
+                    }
+                }
+                Err(e) => errors.push(e.detail),
+            }
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(format!("Alteração salva localmente; o servidor não confirmou: {}", errors.join("; ")))
+        }
+    }
+
+    pub async fn move_messages(&self, ids: &[String], target: &str) -> Result<(), String> {
+        let roles = ["archive", "trash", "spam", "inbox", "sent", "drafts", "all"];
+        for ((acc_id, folder), items) in self.group(ids) {
+            let acc = self.db.account(&acc_id)?;
+            let msg_ids: Vec<String> = items.iter().map(|i| i.0.clone()).collect();
+            let dest = if roles.contains(&target) {
+                let mut d = self.db.folder_by_role(&acc_id, target);
+                if d.is_none() && target == "archive" {
+                    d = self.db.folder_by_role(&acc_id, "all");
+                }
+                d
+            } else {
+                Some(target.to_string())
+            };
+            let Some(dest) = dest else {
+                if target == "archive" {
+                    // Sem pasta de arquivo no servidor: arquiva localmente.
+                    self.db.update_local(&msg_ids, &LocalPatch { archived: Some(true), ..Default::default() })?;
+                    continue;
+                }
+                return Err(format!("A conta {} não tem pasta para '{target}'", acc.config.email));
+            };
+            if dest == folder {
+                if target == "inbox" {
+                    self.db.update_local(&msg_ids, &LocalPatch { archived: Some(false), ..Default::default() })?;
+                }
+                continue;
+            }
+            match acc.config.incoming_protocol {
+                IncomingProtocol::Pop3 => {
+                    // Somente local: mantém o UIDL para não baixar de novo.
+                    self.db.with(|c| {
+                        for (id, uid) in &items {
+                            let new_id = format!("{}:{}:{}", acc_id, dest, uid);
+                            c.execute("UPDATE messages SET folder=?, id=? WHERE id=?", rusqlite::params![dest, new_id, id])?;
+                            c.execute("UPDATE messages_fts SET id=? WHERE id=?", rusqlite::params![new_id, id])?;
+                            c.execute("UPDATE bodies SET id=? WHERE id=?", rusqlite::params![new_id, id])?;
+                        }
+                        Ok(())
+                    })?;
+                }
+                IncomingProtocol::Imap => {
+                    let uids: Vec<u32> = items.iter().map(|i| i.1).collect();
+                    let mut g = self.session(&acc).await.map_err(|e| e.detail)?;
+                    let r = imap::move_uids(g.as_mut().unwrap(), &folder, &uids, &dest).await;
+                    if let Err(e) = r {
+                        *g = None;
+                        return Err(e.detail);
+                    }
+                    self.db.delete_messages(&msg_ids)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub async fn server_search(&self, account_id: &str, text: &str) -> Result<u32, String> {
+        let acc = self.db.account(account_id)?;
+        if acc.config.incoming_protocol != IncomingProtocol::Imap || text.trim().is_empty() {
+            return Ok(0);
+        }
+        let mut folders: Vec<String> = vec![];
+        if let Some(i) = self.db.folder_by_role(account_id, "inbox") {
+            folders.push(i);
+        }
+        if let Some(a) = self.db.folder_by_role(account_id, "all") {
+            folders.push(a);
+        } else {
+            for r in ["archive", "sent"] {
+                if let Some(f) = self.db.folder_by_role(account_id, r) {
+                    folders.push(f);
+                }
+            }
+        }
+        if folders.is_empty() {
+            folders.push("INBOX".into());
+        }
+        let ctx = self.classify_ctx();
+        let mut g = self.session(&acc).await.map_err(|e| e.detail)?;
+        let s = g.as_mut().unwrap();
+        let mut total = 0u32;
+        for f in folders {
+            let uids = match imap::search(s, &f, text).await {
+                Ok(u) => u,
+                Err(e) => {
+                    *g = None;
+                    return Err(e.detail);
+                }
+            };
+            total += uids.len() as u32;
+            let mut list: Vec<u32> = uids.into_iter().collect();
+            list.sort_unstable_by(|a, b| b.cmp(a));
+            list.truncate(200);
+            let missing: Vec<u32> = list.into_iter().filter(|u| self.db.summary(&format!("{}:{}:{}", acc.id, f, u)).is_err()).collect();
+            for chunk in missing.chunks(50) {
+                let fetched = imap::fetch_uids(s, chunk).await.map_err(|e| e.detail)?;
+                for fx in fetched {
+                    let _ = self.store_parsed(&acc, &f, fx.uid, &fx.partial, (fx.seen, fx.flagged, fx.answered), fx.size, fx.internal_date.clone(), fx.bs_attachment, &ctx, None);
+                }
+            }
+        }
+        Ok(total)
+    }
+
+    // ---------------- envio ----------------
+    pub async fn send(&self, mail: &OutgoingMail) -> SendResult {
+        let acc = match self.db.account(&mail.account_id) {
+            Ok(a) => a,
+            Err(e) => return SendResult { ok: false, error_code: Some("unknown".into()), error_detail: Some(e), message_id: None },
+        };
+        let (msg, mid) = match smtp::build(&acc.config, mail) {
+            Ok(x) => x,
+            Err(e) => return SendResult { ok: false, error_code: Some(e.code), error_detail: Some(e.detail), message_id: None },
+        };
+        let raw = msg.formatted();
+        if let Err(e) = smtp::send(&acc.config, &self.password(&acc.id), self.oauth(&acc).as_deref(), msg).await {
+            return SendResult { ok: false, error_code: Some(e.code), error_detail: Some(e.detail), message_id: None };
+        }
+        let gmail = acc.config.provider == "gmail" || acc.config.smtp.host.contains("gmail.com");
+        if mail.save_to_sent != Some(false) && !gmail {
+            match acc.config.incoming_protocol {
+                IncomingProtocol::Imap => {
+                    if let Some(sent) = self.db.folder_by_role(&acc.id, "sent") {
+                        if let Ok(mut g) = self.session(&acc).await {
+                            if imap::append(g.as_mut().unwrap(), &sent, &raw).await.is_err() {
+                                *g = None;
+                            }
+                        }
+                    }
+                }
+                IncomingProtocol::Pop3 => {
+                    let uid = self.db.max_uid(&acc.id, "local/Enviados") + 1;
+                    let ctx = (vec![], vec![]);
+                    if let Ok((true, _, _)) = self.store_parsed(&acc, "local/Enviados", uid, &raw, (true, false, false), Some(raw.len() as u32), None, None, &ctx, Some(&format!("sent-{mid}"))) {
+                        let _ = self.db.save_body(&format!("{}:local/Enviados:{}", acc.id, uid), &raw, &mail.text);
+                    }
+                }
+            }
+        }
+        // Marca a original como respondida (local).
+        if let Some(irt) = &mail.in_reply_to {
+            let irt = irt.trim_matches(['<', '>']).to_string();
+            let _ = self.db.with(|c| c.execute("UPDATE messages SET answered=1 WHERE message_id=?", [irt]));
+        }
+        SendResult { ok: true, message_id: Some(mid), error_code: None, error_detail: None }
+    }
+
+    pub fn account_ids(&self) -> Vec<String> {
+        self.db.accounts().unwrap_or_default().into_iter().map(|a| a.id).collect()
+    }
+}

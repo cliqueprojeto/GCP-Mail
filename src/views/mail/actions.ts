@@ -1,0 +1,91 @@
+import { api } from '../../lib/api';
+import { useApp } from '../../store/app';
+import { translate } from '../../i18n';
+import { shortDateTime } from '../../lib/format';
+import type { MessageSummary } from '../../lib/types';
+
+const t = (k: string, v?: Record<string, string | number>) => translate(useApp.getState().lang, k, v);
+const done = () => { const s = useApp.getState(); s.refresh(); };
+
+async function guard(fn: () => Promise<void>) {
+  try { await fn(); } catch (e) { useApp.getState().toast(t('common.error', { e: String(e) }), 'error'); }
+}
+
+export const mailActions = {
+  archive: (msgs: MessageSummary[]) => guard(async () => {
+    const ids = msgs.map((m) => m.id);
+    await api.move(ids, 'archive');
+    if (useApp.getState().selectedId && ids.includes(useApp.getState().selectedId!)) useApp.getState().select(null);
+    done();
+    useApp.getState().toast(t('mail.archived'), 'success', { label: t('common.undo'), run: () => void api.move(ids.map((id) => id), 'inbox').then(done) });
+  }),
+  unarchive: (msgs: MessageSummary[]) => guard(async () => { await api.move(msgs.map((m) => m.id), 'inbox'); await api.updateLocal(msgs.map((m) => m.id), { archived: false }); done(); }),
+  trash: (msgs: MessageSummary[]) => guard(async () => {
+    const ids = msgs.map((m) => m.id);
+    await api.move(ids, 'trash');
+    if (ids.includes(useApp.getState().selectedId ?? '')) useApp.getState().select(null);
+    done();
+    useApp.getState().toast(t('mail.deleted'), 'success');
+  }),
+  spam: (msgs: MessageSummary[]) => guard(async () => {
+    await api.move(msgs.map((m) => m.id), 'spam');
+    useApp.getState().select(null);
+    done();
+    useApp.getState().toast(t('mail.spammed'), 'success');
+  }),
+  read: (msgs: MessageSummary[], seen: boolean) => guard(async () => { await api.setFlags(msgs.map((m) => m.id), { seen }); done(); }),
+  star: (msgs: MessageSummary[], flagged: boolean) => guard(async () => { await api.setFlags(msgs.map((m) => m.id), { flagged }); done(); }),
+  snooze: (msgs: MessageSummary[], until: Date | null) => guard(async () => {
+    await api.updateLocal(msgs.map((m) => m.id), { snoozedUntil: until ? until.toISOString() : null });
+    if (until) {
+      if (msgs.some((m) => m.id === useApp.getState().selectedId)) useApp.getState().select(null);
+      useApp.getState().toast(t('mail.snoozedUntil', { d: shortDateTime(until, useApp.getState().lang) }), 'success', { label: t('common.undo'), run: () => void api.updateLocal(msgs.map((m) => m.id), { snoozedUntil: null }).then(done) });
+    }
+    done();
+  }),
+  tag: (msgs: MessageSummary[], tagId: string, add: boolean) => guard(async () => {
+    await api.updateLocal(msgs.map((m) => m.id), add ? { addTags: [tagId] } : { removeTags: [tagId] });
+    done();
+  }),
+  category: (msgs: MessageSummary[], category: string) => guard(async () => { await api.updateLocal(msgs.map((m) => m.id), { category }); done(); }),
+  neuro: (msgs: MessageSummary[]) => { useApp.getState().sendToNeuro(msgs.map((m) => m.id)); },
+};
+
+/** Avisa quando mensagens adiadas voltam para a caixa de entrada. */
+export function startSnoozeWatcher() {
+  const notified = new Set<string>();
+  const tick = async () => {
+    try {
+      const list = await api.query({ folderRole: 'all', snoozed: true, limit: 500 });
+      const soon = list.filter((m) => m.snoozedUntil && new Date(m.snoozedUntil).getTime() - Date.now() < 60_000);
+      for (const m of soon) {
+        if (notified.has(m.id)) continue;
+        notified.add(m.id);
+        setTimeout(async () => {
+          await api.updateLocal([m.id], { snoozedUntil: null }).catch(() => {});
+          await api.setFlags([m.id], { seen: false }).catch(() => {});
+          useApp.getState().refresh();
+          useApp.getState().toast(t('snooze.back', { s: m.subject }), 'info', { label: t('common.open'), run: () => { useApp.getState().setMailbox({ scope: 'all', role: 'inbox' }, true); useApp.getState().select(m.id); } });
+          void notifyNative('GCP-Mail', t('snooze.back', { s: m.subject }));
+        }, Math.max(0, new Date(m.snoozedUntil!).getTime() - Date.now()));
+      }
+    } catch { /* ignora */ }
+  };
+  void tick();
+  setInterval(tick, 45_000);
+}
+
+export async function notifyNative(title: string, body: string) {
+  if (!useApp.getState().settings.notifications) return;
+  try {
+    const { isTauri } = await import('../../lib/api');
+    if (isTauri) {
+      const n = await import('@tauri-apps/plugin-notification');
+      let ok = await n.isPermissionGranted();
+      if (!ok) ok = (await n.requestPermission()) === 'granted';
+      if (ok) n.sendNotification({ title, body });
+    } else if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification(title, { body });
+    }
+  } catch { /* sem notificações */ }
+}

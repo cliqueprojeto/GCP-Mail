@@ -1,0 +1,121 @@
+name: Release
+
+# Publica instaladores ao criar uma tag vX.Y.Z (ex.: git tag v1.0.0 && git push origin v1.0.0).
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu-22.04
+            args: --bundles deb,rpm,appimage
+          - platform: windows-latest
+            args: --bundles nsis,msi
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Dependências do Linux
+        if: startsWith(matrix.platform, 'ubuntu')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev patchelf rpm
+      - run: npm ci
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: 'GCP-Mail ${{ github.ref_name }}'
+          releaseBody: 'Veja as notas completas em docs/release-notes.md.'
+          releaseDraft: false
+          prerelease: false
+          args: ${{ matrix.args }}
+      - name: Guardar .deb para o pacote Arch
+        if: startsWith(matrix.platform, 'ubuntu')
+        uses: actions/upload-artifact@v4
+        with:
+          name: deb
+          path: src-tauri/target/release/bundle/deb/*.deb
+
+  arch:
+    needs: desktop
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: deb
+          path: packaging/arch
+      - name: Montar .pkg.tar.zst (Arch, Manjaro, BigLinux, Omarchy)
+        run: |
+          pacman -Syu --noconfirm --needed github-cli
+          useradd -m builder
+          chown -R builder:builder packaging/arch
+          cd packaging/arch
+          version="${GITHUB_REF_NAME#v}"
+          sed -i "s/^pkgver=.*/pkgver=${version}/" PKGBUILD
+          runuser -u builder -- makepkg --skipchecksums --nodeps -f
+          ls -la *.pkg.tar.zst
+      - name: Anexar à release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$GITHUB_REF_NAME" packaging/arch/*.pkg.tar.zst --clobber --repo "$GITHUB_REPOSITORY"
+
+  android:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - name: NDK
+        run: sdkmanager "ndk;27.0.12077973" "platforms;android-34" "build-tools;34.0.0"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
+      - run: npm ci
+      - name: Gerar projeto Android e compilar APK
+        env:
+          NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/27.0.12077973
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          npx tauri android init --ci
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            npx tauri android build --apk --ci
+            apk=$(find src-tauri/gen/android -name '*release-unsigned.apk' | head -1)
+            echo "$ANDROID_KEYSTORE_B64" | base64 -d > release.jks
+            "$ANDROID_SDK_ROOT/build-tools/34.0.0/apksigner" sign --ks release.jks --ks-pass env:ANDROID_KEY_PASSWORD --out GCP-Mail.apk "$apk"
+          else
+            # Sem chave de assinatura configurada: APK de teste (assinado com a chave de depuração).
+            npx tauri android build --apk --debug --ci
+            cp "$(find src-tauri/gen/android -name '*.apk' | head -1)" GCP-Mail.apk
+          fi
+          mv GCP-Mail.apk "GCP-Mail_${GITHUB_REF_NAME#v}_android.apk"
+      - name: Anexar à release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$GITHUB_REF_NAME" GCP-Mail_*_android.apk --clobber --repo "$GITHUB_REPOSITORY"

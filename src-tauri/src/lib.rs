@@ -1,0 +1,104 @@
+//! GCP-Mail — núcleo nativo.
+pub mod commands;
+pub mod core;
+
+use std::sync::Arc;
+
+use tauri::{Emitter, Manager};
+
+use crate::core::db::Db;
+use crate::core::engine::Core;
+use crate::core::secrets::Secrets;
+
+pub struct AppState {
+    pub core: Arc<Core>,
+}
+
+/// Sincroniza periodicamente a caixa de entrada de todas as contas.
+fn start_background_sync(core: Arc<Core>) {
+    tauri::async_runtime::spawn(async move {
+        loop {
+            let minutes = core
+                .db
+                .doc_get("settings", "app")
+                .ok()
+                .flatten()
+                .and_then(|v| v.get("syncIntervalMinutes").and_then(|m| m.as_u64()))
+                .unwrap_or(5)
+                .clamp(1, 240);
+            tokio::time::sleep(std::time::Duration::from_secs(minutes * 60)).await;
+            for id in core.account_ids() {
+                let inbox = core.db.folder_by_role(&id, "inbox");
+                let _ = core.sync_account(&id, inbox, 100).await;
+            }
+        }
+    });
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_os::init());
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    let builder = builder.plugin(tauri_plugin_biometric::init());
+    builder
+        .setup(|app| {
+            let dir = app.path().app_data_dir().expect("app data dir");
+            std::fs::create_dir_all(&dir).ok();
+            let db = Db::open(&dir.join("gcp-mail.db")).map_err(Box::<dyn std::error::Error>::from)?;
+            let secrets = Secrets::open(dir.clone());
+            let handle = app.handle().clone();
+            let sink: crate::core::engine::EventSink = Arc::new(move |name: &str, payload: serde_json::Value| {
+                let _ = handle.emit(name, payload);
+            });
+            let core = Arc::new(Core::new(db, secrets, sink));
+            start_background_sync(core.clone());
+            app.manage(AppState { core });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::app_info,
+            commands::providers_list,
+            commands::provider_autoconfig,
+            commands::account_test,
+            commands::account_add,
+            commands::account_update,
+            commands::account_remove,
+            commands::accounts_list,
+            commands::sync_account,
+            commands::folders_list,
+            commands::messages_query,
+            commands::messages_count,
+            commands::message_get,
+            commands::message_set_flags,
+            commands::message_move,
+            commands::message_update_local,
+            commands::server_search,
+            commands::send_mail,
+            commands::attachment_save,
+            commands::attachment_data,
+            commands::store_list,
+            commands::store_get,
+            commands::store_put,
+            commands::store_delete,
+            commands::secret_set,
+            commands::secret_has,
+            commands::secret_delete,
+            commands::ai_chat,
+            commands::ai_test,
+            commands::http_get_text,
+            commands::backup_export,
+            commands::backup_import,
+            commands::lock_set,
+            commands::lock_enabled,
+            commands::lock_verify,
+            commands::open_url,
+            commands::file_write_text,
+            commands::file_read_text,
+        ])
+        .run(tauri::generate_context!())
+        .expect("erro ao iniciar o GCP-Mail");
+}

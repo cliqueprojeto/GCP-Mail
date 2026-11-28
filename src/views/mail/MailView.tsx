@@ -1,0 +1,262 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Archive, CheckSquare, Clock, FileText, Inbox, Layers, MailOpen, MailPlus, Network, Paperclip, Search, Server, Star, Trash2, X, Mail,
+} from 'lucide-react';
+import '../../i18n/mail';
+import { useT } from '../../i18n';
+import { useApp, type Mailbox } from '../../store/app';
+import { api } from '../../lib/api';
+import type { Draft, MessageQuery, MessageSummary } from '../../lib/types';
+import { Button, Empty, IconButton, Menu, Spinner } from '../../ui';
+import { LIcon } from '../../ui/LIcon';
+import { formatListDate } from '../../lib/format';
+import { AccountDialog } from '../onboarding/AccountDialog';
+import { MessageList, groupThreads, type ListItem } from './MessageList';
+import { Reader } from './Reader';
+import { mailActions } from './actions';
+import { CategoryMenuItems, SnoozeButton, TagButton, categoryLabel } from './menus';
+import './mail.css';
+
+const PAGE = 150;
+
+function buildQuery(mb: Mailbox, accountsInScope: string[] | undefined, search: string, filters: Set<string>, showCategories: boolean): MessageQuery {
+  const q: MessageQuery = { limit: PAGE, accountIds: accountsInScope };
+  if (mb.special === 'starred') q.folderRole = 'flagged';
+  else if (mb.special === 'snoozed') { q.folderRole = 'all'; q.snoozed = true; }
+  else q.folderRole = mb.role;
+  if (mb.folder) q.folder = mb.folder;
+  if (mb.tag) { q.tag = mb.tag; q.folderRole = 'all'; }
+  if (mb.role === 'inbox' && !mb.folder && !mb.special && !mb.tag && showCategories && mb.category && !search) q.category = mb.category;
+  const parts = [search.trim()];
+  if (filters.has('unread')) q.unread = true;
+  if (filters.has('starred')) q.starred = true;
+  if (filters.has('attachments')) parts.push('has:attachment');
+  const text = parts.filter(Boolean).join(' ');
+  if (text) { q.text = text; if (!mb.folder && mb.role === 'inbox' && !mb.special) q.folderRole = 'all'; }
+  return q;
+}
+
+export function MailView() {
+  const t = useT();
+  const s = useApp();
+  const mb = s.mailbox;
+  const [list, setList] = useState<MessageSummary[]>([]);
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [limit, setLimit] = useState(PAGE);
+  const [filters, setFilters] = useState<Set<string>>(new Set());
+  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [catCounts, setCatCounts] = useState<Record<string, number>>({});
+  const [serverBusy, setServerBusy] = useState(false);
+  const [addAccount, setAddAccount] = useState(false);
+  const [searchText, setSearchText] = useState(s.search);
+  const lastChecked = useRef<number>(-1);
+
+  const scopeIds = useMemo(() => {
+    if (mb.scope === 'account' && mb.id) return [mb.id];
+    if (mb.scope === 'space') return s.spaces.find((x) => x.id === mb.id)?.accountIds ?? [];
+    if (mb.scope === 'provider') return s.accounts.filter((a) => a.provider === mb.id).map((a) => a.id);
+    return undefined;
+  }, [mb.scope, mb.id, s.spaces, s.accounts]);
+
+  // Debounce da busca
+  useEffect(() => { const h = setTimeout(() => useApp.setState({ search: searchText }), 220); return () => clearTimeout(h); }, [searchText]);
+
+  const isDrafts = mb.role === 'drafts' && !mb.folder;
+  const showCats = s.settings.showCategories && mb.role === 'inbox' && !mb.folder && !mb.special && !mb.tag && !s.search;
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      if (isDrafts) {
+        const d = await api.list<Draft>('drafts');
+        setDrafts(d.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+        setList([]);
+      } else {
+        const q = buildQuery(mb, scopeIds, s.search, filters, s.settings.showCategories);
+        q.limit = limit;
+        setList(await api.query(q));
+      }
+    } catch (e) { s.toast(t('common.error', { e: String(e) }), 'error'); }
+    finally { setLoading(false); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mb, scopeIds, s.search, filters, limit, s.refreshTick, s.settings.showCategories, isDrafts]);
+
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { setChecked(new Set()); setLimit(PAGE); }, [mb, s.search]);
+
+  // Contadores de não lidos por categoria
+  useEffect(() => {
+    if (!showCats) return;
+    let alive = true;
+    (async () => {
+      const next: Record<string, number> = {};
+      for (const c of s.categories.filter((x) => x.enabled)) next[c.id] = await api.count({ accountIds: scopeIds, folderRole: 'inbox', category: c.id, unread: true }).catch(() => 0);
+      if (alive) setCatCounts(next);
+    })();
+    return () => { alive = false; };
+  }, [showCats, s.categories, scopeIds, s.refreshTick]);
+
+  const myEmails = useMemo(() => new Set(s.accounts.map((a) => a.email.toLowerCase())), [s.accounts]);
+  const items = useMemo(() => groupThreads(list, s.settings.groupThreads && !mb.special, myEmails), [list, s.settings.groupThreads, mb.special, myEmails]);
+  const checkedMsgs = useMemo(() => items.filter((i) => checked.has(i.head.id)).flatMap((i) => i.members), [items, checked]);
+  const selectedItem = items.find((i) => i.members.some((m) => m.id === s.selectedId));
+
+  const onCheck = (item: ListItem, v: boolean, shift: boolean) => {
+    const idx = items.indexOf(item);
+    const next = new Set(checked);
+    if (shift && lastChecked.current >= 0) {
+      const [a, b] = [Math.min(idx, lastChecked.current), Math.max(idx, lastChecked.current)];
+      for (let i = a; i <= b; i++) v ? next.add(items[i].head.id) : next.delete(items[i].head.id);
+    } else v ? next.add(item.head.id) : next.delete(item.head.id);
+    lastChecked.current = idx;
+    setChecked(next);
+  };
+
+  // Atalhos estilo Gmail na lista
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest('input, textarea, [contenteditable="true"]') || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (useApp.getState().composer || document.querySelector('.modal-backdrop')) return;
+      const idx = items.findIndex((i) => i.members.some((m) => m.id === useApp.getState().selectedId));
+      const cur = idx >= 0 ? items[idx] : null;
+      if (e.key === 'j' || e.key === 'ArrowDown') { const n = items[Math.min(items.length - 1, idx + 1)]; if (n) { s.select(n.head.id); e.preventDefault(); } }
+      else if (e.key === 'k' || e.key === 'ArrowUp') { const n = items[Math.max(0, idx - 1)]; if (n) { s.select(n.head.id); e.preventDefault(); } }
+      else if (!cur) return;
+      else if (e.key === 'e') void mailActions.archive(cur.members);
+      else if (e.key === '#' || e.key === 'Delete') void mailActions.trash(cur.members);
+      else if (e.key === 's') void mailActions.star([cur.head], !cur.flagged);
+      else if (e.key === 'u') { void mailActions.read(cur.members, false); s.select(null); }
+      else if (e.key === 'r') void api.message(cur.head.id).then((full) => s.openComposer({ mode: 'reply', source: full }));
+      else if (e.key === 'Escape') s.select(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [items, s]);
+
+  const title = (() => {
+    if (mb.tag) return s.tags.find((x) => x.id === mb.tag)?.name ?? t('nav.tags');
+    if (mb.special === 'starred') return t('nav.starred');
+    if (mb.special === 'snoozed') return t('nav.snoozed');
+    if (mb.folder) return mb.folder.split('/').pop();
+    const roleKey: Record<string, string> = { inbox: 'nav.inbox', sent: 'nav.sent', drafts: 'nav.drafts', archive: 'nav.archive', spam: 'nav.spam', trash: 'nav.trash', all: 'nav.all', flagged: 'nav.starred' };
+    return t(roleKey[mb.role] ?? 'nav.inbox');
+  })();
+  const scopeLabel = mb.scope === 'account' ? s.accounts.find((a) => a.id === mb.id)?.email : mb.scope === 'space' ? s.spaces.find((x) => x.id === mb.id)?.name : t('nav.unified');
+
+  const toggleFilter = (f: string) => { const n = new Set(filters); n.has(f) ? n.delete(f) : n.add(f); setFilters(n); };
+
+  const searchServer = async () => {
+    setServerBusy(true);
+    try {
+      const ids = scopeIds ?? s.accounts.map((a) => a.id);
+      let n = 0;
+      for (const id of ids) n += await api.serverSearch(id, s.search).catch(() => 0);
+      s.refresh();
+      s.toast(`${n} ✓`, 'success');
+    } finally { setServerBusy(false); }
+  };
+
+  if (!s.accounts.length) {
+    return (
+      <>
+        <Empty icon={<MailPlus size={30} />} title={t('mail.noAccounts.title')} text={t('mail.noAccounts.text')} action={<Button variant="primary" icon={<MailPlus size={17} />} onClick={() => setAddAccount(true)}>{t('nav.addAccount')}</Button>} />
+        {addAccount && <AccountDialog onClose={() => setAddAccount(false)} />}
+      </>
+    );
+  }
+
+  return (
+    <div className={`mail ${s.selectedId ? 'has-selection' : ''} density-${s.settings.density}`}>
+      <section className="mail-list-pane">
+        <div className="mail-head">
+          <div className="mail-search">
+            <Search size={17} className="mail-search-icon" />
+            <input id="global-search" className="input" placeholder={t('nav.searchPlaceholder')} value={searchText} onChange={(e) => setSearchText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { setSearchText(''); (e.target as HTMLInputElement).blur(); } }} />
+            {searchText ? <button className="mail-search-clear" aria-label="Limpar" onClick={() => setSearchText('')}><X size={15} /></button> : <span className="kbd mail-search-kbd">Ctrl K</span>}
+          </div>
+          <div className="mail-title-row">
+            <div className="grow">
+              <h2 className="mail-title">{title}</h2>
+              <span className="mail-scope muted">{scopeLabel}</span>
+            </div>
+            <div className="mail-filters">
+              <button className={`filter-chip ${filters.has('unread') ? 'on' : ''}`} onClick={() => toggleFilter('unread')}><Mail size={14} />{t('mail.unreadOnly')}</button>
+              <button className={`filter-chip ${filters.has('starred') ? 'on' : ''}`} onClick={() => toggleFilter('starred')}><Star size={14} />{t('mail.starredOnly')}</button>
+              <button className={`filter-chip ${filters.has('attachments') ? 'on' : ''}`} onClick={() => toggleFilter('attachments')}><Paperclip size={14} /><span className="hide-sm">{t('mail.withAttachments')}</span></button>
+              <IconButton size="sm" label={s.settings.groupThreads ? t('mail.threads') : t('mail.messages')} icon={<Layers size={16} />} active={s.settings.groupThreads} onClick={() => s.patchSettings({ groupThreads: !s.settings.groupThreads })} />
+            </div>
+          </div>
+          {showCats && (
+            <div className="cat-tabs" role="tablist">
+              {s.categories.filter((c) => c.enabled).map((c) => (
+                <button key={c.id} role="tab" aria-selected={mb.category === c.id} className={`cat-tab ${mb.category === c.id ? 'is-active' : ''}`} style={{ ['--cat' as string]: c.color }} onClick={() => s.setMailbox({ category: c.id })}>
+                  <LIcon name={c.icon} size={16} />
+                  <span>{categoryLabel(c.id, c.name, c.builtin, s.lang)}</span>
+                  {!!catCounts[c.id] && <span className="cat-count">{catCounts[c.id]}</span>}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {checked.size > 0 && (
+          <div className="bulk-bar">
+            <button className="bulk-clear" onClick={() => setChecked(new Set())} aria-label="Limpar seleção"><X size={16} /></button>
+            <span className="grow">{t('mail.selected', { n: checked.size })}</span>
+            <IconButton size="sm" label={t('mail.archive')} icon={<Archive size={16} />} onClick={() => { void mailActions.archive(checkedMsgs); setChecked(new Set()); }} />
+            <IconButton size="sm" label={t('mail.delete')} icon={<Trash2 size={16} />} onClick={() => { void mailActions.trash(checkedMsgs); setChecked(new Set()); }} />
+            <IconButton size="sm" label={t('mail.markRead')} icon={<MailOpen size={16} />} onClick={() => void mailActions.read(checkedMsgs, true)} />
+            <IconButton size="sm" label={t('mail.star')} icon={<Star size={16} />} onClick={() => void mailActions.star(checkedMsgs, true)} />
+            <SnoozeButton msgs={checkedMsgs} size="sm" />
+            <TagButton msgs={checkedMsgs} size="sm" />
+            <IconButton size="sm" label={t('mail.toNeuro')} icon={<Network size={16} />} onClick={() => mailActions.neuro(checkedMsgs)} />
+            <Menu align="right" width={230} trigger={(o) => <IconButton size="sm" label={t('mail.category')} icon={<Inbox size={16} />} onClick={o} />} items={CategoryMenuItems(checkedMsgs)} />
+          </div>
+        )}
+        {!checked.size && items.length > 0 && (
+          <div className="list-meta">
+            <button className="list-meta-btn" onClick={() => setChecked(new Set(items.map((i) => i.head.id)))}><CheckSquare size={14} /> {t('mail.selectAll')}</button>
+            {loading && <Spinner size={14} />}
+          </div>
+        )}
+
+        <div className="mail-list-scroll" onScroll={(e) => {
+          const el = e.currentTarget;
+          if (!loading && list.length >= limit && el.scrollTop + el.clientHeight > el.scrollHeight - 300) setLimit(limit + PAGE);
+        }}>
+          {isDrafts ? (
+            drafts.length ? (
+              <div className="mlist">
+                {drafts.map((d) => (
+                  <div key={d.id} className="mrow" onClick={() => s.openComposer({ mode: d.mode, draftId: d.id })}>
+                    <div className="mrow-lead"><span className="draft-icon"><FileText size={18} /></span></div>
+                    <div className="mrow-main">
+                      <div className="mrow-top"><span className="mrow-from ellipsis draft-label">{t('mail.draft')}</span><span className="mrow-from ellipsis">{d.to || '—'}</span><span className="mrow-date">{formatListDate(d.updatedAt, s.lang)}</span></div>
+                      <div className="mrow-subject ellipsis">{d.subject || t('mail.noSubject')}</div>
+                    </div>
+                    <button className="mrow-star" aria-label={t('common.delete')} onClick={(e) => { e.stopPropagation(); void api.remove('drafts', d.id).then(load); }}><Trash2 size={16} /></button>
+                  </div>
+                ))}
+              </div>
+            ) : <Empty icon={<FileText size={28} />} title={t('mail.empty.title')} text={t('mail.empty.text')} />
+          ) : loading && !list.length ? (
+            <div className="skeletons">{Array.from({ length: 8 }).map((_, i) => <div key={i} className="skeleton-row"><span /><div><i /><i /><i /></div></div>)}</div>
+          ) : items.length ? (
+            <>
+              <MessageList items={items} selectedId={s.selectedId} checked={checked} onOpen={(m) => s.select(m.id)} onCheck={onCheck} showAccount={mb.scope !== 'account'} />
+              {list.length >= limit && <div className="load-more"><Button size="sm" onClick={() => setLimit(limit + PAGE)}>{t('mail.loadMore')}</Button></div>}
+            </>
+          ) : s.search ? (
+            <Empty icon={<Search size={28} />} title={t('mail.empty.search', { q: s.search })} action={<Button icon={<Server size={16} />} loading={serverBusy} onClick={() => void searchServer()}>{t('mail.searchServer')}</Button>} />
+          ) : (
+            <Empty icon={mb.special === 'snoozed' ? <Clock size={28} /> : <Inbox size={28} />} title={t('mail.empty.title')} text={t('mail.empty.text')} />
+          )}
+        </div>
+      </section>
+      <section className="mail-reader-pane">
+        <Reader key={selectedItem?.head.threadId ?? s.selectedId ?? 'none'} onBack={() => s.select(null)} />
+      </section>
+    </div>
+  );
+}

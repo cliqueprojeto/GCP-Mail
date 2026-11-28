@@ -1,3 +1,8 @@
-/build/
-/build-*/
-/*.user
+node_modules/
+dist/
+build/
+src-tauri/target/
+src-tauri/gen/schemas/
+*.log
+.DS_Store
+tests/output/

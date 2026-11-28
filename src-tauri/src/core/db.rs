@@ -1,0 +1,635 @@
+//! Armazenamento local (SQLite com FTS5).
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use rusqlite::{params, params_from_iter, Connection, OptionalExtension};
+use serde_json::Value;
+
+use super::types::*;
+
+#[derive(Clone)]
+pub struct Db {
+    conn: Arc<Mutex<Connection>>,
+    pub path: Option<PathBuf>,
+}
+
+const SCHEMA: &str = r#"
+PRAGMA journal_mode=WAL;
+PRAGMA foreign_keys=ON;
+CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY, json TEXT NOT NULL, sort INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS folders(
+  account_id TEXT NOT NULL, path TEXT NOT NULL, name TEXT NOT NULL, role TEXT NOT NULL,
+  uidvalidity INTEGER, unread INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(account_id, path));
+CREATE TABLE IF NOT EXISTS messages(
+  id TEXT PRIMARY KEY, account_id TEXT NOT NULL, folder TEXT NOT NULL, uid INTEGER NOT NULL,
+  message_id TEXT, thread_id TEXT NOT NULL, subject TEXT NOT NULL, from_name TEXT, from_email TEXT NOT NULL,
+  to_json TEXT NOT NULL, cc_json TEXT NOT NULL, date TEXT NOT NULL, ts INTEGER NOT NULL, snippet TEXT NOT NULL,
+  seen INTEGER NOT NULL, flagged INTEGER NOT NULL, answered INTEGER NOT NULL, has_attachments INTEGER NOT NULL,
+  size INTEGER, category TEXT NOT NULL, tags_json TEXT NOT NULL DEFAULT '[]', snoozed_until TEXT,
+  archived INTEGER NOT NULL DEFAULT 0, list_unsubscribe TEXT, in_reply_to TEXT, references_json TEXT NOT NULL DEFAULT '[]',
+  pop_uidl TEXT);
+CREATE INDEX IF NOT EXISTS idx_msg_folder ON messages(account_id, folder, uid);
+CREATE INDEX IF NOT EXISTS idx_msg_ts ON messages(ts DESC);
+CREATE INDEX IF NOT EXISTS idx_msg_thread ON messages(thread_id);
+CREATE TABLE IF NOT EXISTS bodies(id TEXT PRIMARY KEY, raw BLOB NOT NULL);
+CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(id UNINDEXED, subject, sender, recipients, snippet, body, tokenize='unicode61 remove_diacritics 2');
+CREATE TABLE IF NOT EXISTS docs(collection TEXT NOT NULL, id TEXT NOT NULL, json TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(collection, id));
+CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+"#;
+
+fn now_ms() -> i64 {
+    chrono::Utc::now().timestamp_millis()
+}
+
+impl Db {
+    pub fn open(path: &Path) -> Result<Self, String> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        let conn = Connection::open(path).map_err(|e| e.to_string())?;
+        conn.execute_batch(SCHEMA).map_err(|e| e.to_string())?;
+        Ok(Self { conn: Arc::new(Mutex::new(conn)), path: Some(path.to_path_buf()) })
+    }
+
+    pub fn memory() -> Self {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(SCHEMA).unwrap();
+        Self { conn: Arc::new(Mutex::new(conn)), path: None }
+    }
+
+    pub fn with<T>(&self, f: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Result<T, String> {
+        let c = self.conn.lock().map_err(|_| "db lock".to_string())?;
+        f(&c).map_err(|e| e.to_string())
+    }
+
+    // ---------- meta ----------
+    pub fn meta_get(&self, key: &str) -> Option<String> {
+        self.with(|c| c.query_row("SELECT value FROM meta WHERE key=?", [key], |r| r.get(0)).optional()).ok().flatten()
+    }
+    pub fn meta_set(&self, key: &str, value: Option<&str>) -> Result<(), String> {
+        self.with(|c| match value {
+            Some(v) => c.execute("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [key, v]).map(|_| ()),
+            None => c.execute("DELETE FROM meta WHERE key=?", [key]).map(|_| ()),
+        })
+    }
+
+    // ---------- documentos ----------
+    pub fn doc_list(&self, collection: &str) -> Result<Vec<Value>, String> {
+        self.with(|c| {
+            let mut st = c.prepare("SELECT json FROM docs WHERE collection=? ORDER BY updated_at ASC")?;
+            let rows = st.query_map([collection], |r| r.get::<_, String>(0))?;
+            Ok(rows.filter_map(|r| r.ok()).filter_map(|s| serde_json::from_str(&s).ok()).collect())
+        })
+    }
+    pub fn doc_get(&self, collection: &str, id: &str) -> Result<Option<Value>, String> {
+        let s: Option<String> = self.with(|c| c.query_row("SELECT json FROM docs WHERE collection=? AND id=?", [collection, id], |r| r.get(0)).optional())?;
+        Ok(s.and_then(|s| serde_json::from_str(&s).ok()))
+    }
+    pub fn doc_put(&self, collection: &str, doc: &Value) -> Result<Value, String> {
+        let id = doc.get("id").and_then(|v| v.as_str()).ok_or("documento sem id")?.to_string();
+        let json = serde_json::to_string(doc).map_err(|e| e.to_string())?;
+        self.with(|c| {
+            c.execute(
+                "INSERT INTO docs(collection,id,json,updated_at) VALUES(?,?,?,?) ON CONFLICT(collection,id) DO UPDATE SET json=excluded.json, updated_at=excluded.updated_at",
+                params![collection, id, json, now_ms()],
+            )
+        })?;
+        Ok(doc.clone())
+    }
+    pub fn doc_delete(&self, collection: &str, id: &str) -> Result<(), String> {
+        self.with(|c| c.execute("DELETE FROM docs WHERE collection=? AND id=?", [collection, id]).map(|_| ()))
+    }
+    pub fn all_docs(&self) -> Result<Vec<(String, Value)>, String> {
+        self.with(|c| {
+            let mut st = c.prepare("SELECT collection, json FROM docs ORDER BY collection, updated_at")?;
+            let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+            Ok(rows.filter_map(|r| r.ok()).filter_map(|(c, s)| serde_json::from_str(&s).ok().map(|v| (c, v))).collect())
+        })
+    }
+
+    // ---------- contas ----------
+    pub fn accounts(&self) -> Result<Vec<Account>, String> {
+        self.with(|c| {
+            let mut st = c.prepare("SELECT json FROM accounts ORDER BY sort, rowid")?;
+            let rows = st.query_map([], |r| r.get::<_, String>(0))?;
+            Ok(rows.filter_map(|r| r.ok()).filter_map(|s| serde_json::from_str(&s).ok()).collect())
+        })
+    }
+    pub fn account(&self, id: &str) -> Result<Account, String> {
+        let s: Option<String> = self.with(|c| c.query_row("SELECT json FROM accounts WHERE id=?", [id], |r| r.get(0)).optional())?;
+        s.and_then(|s| serde_json::from_str(&s).ok()).ok_or_else(|| "Conta não encontrada".to_string())
+    }
+    pub fn save_account(&self, a: &Account) -> Result<(), String> {
+        let json = serde_json::to_string(a).map_err(|e| e.to_string())?;
+        self.with(|c| {
+            c.execute(
+                "INSERT INTO accounts(id,json,sort) VALUES(?,?,(SELECT COALESCE(MAX(sort),0)+1 FROM accounts)) ON CONFLICT(id) DO UPDATE SET json=excluded.json",
+                params![a.id, json],
+            )
+            .map(|_| ())
+        })
+    }
+    pub fn delete_account(&self, id: &str) -> Result<(), String> {
+        self.with(|c| {
+            c.execute("DELETE FROM messages_fts WHERE id IN (SELECT id FROM messages WHERE account_id=?)", [id])?;
+            c.execute("DELETE FROM bodies WHERE id IN (SELECT id FROM messages WHERE account_id=?)", [id])?;
+            c.execute("DELETE FROM messages WHERE account_id=?", [id])?;
+            c.execute("DELETE FROM folders WHERE account_id=?", [id])?;
+            c.execute("DELETE FROM accounts WHERE id=?", [id])?;
+            Ok(())
+        })
+    }
+
+    // ---------- pastas ----------
+    pub fn save_folder(&self, f: &Folder) -> Result<(), String> {
+        self.with(|c| {
+            c.execute(
+                "INSERT INTO folders(account_id,path,name,role,unread,total) VALUES(?,?,?,?,?,?) ON CONFLICT(account_id,path) DO UPDATE SET name=excluded.name, role=excluded.role, unread=excluded.unread, total=excluded.total",
+                params![f.account_id, f.path, f.name, f.role, f.unread, f.total],
+            )
+            .map(|_| ())
+        })
+    }
+    pub fn folders(&self, account_id: &str) -> Result<Vec<Folder>, String> {
+        self.with(|c| {
+            let mut st = c.prepare(
+                "SELECT f.account_id, f.path, f.name, f.role, f.total,
+                   (SELECT COUNT(*) FROM messages m WHERE m.account_id=f.account_id AND m.folder=f.path AND m.seen=0) AS unread_local,
+                   f.unread
+                 FROM folders f WHERE f.account_id=? ORDER BY CASE f.role WHEN 'inbox' THEN 0 WHEN 'flagged' THEN 1 WHEN 'drafts' THEN 2 WHEN 'sent' THEN 3 WHEN 'archive' THEN 4 WHEN 'all' THEN 5 WHEN 'spam' THEN 6 WHEN 'trash' THEN 7 ELSE 8 END, f.path",
+            )?;
+            let rows = st.query_map([account_id], |r| {
+                let unread_local: u32 = r.get(5)?;
+                let unread_srv: u32 = r.get(6)?;
+                Ok(Folder { account_id: r.get(0)?, path: r.get(1)?, name: r.get(2)?, role: r.get(3)?, total: r.get(4)?, unread: unread_srv.max(unread_local) })
+            })?;
+            Ok(rows.filter_map(|r| r.ok()).collect())
+        })
+    }
+    pub fn folder_by_role(&self, account_id: &str, role: &str) -> Option<String> {
+        self.with(|c| c.query_row("SELECT path FROM folders WHERE account_id=? AND role=? ORDER BY length(path) LIMIT 1", [account_id, role], |r| r.get(0)).optional()).ok().flatten()
+    }
+    pub fn folder_uidvalidity(&self, account_id: &str, path: &str) -> Option<u32> {
+        self.with(|c| c.query_row("SELECT uidvalidity FROM folders WHERE account_id=? AND path=?", [account_id, path], |r| r.get::<_, Option<u32>>(0)).optional())
+            .ok()
+            .flatten()
+            .flatten()
+    }
+    pub fn set_folder_uidvalidity(&self, account_id: &str, path: &str, v: u32) -> Result<(), String> {
+        self.with(|c| c.execute("UPDATE folders SET uidvalidity=? WHERE account_id=? AND path=?", params![v, account_id, path]).map(|_| ()))
+    }
+    pub fn clear_folder(&self, account_id: &str, path: &str) -> Result<(), String> {
+        self.with(|c| {
+            c.execute("DELETE FROM messages_fts WHERE id IN (SELECT id FROM messages WHERE account_id=? AND folder=?)", [account_id, path])?;
+            c.execute("DELETE FROM bodies WHERE id IN (SELECT id FROM messages WHERE account_id=? AND folder=?)", [account_id, path])?;
+            c.execute("DELETE FROM messages WHERE account_id=? AND folder=?", [account_id, path]).map(|_| ())
+        })
+    }
+    pub fn max_uid(&self, account_id: &str, path: &str) -> u32 {
+        self.with(|c| c.query_row("SELECT COALESCE(MAX(uid),0) FROM messages WHERE account_id=? AND folder=?", [account_id, path], |r| r.get(0))).unwrap_or(0)
+    }
+    pub fn recent_uids(&self, account_id: &str, path: &str, n: u32) -> Vec<u32> {
+        self.with(|c| {
+            let mut st = c.prepare("SELECT uid FROM messages WHERE account_id=? AND folder=? ORDER BY uid DESC LIMIT ?")?;
+            let rows = st.query_map(params![account_id, path, n], |r| r.get(0))?;
+            Ok(rows.filter_map(|r| r.ok()).collect())
+        })
+        .unwrap_or_default()
+    }
+    pub fn pop_uidls(&self, account_id: &str) -> std::collections::HashSet<String> {
+        self.with(|c| {
+            let mut st = c.prepare("SELECT pop_uidl FROM messages WHERE account_id=? AND pop_uidl IS NOT NULL")?;
+            let rows = st.query_map([account_id], |r| r.get::<_, String>(0))?;
+            Ok(rows.filter_map(|r| r.ok()).collect())
+        })
+        .unwrap_or_default()
+    }
+
+    // ---------- mensagens ----------
+    pub fn insert_message(&self, m: &MessageSummary, body_text: &str, pop_uidl: Option<&str>) -> Result<bool, String> {
+        let to = serde_json::to_string(&m.to).unwrap();
+        let cc = serde_json::to_string(&m.cc).unwrap();
+        let tags = serde_json::to_string(&m.tags).unwrap();
+        let refs = serde_json::to_string(&m.references).unwrap();
+        let ts = chrono::DateTime::parse_from_rfc3339(&m.date).map(|d| d.timestamp()).unwrap_or(0);
+        self.with(|c| {
+            let exists: bool = c.query_row("SELECT 1 FROM messages WHERE id=?", [&m.id], |_| Ok(true)).optional()?.unwrap_or(false);
+            if exists {
+                c.execute(
+                    "UPDATE messages SET seen=?, flagged=?, answered=? WHERE id=?",
+                    params![m.seen, m.flagged, m.answered, m.id],
+                )?;
+                return Ok(false);
+            }
+            c.execute(
+                "INSERT INTO messages(id,account_id,folder,uid,message_id,thread_id,subject,from_name,from_email,to_json,cc_json,date,ts,snippet,seen,flagged,answered,has_attachments,size,category,tags_json,snoozed_until,archived,list_unsubscribe,in_reply_to,references_json,pop_uidl)
+                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                params![
+                    m.id, m.account_id, m.folder, m.uid, m.message_id, m.thread_id, m.subject, m.from.name, m.from.email, to, cc, m.date, ts, m.snippet,
+                    m.seen, m.flagged, m.answered, m.has_attachments, m.size, m.category, tags, m.snoozed_until, m.archived, m.list_unsubscribe,
+                    m.in_reply_to, refs, pop_uidl
+                ],
+            )?;
+            let sender = format!("{} {}", m.from.name.clone().unwrap_or_default(), m.from.email);
+            let recipients = m.to.iter().chain(m.cc.iter()).map(|a| format!("{} {}", a.name.clone().unwrap_or_default(), a.email)).collect::<Vec<_>>().join(" ");
+            c.execute(
+                "INSERT INTO messages_fts(id,subject,sender,recipients,snippet,body) VALUES(?,?,?,?,?,?)",
+                params![m.id, m.subject, sender, recipients, m.snippet, body_text],
+            )?;
+            Ok(true)
+        })
+    }
+
+    pub fn update_flags_local(&self, ids: &[String], seen: Option<bool>, flagged: Option<bool>) -> Result<(), String> {
+        self.with(|c| {
+            for id in ids {
+                if let Some(s) = seen {
+                    c.execute("UPDATE messages SET seen=? WHERE id=?", params![s, id])?;
+                }
+                if let Some(f) = flagged {
+                    c.execute("UPDATE messages SET flagged=? WHERE id=?", params![f, id])?;
+                }
+            }
+            Ok(())
+        })
+    }
+
+    pub fn set_flags_by_uid(&self, account_id: &str, folder: &str, uid: u32, seen: bool, flagged: bool, answered: bool) -> Result<(), String> {
+        self.with(|c| {
+            c.execute(
+                "UPDATE messages SET seen=?, flagged=?, answered=? WHERE account_id=? AND folder=? AND uid=?",
+                params![seen, flagged, answered, account_id, folder, uid],
+            )
+            .map(|_| ())
+        })
+    }
+
+    pub fn delete_messages(&self, ids: &[String]) -> Result<(), String> {
+        self.with(|c| {
+            for id in ids {
+                c.execute("DELETE FROM messages_fts WHERE id=?", [id])?;
+                c.execute("DELETE FROM bodies WHERE id=?", [id])?;
+                c.execute("DELETE FROM messages WHERE id=?", [id])?;
+            }
+            Ok(())
+        })
+    }
+
+    pub fn update_local(&self, ids: &[String], patch: &LocalPatch) -> Result<(), String> {
+        let msgs = self.summaries_by_ids(ids)?;
+        self.with(|c| {
+            for m in msgs {
+                let mut tags = m.tags.clone();
+                if let Some(t) = &patch.tags {
+                    tags = t.clone();
+                }
+                if let Some(add) = &patch.add_tags {
+                    for t in add {
+                        if !tags.contains(t) {
+                            tags.push(t.clone());
+                        }
+                    }
+                }
+                if let Some(rm) = &patch.remove_tags {
+                    tags.retain(|t| !rm.contains(t));
+                }
+                c.execute("UPDATE messages SET tags_json=? WHERE id=?", params![serde_json::to_string(&tags).unwrap(), m.id])?;
+                if let Some(cat) = &patch.category {
+                    c.execute("UPDATE messages SET category=? WHERE id=?", params![cat, m.id])?;
+                }
+                if let Some(s) = &patch.snoozed_until {
+                    c.execute("UPDATE messages SET snoozed_until=? WHERE id=?", params![s, m.id])?;
+                }
+                if let Some(a) = patch.archived {
+                    c.execute("UPDATE messages SET archived=? WHERE id=?", params![a, m.id])?;
+                }
+            }
+            Ok(())
+        })
+    }
+
+    pub fn save_body(&self, id: &str, raw: &[u8], text: &str) -> Result<(), String> {
+        self.with(|c| {
+            c.execute("INSERT OR REPLACE INTO bodies(id,raw) VALUES(?,?)", params![id, raw])?;
+            c.execute("UPDATE messages_fts SET body=? WHERE id=?", params![text, id])?;
+            Ok(())
+        })
+    }
+    pub fn body(&self, id: &str) -> Option<Vec<u8>> {
+        self.with(|c| c.query_row("SELECT raw FROM bodies WHERE id=?", [id], |r| r.get(0)).optional()).ok().flatten()
+    }
+
+    fn row_to_summary(r: &rusqlite::Row) -> rusqlite::Result<MessageSummary> {
+        let to: String = r.get("to_json")?;
+        let cc: String = r.get("cc_json")?;
+        let tags: String = r.get("tags_json")?;
+        let refs: String = r.get("references_json")?;
+        Ok(MessageSummary {
+            id: r.get("id")?,
+            account_id: r.get("account_id")?,
+            folder: r.get("folder")?,
+            uid: r.get("uid")?,
+            message_id: r.get("message_id")?,
+            thread_id: r.get("thread_id")?,
+            subject: r.get("subject")?,
+            from: Address { name: r.get("from_name")?, email: r.get("from_email")? },
+            to: serde_json::from_str(&to).unwrap_or_default(),
+            cc: serde_json::from_str(&cc).unwrap_or_default(),
+            date: r.get("date")?,
+            snippet: r.get("snippet")?,
+            seen: r.get("seen")?,
+            flagged: r.get("flagged")?,
+            answered: r.get("answered")?,
+            has_attachments: r.get("has_attachments")?,
+            size: r.get("size")?,
+            category: r.get("category")?,
+            tags: serde_json::from_str(&tags).unwrap_or_default(),
+            snoozed_until: r.get("snoozed_until")?,
+            archived: r.get("archived")?,
+            list_unsubscribe: r.get("list_unsubscribe")?,
+            in_reply_to: r.get("in_reply_to")?,
+            references: serde_json::from_str(&refs).unwrap_or_default(),
+        })
+    }
+
+    pub fn summary(&self, id: &str) -> Result<MessageSummary, String> {
+        self.with(|c| c.query_row("SELECT * FROM messages WHERE id=?", [id], Self::row_to_summary).optional())?
+            .ok_or_else(|| "Mensagem não encontrada".to_string())
+    }
+
+    pub fn summaries_by_ids(&self, ids: &[String]) -> Result<Vec<MessageSummary>, String> {
+        let mut out = vec![];
+        for id in ids {
+            if let Ok(m) = self.summary(id) {
+                out.push(m);
+            }
+        }
+        Ok(out)
+    }
+
+    /// Monta a cláusula WHERE para uma consulta.
+    fn build_where(&self, q: &MessageQuery) -> (String, Vec<rusqlite::types::Value>) {
+        use rusqlite::types::Value as V;
+        let mut w: Vec<String> = vec![];
+        let mut p: Vec<V> = vec![];
+        if let Some(ids) = &q.account_ids {
+            if !ids.is_empty() {
+                w.push(format!("m.account_id IN ({})", vec!["?"; ids.len()].join(",")));
+                p.extend(ids.iter().map(|s| V::Text(s.clone())));
+            }
+        }
+        if let Some(t) = &q.thread_id {
+            // Conversa completa: todas as pastas, sem filtros de adiamento/arquivo.
+            w.push("m.thread_id = ?".into());
+            p.push(V::Text(t.clone()));
+            return (w.join(" AND "), p);
+        }
+        let mut text_terms: Vec<String> = vec![];
+        let mut explicit_scope = false;
+        if let Some(t) = &q.text {
+            for tok in tokenize(t) {
+                let (k, v) = match tok.split_once(':') {
+                    Some((k, v)) if !v.is_empty() && ["from", "to", "subject", "tag", "has", "is", "category", "in", "de", "para", "assunto"].contains(&k.to_lowercase().as_str()) => (k.to_lowercase(), v.to_string()),
+                    _ => {
+                        text_terms.push(tok);
+                        continue;
+                    }
+                };
+                let like = format!("%{}%", v.to_lowercase());
+                match k.as_str() {
+                    "from" | "de" => {
+                        w.push("(lower(m.from_email) LIKE ? OR lower(COALESCE(m.from_name,'')) LIKE ?)".into());
+                        p.push(V::Text(like.clone()));
+                        p.push(V::Text(like));
+                    }
+                    "to" | "para" => {
+                        w.push("lower(m.to_json || m.cc_json) LIKE ?".into());
+                        p.push(V::Text(like));
+                    }
+                    "subject" | "assunto" => {
+                        w.push("lower(m.subject) LIKE ?".into());
+                        p.push(V::Text(like));
+                    }
+                    "tag" => {
+                        let id = self.tag_id_by_name(&v).unwrap_or(v.clone());
+                        w.push("m.tags_json LIKE ?".into());
+                        p.push(V::Text(format!("%\"{}\"%", id.replace('"', ""))));
+                    }
+                    "category" => {
+                        w.push("m.category = ?".into());
+                        p.push(V::Text(v.to_lowercase()));
+                    }
+                    "has" => {
+                        if v.starts_with("attach") || v.starts_with("anexo") {
+                            w.push("m.has_attachments = 1".into());
+                        }
+                    }
+                    "in" => {
+                        explicit_scope = true;
+                        if v == "all" || v == "anywhere" {
+                            // sem filtro de pasta
+                        } else {
+                            w.push("m.folder IN (SELECT path FROM folders f WHERE f.account_id=m.account_id AND f.role=?)".into());
+                            p.push(V::Text(v.to_lowercase()));
+                        }
+                    }
+                    "is" => match v.to_lowercase().as_str() {
+                        "unread" | "naolida" | "não-lida" => w.push("m.seen = 0".into()),
+                        "read" | "lida" => w.push("m.seen = 1".into()),
+                        "starred" | "favorito" | "flagged" => w.push("m.flagged = 1".into()),
+                        _ => {}
+                    },
+                    _ => {}
+                }
+            }
+        }
+        let has_text = q.text.as_ref().map(|t| !t.trim().is_empty()).unwrap_or(false);
+        // Escopo de pasta
+        if let Some(folder) = &q.folder {
+            w.push("m.folder = ?".into());
+            p.push(V::Text(folder.clone()));
+        } else if let Some(role) = &q.folder_role {
+            if role == "flagged" {
+                w.push("m.flagged = 1".into());
+                w.push("m.folder NOT IN (SELECT path FROM folders f WHERE f.account_id=m.account_id AND f.role IN ('trash','spam'))".into());
+            } else {
+                w.push("m.folder IN (SELECT path FROM folders f WHERE f.account_id=m.account_id AND f.role=?)".into());
+                p.push(V::Text(role.clone()));
+            }
+        } else if has_text && !explicit_scope {
+            w.push("m.folder NOT IN (SELECT path FROM folders f WHERE f.account_id=m.account_id AND f.role IN ('trash','spam'))".into());
+        } else if !explicit_scope && q.snoozed != Some(true) && q.starred != Some(true) {
+            w.push("m.folder IN (SELECT path FROM folders f WHERE f.account_id=m.account_id AND f.role='inbox')".into());
+        }
+        if !text_terms.is_empty() {
+            let fts: Vec<String> = text_terms
+                .iter()
+                .map(|t| t.chars().filter(|c| c.is_alphanumeric() || *c == '@' || *c == '.' || *c == '-' || *c == '_').collect::<String>())
+                .filter(|t| !t.is_empty())
+                .map(|t| format!("\"{}\"*", t.replace('"', "")))
+                .collect();
+            if !fts.is_empty() {
+                w.push("m.id IN (SELECT id FROM messages_fts WHERE messages_fts MATCH ?)".into());
+                p.push(V::Text(fts.join(" ")));
+            }
+        }
+        if let Some(c) = &q.category {
+            w.push("m.category = ?".into());
+            p.push(V::Text(c.clone()));
+        }
+        if let Some(t) = &q.tag {
+            w.push("m.tags_json LIKE ?".into());
+            p.push(V::Text(format!("%\"{}\"%", t.replace('"', ""))));
+        }
+        if let Some(s) = q.starred {
+            w.push(if s { "m.flagged = 1".into() } else { "m.flagged = 0".into() });
+        }
+        if let Some(u) = q.unread {
+            w.push(if u { "m.seen = 0".into() } else { "m.seen = 1".into() });
+        }
+        let now = chrono::Utc::now().to_rfc3339();
+        match q.snoozed {
+            Some(true) => {
+                w.push("m.snoozed_until IS NOT NULL AND m.snoozed_until > ?".into());
+                p.push(V::Text(now));
+            }
+            Some(false) | None => {
+                if !has_text {
+                    w.push("(m.snoozed_until IS NULL OR m.snoozed_until <= ?)".into());
+                    p.push(V::Text(now));
+                }
+            }
+        }
+        match q.archived {
+            Some(true) => w.push("m.archived = 1".into()),
+            _ => {
+                if !has_text {
+                    w.push("m.archived = 0".into())
+                }
+            }
+        }
+        let clause = if w.is_empty() { "1=1".to_string() } else { w.join(" AND ") };
+        (clause, p)
+    }
+
+    fn tag_id_by_name(&self, name: &str) -> Option<String> {
+        let tags = self.doc_list("tags").ok()?;
+        tags.iter()
+            .find(|t| t.get("name").and_then(|n| n.as_str()).map(|n| n.eq_ignore_ascii_case(name)).unwrap_or(false))
+            .and_then(|t| t.get("id").and_then(|i| i.as_str()).map(|s| s.to_string()))
+    }
+
+    pub fn query(&self, q: &MessageQuery) -> Result<Vec<MessageSummary>, String> {
+        let (clause, mut p) = self.build_where(q);
+        let limit = q.limit.unwrap_or(100).min(5000);
+        let offset = q.offset.unwrap_or(0);
+        p.push(rusqlite::types::Value::Integer(limit as i64));
+        p.push(rusqlite::types::Value::Integer(offset as i64));
+        let order = if q.thread_id.is_some() { "m.ts ASC, m.uid ASC" } else { "m.ts DESC, m.uid DESC" };
+        let sql = format!("SELECT m.* FROM messages m WHERE {clause} ORDER BY {order} LIMIT ? OFFSET ?");
+        self.with(|c| {
+            let mut st = c.prepare(&sql)?;
+            let rows = st.query_map(params_from_iter(p.iter()), Self::row_to_summary)?;
+            Ok(rows.filter_map(|r| r.ok()).collect())
+        })
+    }
+
+    pub fn count(&self, q: &MessageQuery) -> Result<u32, String> {
+        let (clause, p) = self.build_where(q);
+        let sql = format!("SELECT COUNT(*) FROM messages m WHERE {clause}");
+        self.with(|c| c.query_row(&sql, params_from_iter(p.iter()), |r| r.get(0)))
+    }
+
+    /// Mensagens com adiamento vencido (para notificar e limpar).
+    pub fn due_snoozed(&self) -> Vec<MessageSummary> {
+        let now = chrono::Utc::now().to_rfc3339();
+        self.with(|c| {
+            let mut st = c.prepare("SELECT * FROM messages WHERE snoozed_until IS NOT NULL AND snoozed_until <= ?")?;
+            let rows = st.query_map([now], Self::row_to_summary)?;
+            Ok(rows.filter_map(|r| r.ok()).collect())
+        })
+        .unwrap_or_default()
+    }
+}
+
+/// Divide a busca em termos, preservando trechos entre aspas.
+pub fn tokenize(s: &str) -> Vec<String> {
+    let mut out = vec![];
+    let mut cur = String::new();
+    let mut quoted = false;
+    for ch in s.chars() {
+        match ch {
+            '"' => quoted = !quoted,
+            c if c.is_whitespace() && !quoted => {
+                if !cur.is_empty() {
+                    out.push(std::mem::take(&mut cur));
+                }
+            }
+            c => cur.push(c),
+        }
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn msg(id: &str, folder: &str, subject: &str, from: &str, ts: &str) -> MessageSummary {
+        MessageSummary {
+            id: id.into(),
+            account_id: "a1".into(),
+            folder: folder.into(),
+            uid: 1,
+            thread_id: "t".into(),
+            subject: subject.into(),
+            from: Address { name: Some("Maria".into()), email: from.into() },
+            date: ts.into(),
+            snippet: "orçamento do projeto".into(),
+            category: "principal".into(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn query_and_search() {
+        let db = Db::memory();
+        for (p, r) in [("INBOX", "inbox"), ("Sent", "sent"), ("Trash", "trash")] {
+            db.save_folder(&Folder { account_id: "a1".into(), path: p.into(), name: p.into(), role: r.into(), unread: 0, total: 0 }).unwrap();
+        }
+        db.insert_message(&msg("1", "INBOX", "Edital de cultura", "maria@ex.com", "2025-01-02T10:00:00+00:00"), "corpo sobre teatro", None).unwrap();
+        db.insert_message(&msg("2", "Sent", "Resposta", "eu@ex.com", "2025-01-03T10:00:00+00:00"), "", None).unwrap();
+        db.insert_message(&msg("3", "Trash", "Edital velho", "x@ex.com", "2025-01-01T10:00:00+00:00"), "", None).unwrap();
+        assert_eq!(db.query(&MessageQuery::default()).unwrap().len(), 1);
+        let r = db.query(&MessageQuery { text: Some("edital".into()), ..Default::default() }).unwrap();
+        assert_eq!(r.len(), 1, "lixeira fica fora da busca");
+        let r = db.query(&MessageQuery { text: Some("teatro".into()), ..Default::default() }).unwrap();
+        assert_eq!(r.len(), 1, "busca no corpo");
+        let r = db.query(&MessageQuery { text: Some("orcamento".into()), ..Default::default() }).unwrap();
+        assert_eq!(r.len(), 2, "sem acentos");
+        let r = db.query(&MessageQuery { text: Some("from:maria subject:edital".into()), ..Default::default() }).unwrap();
+        assert_eq!(r.len(), 1);
+        db.update_local(&["1".into()], &LocalPatch { add_tags: Some(vec!["t1".into()]), snoozed_until: Some(Some("2999-01-01T00:00:00Z".into())), ..Default::default() }).unwrap();
+        assert_eq!(db.query(&MessageQuery::default()).unwrap().len(), 0, "adiada some da entrada");
+        assert_eq!(db.query(&MessageQuery { snoozed: Some(true), ..Default::default() }).unwrap().len(), 1);
+        assert_eq!(db.query(&MessageQuery { text: Some("tag:t1".into()), ..Default::default() }).unwrap().len(), 1);
+        assert_eq!(db.count(&MessageQuery { folder_role: Some("sent".into()), ..Default::default() }).unwrap(), 1);
+        let th = db.query(&MessageQuery { thread_id: Some("t".into()), ..Default::default() }).unwrap();
+        assert_eq!(th.len(), 3, "conversa ignora pasta/adiamento");
+        assert_eq!(th[0].id, "3", "ordem cronológica");
+    }
+
+    #[test]
+    fn docs_roundtrip() {
+        let db = Db::memory();
+        db.doc_put("tags", &serde_json::json!({"id":"t1","name":"Edital","color":"#f00"})).unwrap();
+        assert_eq!(db.doc_list("tags").unwrap().len(), 1);
+        assert_eq!(db.tag_id_by_name("edital").as_deref(), Some("t1"));
+        db.doc_delete("tags", "t1").unwrap();
+        assert!(db.doc_get("tags", "t1").unwrap().is_none());
+    }
+}
