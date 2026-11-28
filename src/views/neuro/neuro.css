@@ -43,7 +43,9 @@
 .nm-actions { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border); }
 
 /* Toolbar */
-.nm-toolbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--bg); flex-wrap: nowrap; min-width: 0; }
+.nm-toolbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--bg); flex-wrap: nowrap; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.nm-toolbar > *:not(.nm-find):not(.grow) { flex: none; }
+.nm-center { overflow: hidden; }
 .nm-mapsel { display: flex; align-items: center; gap: 6px; flex: none; }
 .nm-mapsel .select-wrap { width: 170px; }
 .nm-mapsel .input { height: 34px; font-weight: 600; }
@@ -132,11 +134,14 @@
 
 /* Celular */
 .nm-tabs, .nm-mobile-only, .nm-sheet-close { display: none; }
+@media (max-width: 1560px) {
+  .nm-hide-sm { display: none; }
+  .nm-find { width: 170px; }
+}
 @media (max-width: 1280px) {
   .nm { grid-template-columns: 290px minmax(0, 1fr); }
   .nm-right { width: 300px; }
-  .nm-find { width: 160px; }
-  .nm-hide-sm { display: none; }
+  .nm-find { width: 130px; }
 }
 @media (max-width: 900px) {
   .nm, .nm.no-search { grid-template-columns: minmax(0, 1fr); }
@@ -150,7 +155,7 @@
   .nm-tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--border); background: var(--sidebar); height: 58px; flex: none; }
   .nm-tabs button { border: 0; background: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11.5px; font-weight: 600; cursor: pointer; }
   .nm-tabs button.is-on { color: var(--accent-text); }
-  .nm-toolbar { padding: 6px 8px; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .nm-toolbar { padding: 6px 8px; gap: 6px; scrollbar-width: none; }
   .nm-toolbar::-webkit-scrollbar { display: none; }
   .nm-toolbar > * { flex: none; }
   .nm-toolbar .grow { display: none; }

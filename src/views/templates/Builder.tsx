@@ -64,14 +64,9 @@ function findBlock(d: EmailDesign, id: string): { row: Row; col: number; index: 
 }
 
 export function downloadHtml(name: string, html: string) {
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `${name.replace(/[^\w\-À-ú ]+/g, '').trim() || 'modelo'}.html`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  const file = `${name.replace(/[^\w\-À-ú ]+/g, '').trim() || 'modelo'}.html`;
+  // No app nativo usa o diálogo de salvar do sistema; no navegador, download.
+  void import('../calendar/fileio').then((m) => m.saveTextFile(file, html, 'text/html'));
 }
 
 export function Builder({ initial, name: initialName, onSave, onClose, saveLabel }: BuilderProps) {

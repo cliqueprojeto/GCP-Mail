@@ -268,8 +268,8 @@ export default function NeuroView() {
               right={st.highlight ? <button className="icon-btn icon-btn-sm" aria-label={t('common.close')} onClick={() => st.set({ highlight: '' })}><X size={14} /></button> : undefined} />
           </div>
           <span className="grow" />
-          <Button size="sm" variant="soft" icon={<Lightbulb size={15} />} onClick={() => setPrompt({ title: t('neuro.newTopic'), label: t('neuro.topicName'), submit: (v) => void st.addTopic(v, canvasControls.worldCenter()).then((n) => st.select([n.id])) })}><span className="nm-hide-sm">{t('neuro.newTopic')}</span></Button>
-          <Menu align="right" width={240} trigger={(open) => <Button size="sm" icon={<Sparkles size={15} />} onClick={open}><span className="nm-hide-sm">{t('neuro.autoGroup')}</span></Button>} items={[
+          <Button size="sm" variant="soft" title={t('neuro.newTopic')} icon={<Lightbulb size={15} />} onClick={() => setPrompt({ title: t('neuro.newTopic'), label: t('neuro.topicName'), submit: (v) => void st.addTopic(v, canvasControls.worldCenter()).then((n) => st.select([n.id])) })}><span className="nm-hide-sm">{t('neuro.newTopic')}</span></Button>
+          <Menu align="right" width={240} trigger={(open) => <Button size="sm" title={t('neuro.autoGroup')} icon={<Sparkles size={15} />} onClick={open}><span className="nm-hide-sm">{t('neuro.autoGroup')}</span></Button>} items={[
             { label: t('neuro.by.thread'), icon: <LIcon name="messages-square" size={15} />, onClick: () => void autoGroup('thread') },
             { label: t('neuro.by.sender'), icon: <LIcon name="user" size={15} />, onClick: () => void autoGroup('sender') },
             { label: t('neuro.by.domain'), icon: <LIcon name="globe" size={15} />, onClick: () => void autoGroup('domain') },
