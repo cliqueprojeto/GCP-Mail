@@ -256,3 +256,4 @@
 .ed-raw-edit { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); border-radius: 99px; height: 26px; padding: 0 12px; font-size: 12px; font-weight: 600; cursor: pointer; text-transform: none; letter-spacing: 0; }
 .ed-raw-edit:hover { border-color: var(--accent-text); color: var(--accent-text); }
 .ed-raw > div:not(.ed-raw-bar) { max-height: 420px; overflow: auto; }
+@container (max-width: 560px) { .tb-narrow { display: none; } .cmp-toolbar { padding: 6px 6px; } }

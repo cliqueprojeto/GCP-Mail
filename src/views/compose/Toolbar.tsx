@@ -60,7 +60,7 @@ export function Toolbar({ editor, onTool, onAi }: { editor: Editor; onTool: (a: 
     }),
   });
   const c = () => editor.chain().focus();
-  const aiItems: MenuItem[] = AI_ACTIONS.map((a, i) => ({ label: t(aiActionLabelKey(a)), icon: <Sparkles size={15} />, onClick: () => onAi(a), divider: false, ...(i === 6 || i === 10 ? {} : {}) }));
+  const aiItems: MenuItem[] = AI_ACTIONS.map((a) => ({ label: t(aiActionLabelKey(a)), icon: <Sparkles size={15} />, onClick: () => onAi(a) }));
   const moreItems: MenuItem[] = [
     { label: t('editor.tb.strike'), icon: <Strikethrough size={15} />, onClick: () => c().toggleStrike().run() },
     { label: t('editor.tb.quote'), icon: <Quote size={15} />, onClick: () => c().toggleBlockquote().run() },
@@ -69,6 +69,9 @@ export function Toolbar({ editor, onTool, onAi }: { editor: Editor; onTool: (a: 
     { label: t('editor.tb.alignCenter'), icon: <AlignCenter size={15} />, onClick: () => c().setTextAlign('center').run() },
     { label: t('editor.tb.alignRight'), icon: <AlignRight size={15} />, onClick: () => c().setTextAlign('right').run() },
     { divider: true, label: '' },
+    { label: t('editor.tb.commands'), icon: <Slash size={15} />, onClick: () => onTool('slash') },
+    { label: t('editor.tb.image'), icon: <ImageIcon size={15} />, onClick: () => onTool('image') },
+    { label: t('editor.tb.attach'), icon: <Paperclip size={15} />, onClick: () => onTool('attach') },
     { label: t('editor.tb.emoji'), icon: <FaceSlightlySmiling size={15} />, onClick: () => onTool('emoji') },
     { label: t('editor.tb.signature'), icon: <Signature size={15} />, onClick: () => onTool('signature') },
     { label: t('editor.tb.template'), icon: <LayoutTemplate size={15} />, onClick: () => onTool('template') },
@@ -96,12 +99,12 @@ export function Toolbar({ editor, onTool, onAi }: { editor: Editor; onTool: (a: 
       <Btn label={t('editor.tb.alignRight')} active={st.right} onClick={() => c().setTextAlign('right').run()} className="tb-tertiary"><AlignRight size={16} /></Btn>
       <span className="tb-sep tb-tertiary" />
       <Btn label={t('editor.tb.link')} active={st.link} onClick={() => onTool('link')}><LinkIcon size={16} /></Btn>
-      <Btn label={t('editor.tb.image')} onClick={() => onTool('image')}><ImageIcon size={16} /></Btn>
-      <Btn label={t('editor.tb.attach')} onClick={() => onTool('attach')}><Paperclip size={16} /></Btn>
+      <Btn label={t('editor.tb.image')} onClick={() => onTool('image')} className="tb-narrow"><ImageIcon size={16} /></Btn>
+      <Btn label={t('editor.tb.attach')} onClick={() => onTool('attach')} className="tb-narrow"><Paperclip size={16} /></Btn>
       <Btn label={t('editor.tb.emoji')} onClick={() => onTool('emoji')} className="tb-secondary"><FaceSlightlySmiling size={16} /></Btn>
       <Btn label={t('editor.tb.signature')} onClick={() => onTool('signature')} className="tb-tertiary"><Signature size={16} /></Btn>
       <Btn label={t('editor.tb.template')} onClick={() => onTool('template')} className="tb-tertiary"><LayoutTemplate size={16} /></Btn>
-      <Btn label={t('editor.tb.commands')} onClick={() => onTool('slash')}><Slash size={16} /></Btn>
+      <Btn label={t('editor.tb.commands')} onClick={() => onTool('slash')} className="tb-narrow"><Slash size={16} /></Btn>
       <span className="grow" />
       <Menu align="right" width={230} items={aiItems} trigger={(open) => (
         <button type="button" className="tb-ai" onMouseDown={(e) => e.preventDefault()} onClick={open} title={t('editor.adjustAi')}><Sparkles size={15} /><span>{t('editor.tb.ai')}</span></button>

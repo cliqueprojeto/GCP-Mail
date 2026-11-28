@@ -38,6 +38,8 @@ Nenhum instalador extra é necessário. O app verifica novas versões no GitHub 
 
 ![Neuro Mails](docs/screenshots/neuro.png)
 
+![Editor com comandos “/”](docs/screenshots/editor.png)
+
 **Editor com “/”.** Títulos, listas, checklist, destaques, tabelas, imagens, botões, colunas, enquetes, reuniões, variáveis, modelos e IA. Selecione um trecho para reescrever, traduzir ou mudar o tom. Assinatura por conta com logo, desfazer envio, agendamento e prévia no celular.
 
 **Mail marketing embutido.** Construtor de templates por blocos no estilo Mailchimp/Brevo, galeria de modelos para produção cultural, campanhas por segmento com personalização, descadastro, envio com ritmo controlado e relatório.

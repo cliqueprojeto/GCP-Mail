@@ -51,9 +51,7 @@ export default function SettingsView() {
         {section === 'appearance' && <Card icon={<Palette size={20} />} title={t('theme.title')} subtitle={t('theme.subtitle')}><ThemePicker /></Card>}
         {section === 'accounts' && <AccountsSection />}
         {section === 'signatures' && (
-          <Card icon={<PenLine size={20} />} title={t('set.signatures')} subtitle={t('set.signatures.sub')}>
-            <Suspense fallback={<Spinner />}><SignaturesPanel /></Suspense>
-          </Card>
+          <Suspense fallback={<Spinner />}><SignaturesPanel /></Suspense>
         )}
         {section === 'boxes' && <CategoriesSection />}
         {section === 'rules' && <RulesSection />}

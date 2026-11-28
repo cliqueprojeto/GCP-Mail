@@ -95,8 +95,9 @@ export function resolveTheme(base: ThemeBase): ResolvedTheme {
   // Texto: 7:1 sobre o fundo e pelo menos 4.5:1 sobre todas as superfícies.
   let text = ensureContrast(base.text, bg, 7);
   for (const s of [sidebar, surface, surface2, hover]) text = ensureContrast(text, s, 4.5);
+  const selectedBg = mix(bg, base.accent, dark ? 0.18 : 0.09);
   let muted = base.muted;
-  for (const s of [bg, sidebar, surface, surface2, hover]) muted = ensureContrast(muted, s, 4.5);
+  for (const s of [bg, sidebar, surface, surface2, hover, selectedBg, selectedBg]) muted = ensureContrast(muted, s, 4.5);
 
   const accent = base.accent;
   const accentFg = bestText(accent);
@@ -165,6 +166,8 @@ export function contrastPairs(r: ResolvedTheme): [string, string, number, string
     [v['--muted'], v['--bg'], 4.5, 'muted/bg'],
     [v['--muted'], v['--surface'], 4.5, 'muted/surface'],
     [v['--muted'], v['--sidebar'], 4.5, 'muted/sidebar'],
+    [v['--muted'], v['--selected'], 4.5, 'muted/selected'],
+    [v['--muted'], v['--hover'], 4.5, 'muted/hover'],
     [v['--accent-fg'], v['--accent'], 4.5, 'button'],
     [v['--accent-text'], v['--bg'], 4.5, 'link/bg'],
     [v['--accent-text'], v['--surface'], 4.5, 'link/surface'],
