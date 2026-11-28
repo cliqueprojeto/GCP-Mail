@@ -1,0 +1,31 @@
+pkgname=gcp-mail
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Cliente de e-mail da Gestão Cultural Pro para Omarchy e Arch Linux'
+arch=('x86_64')
+url='https://github.com/cliqueprojeto/CGP-Mail'
+license=('LicenseRef-GCP-Mail')
+options=('!debug')
+depends=('gcc-libs' 'glibc' 'qt6-base>=6.10' 'qt6-declarative>=6.10' 'qt6-svg' 'qt6-wayland' 'openssl' 'ca-certificates')
+optdepends=('inter-font: tipografia padrão quando Inter ainda não estiver instalado')
+checkdepends=('python')
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+    cd "$srcdir/$pkgname-$pkgver"
+    ./bin/build
+}
+
+check() {
+    cd "$srcdir/$pkgname-$pkgver"
+    ./bin/test
+}
+
+package() {
+    cd "$srcdir/$pkgname-$pkgver"
+    install -Dm755 build/gcp-mail "$pkgdir/usr/bin/gcp-mail"
+    install -Dm644 pkgbuild/gcp-mail.desktop "$pkgdir/usr/share/applications/gcp-mail.desktop"
+    install -Dm644 src/gcp-mail.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/gcp-mail.svg"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

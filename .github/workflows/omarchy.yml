@@ -1,0 +1,57 @@
+name: Pacote Omarchy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: omarchy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    permissions:
+      contents: write
+    steps:
+      - name: Prepare Arch dependencies
+        run: pacman -Syu --noconfirm --needed git github-cli qt6-base qt6-declarative qt6-svg qt6-wayland openssl ca-certificates python desktop-file-utils
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Build and test
+        run: |
+          useradd -m builder
+          chown -R builder:builder "$GITHUB_WORKSPACE"
+          runuser -u builder -- ./bin/package
+          desktop-file-validate pkgbuild/gcp-mail.desktop
+          cd build/package
+          package="$(find . -maxdepth 1 -name 'gcp-mail-*.pkg.tar.zst' -printf '%f\n')"
+          test -f "$package"
+          pacman -Qip "$package"
+          sha256sum "$package" > SHA256SUMS
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: gcp-mail-omarchy
+          path: |
+            build/package/*.pkg.tar.zst
+            build/package/SHA256SUMS
+          if-no-files-found: error
+      - name: Publish new version
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(sed -n 's/^pkgver=//p' pkgbuild/PKGBUILD)"
+          tag="v$version"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            exit 0
+          fi
+          gh release create "$tag" build/package/*.pkg.tar.zst build/package/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "GCP-Mail $version · Omarchy" --notes-file docs/release-notes.md --prerelease

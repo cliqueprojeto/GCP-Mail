@@ -1,0 +1,13 @@
+<RCC>
+  <qresource prefix="/">
+    <file>Main.qml</file>
+    <file>Icons.qml</file>
+    <file>Words.qml</file>
+    <file>NeuroGraph.qml</file>
+    <file>AssistantPanel.qml</file>
+    <file>SchedulePanel.qml</file>
+    <file>demo.json</file>
+    <file>gcp-mail.svg</file>
+    <file>pix.svg</file>
+  </qresource>
+</RCC>

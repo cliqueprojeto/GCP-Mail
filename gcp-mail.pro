@@ -1,0 +1,10 @@
+QT += quick quickcontrols2 network concurrent svg
+CONFIG += c++17
+TARGET = gcp-mail
+QMAKE_TARGET_PRODUCT = GCP-Mail
+QMAKE_TARGET_DESCRIPTION = Cliente de e-mail
+QMAKE_TARGET_COMPANY = Gestão Cultural Pro
+VERSION = 0.1.0
+SOURCES += src/assistant.cpp src/scheduling.cpp src/main.cpp src/mailbox.cpp src/transport.cpp src/mailformat.cpp
+HEADERS += src/mailbox.h src/transport.h src/mailformat.h
+RESOURCES += src/assistant.cpp src/scheduling.cpp src/resources.qrc
