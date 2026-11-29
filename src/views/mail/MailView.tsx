@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Archive, CheckSquare, Clock, FileText, Inbox, Layers, MailOpen, MailPlus, Network, Paperclip, Search, Server, Star, Trash2, X, Mail,
+  Archive, CheckSquare, PanelBottom, PanelRight, Square, Columns2, Clock, FileText, Inbox, Layers, MailOpen, MailPlus, Network, Paperclip, Search, Server, Star, Trash2, X, Mail,
 } from 'lucide-react';
 import '../../i18n/mail';
 import { useT } from '../../i18n';
@@ -11,6 +11,8 @@ import { Button, Empty, IconButton, Menu, Spinner } from '../../ui';
 import { LIcon } from '../../ui/LIcon';
 import { formatListDate } from '../../lib/format';
 import { AccountDialog } from '../onboarding/AccountDialog';
+import { accountLabel } from '../../lib/accountLabel';
+import { bestText } from '../../theme/color';
 import { MessageList, groupThreads, type ListItem } from './MessageList';
 import { Reader } from './Reader';
 import { mailActions } from './actions';
@@ -51,6 +53,7 @@ export function MailView() {
   const [addAccount, setAddAccount] = useState(false);
   const [searchText, setSearchText] = useState(s.search);
   const lastChecked = useRef<number>(-1);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const scopeIds = useMemo(() => {
     if (mb.scope === 'account' && mb.id) return [mb.id];
@@ -70,7 +73,7 @@ export function MailView() {
     try {
       if (isDrafts) {
         const d = await api.list<Draft>('drafts');
-        setDrafts(d.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+        setDrafts(d.filter((x) => !scopeIds || !x.accountId || scopeIds.includes(x.accountId)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
         setList([]);
       } else {
         const q = buildQuery(mb, scopeIds, s.search, filters, s.settings.showCategories);
@@ -142,7 +145,7 @@ export function MailView() {
     const roleKey: Record<string, string> = { inbox: 'nav.inbox', sent: 'nav.sent', drafts: 'nav.drafts', archive: 'nav.archive', spam: 'nav.spam', trash: 'nav.trash', all: 'nav.all', flagged: 'nav.starred' };
     return t(roleKey[mb.role] ?? 'nav.inbox');
   })();
-  const scopeLabel = mb.scope === 'account' ? s.accounts.find((a) => a.id === mb.id)?.email : mb.scope === 'space' ? s.spaces.find((x) => x.id === mb.id)?.name : t('nav.unified');
+  const scopeLabel = mb.scope === 'account' ? accountLabel(s.accounts.find((a) => a.id === mb.id)) : mb.scope === 'space' ? s.spaces.find((x) => x.id === mb.id)?.name : t('nav.unified');
 
   const toggleFilter = (f: string) => { const n = new Set(filters); n.has(f) ? n.delete(f) : n.add(f); setFilters(n); };
 
@@ -167,7 +170,8 @@ export function MailView() {
   }
 
   return (
-    <div className={`mail ${s.selectedId ? 'has-selection' : ''} density-${s.settings.density}`}>
+    <div ref={rootRef} className={`mail pane-${s.settings.readingPane} ${s.selectedId ? 'has-selection' : ''} density-${s.settings.density}`}
+      style={{ ['--list-w' as string]: `${s.settings.listWidth}px`, ['--list-h' as string]: `${s.settings.listHeight}px` }}>
       <section className="mail-list-pane">
         <div className="mail-head">
           <div className="mail-search">
@@ -184,13 +188,23 @@ export function MailView() {
               <button className={`filter-chip ${filters.has('unread') ? 'on' : ''}`} onClick={() => toggleFilter('unread')}><Mail size={14} />{t('mail.unreadOnly')}</button>
               <button className={`filter-chip ${filters.has('starred') ? 'on' : ''}`} onClick={() => toggleFilter('starred')}><Star size={14} />{t('mail.starredOnly')}</button>
               <button className={`filter-chip ${filters.has('attachments') ? 'on' : ''}`} onClick={() => toggleFilter('attachments')}><Paperclip size={14} /><span className="hide-sm">{t('mail.withAttachments')}</span></button>
-              <IconButton size="sm" label={s.settings.groupThreads ? t('mail.threads') : t('mail.messages')} icon={<Layers size={16} />} active={s.settings.groupThreads} onClick={() => s.patchSettings({ groupThreads: !s.settings.groupThreads })} />
+              <button className={`filter-chip filter-chip-strong ${s.settings.groupThreads ? 'on' : ''}`} title={s.settings.groupThreads ? t('mail.ungroupHint') : t('mail.groupHint')} onClick={() => { const v = !s.settings.groupThreads; s.patchSettings({ groupThreads: v }); s.toast(v ? t('mail.groupedOn') : t('mail.groupedOff'), 'info'); }}>
+                <Layers size={14} />{s.settings.groupThreads ? t('mail.grouped') : t('mail.ungrouped')}
+              </button>
+              <Menu align="right" width={250} trigger={(o) => <IconButton size="sm" label={t('mail.layout')} icon={s.settings.readingPane === 'bottom' ? <PanelBottom size={16} /> : s.settings.readingPane === 'off' ? <Square size={16} /> : <PanelRight size={16} />} onClick={o} />}
+                items={[
+                  { label: t('mail.paneRight'), icon: <PanelRight size={15} />, checked: s.settings.readingPane === 'right', onClick: () => s.patchSettings({ readingPane: 'right' }) },
+                  { label: t('mail.paneBottom'), icon: <PanelBottom size={15} />, checked: s.settings.readingPane === 'bottom', onClick: () => s.patchSettings({ readingPane: 'bottom' }) },
+                  { label: t('mail.paneOff'), icon: <Square size={15} />, checked: s.settings.readingPane === 'off', onClick: () => s.patchSettings({ readingPane: 'off' }) },
+                  { divider: true, label: '' },
+                  { label: t('mail.paneReset'), icon: <Columns2 size={15} />, onClick: () => s.patchSettings({ listWidth: 440, listHeight: 380 }) },
+                ]} />
             </div>
           </div>
           {showCats && (
-            <div className="cat-tabs" role="tablist">
+            <div className="cat-btns" role="tablist">
               {s.categories.filter((c) => c.enabled).map((c) => (
-                <button key={c.id} role="tab" aria-selected={mb.category === c.id} className={`cat-tab ${mb.category === c.id ? 'is-active' : ''}`} style={{ ['--cat' as string]: c.color }} onClick={() => s.setMailbox({ category: c.id })}>
+                <button key={c.id} role="tab" aria-selected={mb.category === c.id} className={`cat-btn ${mb.category === c.id ? 'is-active' : ''}`} style={{ ['--cat' as string]: c.color, ['--cat-fg' as string]: bestText(c.color) }} onClick={() => s.setMailbox({ category: c.id })}>
                   <LIcon name={c.icon} size={16} />
                   <span>{categoryLabel(c.id, c.name, c.builtin, s.lang)}</span>
                   {!!catCounts[c.id] && <span className="cat-count">{catCounts[c.id]}</span>}
@@ -254,6 +268,24 @@ export function MailView() {
           )}
         </div>
       </section>
+      {s.settings.readingPane !== 'off' && (
+        <div className="mail-splitter" role="separator" aria-orientation={s.settings.readingPane === 'bottom' ? 'horizontal' : 'vertical'} title={t('mail.dragResize')}
+          onDoubleClick={() => s.patchSettings({ listWidth: 440, listHeight: 380 })}
+          onPointerDown={(e) => {
+            const root = rootRef.current?.getBoundingClientRect();
+            if (!root) return;
+            const el = e.currentTarget;
+            el.setPointerCapture(e.pointerId);
+            document.body.classList.add('is-resizing');
+            const move = (ev: PointerEvent) => {
+              if (s.settings.readingPane === 'bottom') useApp.getState().patchSettings({ listHeight: Math.round(Math.max(160, Math.min(root.height - 160, ev.clientY - root.top))) });
+              else useApp.getState().patchSettings({ listWidth: Math.round(Math.max(300, Math.min(root.width - 320, ev.clientX - root.left))) });
+            };
+            const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); document.body.classList.remove('is-resizing'); };
+            el.addEventListener('pointermove', move);
+            el.addEventListener('pointerup', up);
+          }} />
+      )}
       <section className="mail-reader-pane">
         <Reader key={selectedItem?.head.threadId ?? s.selectedId ?? 'none'} onBack={() => s.select(null)} />
       </section>

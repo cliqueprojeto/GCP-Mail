@@ -80,3 +80,37 @@
 .markdown ul { padding-left: 20px; margin: 4px 0; }
 .markdown code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
 .release-notes { max-height: 50vh; overflow: auto; padding: 4px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+
+/* Seletor global de contas */
+.acc-switch { display: flex; gap: 6px; flex-wrap: wrap; padding: 2px; }
+.acc-switch.is-collapsed { flex-direction: column; align-items: center; }
+.acc-chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px 0 4px; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 99px; cursor: pointer; font-weight: 600; font-size: 12.5px; max-width: 100%; transition: border-color .15s, background .15s, box-shadow .15s; }
+.acc-chip:hover { border-color: var(--border-strong); background: var(--hover); }
+.acc-chip.is-active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-soft-text); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
+.is-collapsed .acc-chip { padding: 0; width: 38px; height: 38px; justify-content: center; }
+.acc-chip-add { padding: 0 4px; border-style: dashed; }
+.acc-chip-icon { position: relative; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); flex: none; }
+.acc-chip-icon.all { color: var(--muted); }
+.acc-chip.is-active .acc-chip-icon.all { color: var(--accent-soft-text); }
+.acc-chip-dot { position: absolute; right: -1px; top: -1px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); }
+.acc-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 110px; }
+
+/* Itens com ação de editar ao passar o mouse */
+.sb-item-wrap { position: relative; }
+.sb-edit { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border: 0; border-radius: 6px; background: var(--surface); color: var(--muted); display: none; place-items: center; cursor: pointer; box-shadow: var(--shadow-sm); }
+.sb-item-wrap:hover .sb-edit { display: grid; }
+.sb-edit:hover { color: var(--text); }
+.sb-icon { position: relative; }
+.sb-icon-dot { position: absolute; right: -3px; top: -2px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.sb-collapse { margin-left: auto; }
+
+/* Barra lateral recolhida (somente ícones) */
+.sidebar { transition: width .2s ease; }
+.sidebar.is-collapsed { width: 72px; padding: 14px 10px 12px; align-items: stretch; }
+.sidebar.is-collapsed .sb-brand { flex-direction: column; gap: 8px; padding: 0; }
+.sidebar.is-collapsed .sb-collapse { margin: 0; }
+.sidebar.is-collapsed .sb-compose { padding: 0; justify-content: center; }
+.sidebar.is-collapsed .sb-item { justify-content: center; padding: 0; }
+.sidebar.is-collapsed .sb-item.is-active::before { left: -10px; }
+.sidebar.is-collapsed .sb-scroll { margin: 0 -4px; padding: 0 4px; }
+@media (max-width: 900px) { .sidebar.is-collapsed { width: min(300px, 86vw); } .sb-collapse { display: none; } }

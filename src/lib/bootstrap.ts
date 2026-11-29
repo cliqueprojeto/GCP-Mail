@@ -58,15 +58,7 @@ export async function bootstrap() {
     const { listen } = await import('@tauri-apps/api/event');
     await listen<{ accountId: string; count: number }>('mail-new', async (e) => {
       useApp.getState().refresh();
-      if (useApp.getState().settings.notifications && e.payload.count > 0) {
-        try {
-          const n = await import('@tauri-apps/plugin-notification');
-          let ok = await n.isPermissionGranted();
-          if (!ok) ok = (await n.requestPermission()) === 'granted';
-          const acc = useApp.getState().accounts.find((a) => a.id === e.payload.accountId);
-          if (ok) n.sendNotification({ title: 'GCP-Mail', body: `${e.payload.count} novo(s) e-mail(s) · ${acc?.email ?? ''}` });
-        } catch { /* notificações indisponíveis */ }
-      }
+      if (e.payload.count > 0) await notifyNewMail(e.payload.accountId);
     });
     await listen<{ accountId: string; stage: string }>('sync-progress', (e) => {
       const syncing = { ...useApp.getState().syncing, [e.payload.accountId]: e.payload.stage !== 'done' };
@@ -103,4 +95,23 @@ function startBackgroundServices() {
   void import('./reminders').then((m) => m.startReminders()).catch(() => {});
   void import('../views/campaigns/sender').then((m) => m.startCampaignScheduler()).catch(() => {});
   void import('../views/mail/actions').then((m) => m.startSnoozeWatcher()).catch(() => {});
+}
+
+let lastNotified = Date.now() - 5 * 60_000;
+/**
+ * Notificação inteligente: o GCP-Mail classifica cada e-mail novo (mesmo em servidores que não têm categorias)
+ * e só avisa conforme o foco escolhido — por padrão, apenas a caixa Principal.
+ */
+export async function notifyNewMail(accountId?: string) {
+  const st = useApp.getState();
+  const focus = st.settings.notifyFocus;
+  if (!st.settings.notifications || focus === 'off') return;
+  const since = lastNotified;
+  lastNotified = Date.now();
+  const recent = await api.query({ accountIds: accountId ? [accountId] : undefined, folderRole: 'inbox', unread: true, limit: 40 }).catch(() => []);
+  const fresh = recent.filter((m) => new Date(m.date).getTime() > since - 60_000 && (focus === 'all' || m.category === 'principal'));
+  if (!fresh.length) return;
+  const { notifyNative } = await import('../views/mail/actions');
+  if (fresh.length === 1) await notifyNative(fresh[0].from.name || fresh[0].from.email, fresh[0].subject);
+  else await notifyNative('GCP-Mail', `${fresh.length} novos e-mails importantes · ${fresh.slice(0, 3).map((m) => m.from.name || m.from.email).join(', ')}`);
 }

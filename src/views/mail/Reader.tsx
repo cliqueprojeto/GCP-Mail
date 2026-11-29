@@ -17,6 +17,7 @@ import { CategoryMenuItems, SnoozeButton, TagButton } from './menus';
 import { mailActions } from './actions';
 import { reloadTags } from '../../lib/bootstrap';
 import { mailKind } from '../../lib/mailIcons';
+import { accountLabel } from '../../lib/accountLabel';
 
 function TagChips({ ids }: { ids: string[] }) {
   const tags = useApp((s) => s.tags);
@@ -218,6 +219,11 @@ export function Reader({ onBack }: { onBack: () => void }) {
   if (!head) return <div className="boot"><Spinner size={24} /></div>;
 
   const acc = s.accounts.find((a) => a.id === head.accountId);
+  const openReply = async (mode: 'reply' | 'replyAll' | 'forward') => {
+    const last = msgs[msgs.length - 1];
+    const full = last.id === head.id ? head : await api.message(last.id).catch(() => head);
+    s.openComposer({ mode, source: full });
+  };
   const kind = mailKind(head);
   const msgs = thread.length ? thread : [head];
   const inArchive = head.archived || /archive|arquivo|all mail|todos/i.test(head.folder);
@@ -256,13 +262,19 @@ export function Reader({ onBack }: { onBack: () => void }) {
           <div className="grow">
             <h1 className="reader-subject">{head.subject || t('mail.noSubject')}</h1>
             <div className="reader-meta">
-              {acc && <span className="chip" style={{ ['--chip' as string]: acc.color ?? '#5e3feb' }}><ProviderIcon id={acc.provider} size={14} />{acc.email}</span>}
+              {acc && <span className="chip" style={{ ['--chip' as string]: acc.color ?? '#5e3feb' }}><ProviderIcon id={acc.provider} size={14} />{accountLabel(acc)}</span>}
               <TagChips ids={head.tags} />
               {msgs.length > 1 && <span className="badge">{t('mail.inThread', { n: msgs.length })}</span>}
             </div>
           </div>
           <IconButton label={head.flagged ? t('mail.unstar') : t('mail.star')} icon={<Star size={19} fill={head.flagged ? 'currentColor' : 'none'} />} className={head.flagged ? 'star-on' : ''} onClick={() => { void mailActions.star([head], !head.flagged); setHead({ ...head, flagged: !head.flagged }); }} />
         </div>
+        <div className="reply-actions">
+          <Button className="btn-reply" icon={<Reply size={16} />} onClick={() => void openReply('reply')}>{t('mail.reply')}</Button>
+          <Button className="btn-replyall" icon={<ReplyAll size={16} />} onClick={() => void openReply('replyAll')}>{t('mail.replyAll')}</Button>
+          <Button className="btn-forward" icon={<Forward size={16} />} onClick={() => void openReply('forward')}>{t('mail.forward')}</Button>
+        </div>
+        <div id="reader-compose-slot" />
         {aiOpen && <AiBox msg={head} onClose={() => setAiOpen(false)} />}
         {head.listUnsubscribe && (
           <div className="unsub-bar"><MailX size={15} /><span className="grow">{t('mail.unsubscribe')}?</span><Button size="sm" variant="ghost" onClick={() => void unsubscribe(head)}>{t('mail.unsubscribe')}</Button></div>

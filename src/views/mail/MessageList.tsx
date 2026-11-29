@@ -58,7 +58,7 @@ const Row = memo(function Row({ item, active, checked, onOpen, onCheck, showAcco
       </div>
       <div className="mrow-main">
         <div className="mrow-top">
-          {item.unread && <span className="unread-dot" aria-label="não lido" />}
+          {item.unread && <span className="unread-icon" title={t('mail.unread')} aria-label={t('mail.unread')}><Mail size={12} strokeWidth={2.4} /></span>}
           <span className="mrow-from ellipsis">{people || m.from.email}</span>
           {item.members.length > 1 && <span className="mrow-count">{item.members.length}</span>}
           {acc && <span className="mrow-acc" title={acc.email}><ProviderIcon id={acc.provider} size={14} /></span>}

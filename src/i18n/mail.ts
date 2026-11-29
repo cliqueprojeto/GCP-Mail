@@ -2,6 +2,19 @@ import { defineBundle } from './define';
 import { registerBundle } from './index';
 
 registerBundle(defineBundle({
+  'mail.grouped': ['Conversas agrupadas', 'Grouped conversations', 'Conversaciones agrupadas'],
+  'mail.ungrouped': ['Mensagens separadas', 'Separate messages', 'Mensajes separados'],
+  'mail.groupHint': ['Clique para agrupar as mensagens por conversa', 'Click to group messages by conversation', 'Haz clic para agrupar por conversación'],
+  'mail.ungroupHint': ['Clique para ver cada mensagem separadamente', 'Click to see each message separately', 'Haz clic para ver cada mensaje por separado'],
+  'mail.groupedOn': ['Conversas agrupadas', 'Conversations grouped', 'Conversaciones agrupadas'],
+  'mail.groupedOff': ['Mensagens desagrupadas', 'Messages ungrouped', 'Mensajes desagrupados'],
+  'mail.layout': ['Layout do painel de leitura', 'Reading pane layout', 'Diseño del panel de lectura'],
+  'mail.paneRight': ['Leitura à direita', 'Reading pane on the right', 'Lectura a la derecha'],
+  'mail.paneBottom': ['Leitura abaixo da lista', 'Reading pane below', 'Lectura debajo'],
+  'mail.paneOff': ['Sem painel (abrir em tela cheia)', 'No pane (open full screen)', 'Sin panel (pantalla completa)'],
+  'mail.paneReset': ['Restaurar tamanhos', 'Reset sizes', 'Restaurar tamaños'],
+  'mail.dragResize': ['Arraste para redimensionar · duplo clique restaura', 'Drag to resize · double-click resets', 'Arrastra para redimensionar · doble clic restaura'],
+  'mail.unread': ['Não lido', 'Unread', 'No leído'],
   'mail.refresh': ['Atualizar', 'Refresh', 'Actualizar'],
   'mail.selectAll': ['Selecionar todos', 'Select all', 'Seleccionar todos'],
   'mail.selected': ['{n} selecionado(s)', '{n} selected', '{n} seleccionado(s)'],

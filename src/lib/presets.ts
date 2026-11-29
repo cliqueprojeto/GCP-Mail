@@ -22,9 +22,15 @@ export const PRESETS: ProviderPreset[] = [
   { id: 'aol', name: 'AOL Mail', domains: ['aol.com'], incomingProtocol: 'imap', imap: tls('imap.aol.com', 993), smtp: tls('smtp.aol.com', 465), auth: 'app-password', appPasswordUrl: 'https://login.aol.com/account/security', color: '#31459b' },
   { id: 'yandex', name: 'Yandex Mail', domains: ['yandex.com', 'yandex.ru'], incomingProtocol: 'imap', imap: tls('imap.yandex.com', 993), smtp: tls('smtp.yandex.com', 465), auth: 'app-password', appPasswordUrl: 'https://id.yandex.com/security/app-passwords', color: '#fc3f1d' },
   { id: 'fastmail', name: 'Fastmail', domains: ['fastmail.com', 'fastmail.fm'], incomingProtocol: 'imap', imap: tls('imap.fastmail.com', 993), smtp: tls('smtp.fastmail.com', 465), auth: 'app-password', appPasswordUrl: 'https://app.fastmail.com/settings/security/apps', color: '#0067b9' },
+  { id: 'titan', name: 'Titan Mail', domains: [], incomingProtocol: 'imap', imap: tls('imap.titan.email', 993), pop3: tls('pop.titan.email', 995), smtp: tls('smtp.titan.email', 465), auth: 'password', color: '#1e5eff' },
+  { id: 'godaddy', name: 'GoDaddy Email', domains: [], incomingProtocol: 'imap', imap: tls('imap.secureserver.net', 993), pop3: tls('pop.secureserver.net', 995), smtp: tls('smtpout.secureserver.net', 465), auth: 'password', color: '#1bdbdb' },
+  { id: 'ionos', name: 'IONOS', domains: [], incomingProtocol: 'imap', imap: tls('imap.ionos.com', 993), pop3: tls('pop.ionos.com', 995), smtp: tls('smtp.ionos.com', 465), auth: 'password', color: '#003d8f' },
+  { id: 'umbler', name: 'Umbler', domains: [], incomingProtocol: 'imap', imap: tls('imap.umbler.com', 993), pop3: tls('pop.umbler.com', 995), smtp: starttls('smtp.umbler.com', 587), auth: 'password', color: '#1a73e8' },
+  { id: 'mailcom', name: 'Mail.com', domains: ['mail.com', 'email.com'], incomingProtocol: 'imap', imap: tls('imap.mail.com', 993), pop3: tls('pop.mail.com', 995), smtp: starttls('smtp.mail.com', 587), auth: 'password', color: '#004788' },
+  { id: 'hostgator', name: 'HostGator', domains: [], incomingProtocol: 'imap', imap: tls('', 993), pop3: tls('', 995), smtp: tls('', 465), auth: 'password', color: '#ffcf00', notes: 'mail.seudominio.com.br' },
   { id: 'custom-imap', name: 'IMAP + SMTP', domains: [], incomingProtocol: 'imap', imap: tls('', 993), smtp: tls('', 465), auth: 'password', color: '#5e3feb' },
   { id: 'custom-pop3', name: 'POP3 + SMTP', domains: [], incomingProtocol: 'pop3', pop3: tls('', 995), smtp: tls('', 465), auth: 'password', color: '#0e9f6e' },
 ];
 
 /** Provedores destacados na tela inicial (o restante fica em "Mais provedores"). */
-export const FEATURED = ['gmail', 'outlook', 'yahoo', 'icloud', 'custom-imap', 'custom-pop3'];
+export const FEATURED = ['gmail', 'outlook', 'yahoo', 'icloud', 'hostinger', 'kinghost', 'locaweb', 'proton', 'custom-imap', 'custom-pop3'];

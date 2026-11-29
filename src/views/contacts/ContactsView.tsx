@@ -276,7 +276,7 @@ function ContactsPanel({ contacts, setContacts, segments, reloadSegments }: { co
       <section className="ct-detailpane">
         {selected
           ? <ContactDetail key={selected.id} c={selected} onBack={() => setSelectedId(null)} onEdit={() => setEditing(selected)} onSave={save}
-              onDelete={() => { if (confirm(t('ct.deleteConfirm'))) { void remove([selected.id]); toast(t('ct.deleted')); } }} segments={segments} />
+              onDelete={() => { if (confirm(t('ct.deleteConfirm'))) { void remove([selected.id]); toast(t('ct.deleted')); } }} segments={segments} reloadSegments={reloadSegments} />
           : <Empty icon={<BookUser size={28} />} title={t('ct.pick')} text={t('ct.pickText')} />}
       </section>
 
@@ -303,7 +303,7 @@ function ContactsPanel({ contacts, setContacts, segments, reloadSegments }: { co
   );
 }
 
-function ContactDetail({ c, onBack, onEdit, onSave, onDelete, segments }: { c: Contact; onBack: () => void; onEdit: () => void; onSave: (c: Contact) => Promise<void>; onDelete: () => void; segments: Segment[] }) {
+function ContactDetail({ c, onBack, onEdit, onSave, onDelete, segments, reloadSegments }: { c: Contact; onBack: () => void; onEdit: () => void; onSave: (c: Contact) => Promise<void>; onDelete: () => void; segments: Segment[]; reloadSegments?: () => Promise<void> }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const [history, setHistory] = useState<MessageSummary[] | null>(null);
@@ -375,7 +375,32 @@ function ContactDetail({ c, onBack, onEdit, onSave, onDelete, segments }: { c: C
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addTag(); } }} onBlur={addTag} />
           </div>
         </dd>
-        {inSegments.length > 0 && <><dt><Layers size={15} />{t('ct.tab.segments')}</dt><dd className="row wrap">{inSegments.map((s) => <span key={s.id} className="chip" style={{ ['--chip' as string]: s.color }}>{s.name}</span>)}</dd></>}
+        <dt><Layers size={15} />{t('ct.tab.segments')}</dt>
+        <dd className="row wrap ct-seg-picker">
+          {segments.map((sg) => {
+            const fixed = (sg.contactIds ?? []).includes(c.id);
+            const member = inSegments.some((x) => x.id === sg.id);
+            const auto = member && !fixed;
+            return (
+              <button key={sg.id} type="button" className={`ct-seg-btn ${member ? 'is-on' : ''}`} style={{ ['--chip' as string]: sg.color }} disabled={auto}
+                title={auto ? 'Incluído automaticamente pelas regras do segmento' : member ? 'Remover deste segmento' : 'Adicionar a este segmento'}
+                onClick={async () => {
+                  const ids = new Set(sg.contactIds ?? []);
+                  if (fixed) ids.delete(c.id); else ids.add(c.id);
+                  await api.put('segments', { ...sg, contactIds: [...ids] });
+                  await reloadSegments?.();
+                }}>
+                {member ? '✓ ' : '+ '}{sg.name}{auto ? ' · auto' : ''}
+              </button>
+            );
+          })}
+          <button type="button" className="ct-seg-btn ct-seg-new" onClick={async () => {
+            const name = prompt(t('ct.newSegmentName'));
+            if (!name?.trim()) return;
+            await api.put('segments', { id: `seg-${Date.now().toString(36)}`, name: name.trim(), color: '#5e3feb', icon: 'users', rules: [], matchAll: true, contactIds: [c.id] });
+            await reloadSegments?.();
+          }}>+ {t('ct.newSegment')}</button>
+        </dd>
       </dl>
 
       <div className="ct-unsub">

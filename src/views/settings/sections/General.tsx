@@ -1,9 +1,20 @@
 import '../../../i18n/onboarding';
 import type { ReactNode } from 'react';
-import { Settings2 } from 'lucide-react';
+import { BellRing, Settings2 } from 'lucide-react';
+import '../../../i18n/mail';
+import { isTauri } from '../../../lib/api';
 import { useT, type Lang } from '../../../i18n';
 import { useApp } from '../../../store/app';
-import { Card, Segmented, Select, Toggle } from '../../../ui';
+import { Button, Card, Segmented, Select, Toggle } from '../../../ui';
+
+async function askPermission() {
+  try {
+    if (isTauri) {
+      const n = await import('@tauri-apps/plugin-notification');
+      if (!(await n.isPermissionGranted())) await n.requestPermission();
+    } else if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
+  } catch { /* indisponível */ }
+}
 
 export function SetRow({ label, desc, children }: { label: ReactNode; desc?: ReactNode; children: ReactNode }) {
   return (
@@ -29,7 +40,18 @@ export function GeneralSection() {
         </SetRow>
         <Toggle checked={st.groupThreads} onChange={(v) => s.patchSettings({ groupThreads: v })} label={t('set.threads')} />
         <Toggle checked={st.showCategories} onChange={(v) => s.patchSettings({ showCategories: v })} label={t('set.categories')} />
-        <Toggle checked={st.notifications} onChange={(v) => s.patchSettings({ notifications: v })} label={t('set.notifications')} />
+        <Toggle checked={st.notifications} onChange={(v) => { s.patchSettings({ notifications: v }); if (v) void askPermission(); }} label={t('set.notifications')} description={t('set.notifyDesc')} />
+        <SetRow label={t('set.notifyFocus')} desc={t('set.notifyFocusDesc')}>
+          <Select value={st.notifyFocus} onChange={(v) => s.patchSettings({ notifyFocus: v })} options={(['principal', 'all', 'off'] as const).map((v) => ({ value: v, label: t(`set.focus.${v}`) }))} />
+        </SetRow>
+        <SetRow label={t('set.testNotify')}>
+          <Button size="sm" icon={<BellRing size={15} />} onClick={async () => { await askPermission(); const { notifyNative } = await import('../../mail/actions'); await notifyNative('GCP-Mail', t('set.testNotifyBody')); }}>{t('set.testNotify')}</Button>
+        </SetRow>
+        <Toggle checked={st.avatarPhotos} onChange={(v) => s.patchSettings({ avatarPhotos: v })} label={t('set.avatarPhotos')} description={t('set.avatarPhotosDesc')} />
+        <Toggle checked={st.hideAccountNames} onChange={(v) => s.patchSettings({ hideAccountNames: v })} label={t('nav.hideNames')} description={t('set.privacyDesc')} />
+        <SetRow label={t('mail.layout')}>
+          <Select value={st.readingPane} onChange={(v) => s.patchSettings({ readingPane: v })} options={[{ value: 'right', label: t('mail.paneRight') }, { value: 'bottom', label: t('mail.paneBottom') }, { value: 'off', label: t('mail.paneOff') }]} />
+        </SetRow>
         <SetRow label={t('set.remoteImages')}>
           <Select value={st.remoteImages} onChange={(v) => s.patchSettings({ remoteImages: v })} options={(['ask', 'always', 'never'] as const).map((v) => ({ value: v, label: t(`set.remote.${v}`) }))} />
         </SetRow>

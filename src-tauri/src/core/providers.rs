@@ -54,6 +54,12 @@ pub fn presets() -> Vec<ProviderPreset> {
         p("aol", "AOL Mail", &["aol.com"], Some(s("imap.aol.com", 993, Tls)), Some(s("pop.aol.com", 995, Tls)), s("smtp.aol.com", 465, Tls), AppPassword, Some("https://login.aol.com/account/security"), "#3D5AFE", None),
         p("yandex", "Yandex Mail", &["yandex.com", "yandex.ru", "ya.ru"], Some(s("imap.yandex.com", 993, Tls)), Some(s("pop.yandex.com", 995, Tls)), s("smtp.yandex.com", 465, Tls), AppPassword, Some("https://id.yandex.com/security/app-passwords"), "#FC3F1D", None),
         p("fastmail", "Fastmail", &["fastmail.com", "fastmail.fm"], Some(s("imap.fastmail.com", 993, Tls)), Some(s("pop.fastmail.com", 995, Tls)), s("smtp.fastmail.com", 465, Tls), AppPassword, Some("https://app.fastmail.com/settings/security/devicekeys"), "#0067B9", None),
+        p("titan", "Titan Mail", &[], Some(s("imap.titan.email", 993, Tls)), Some(s("pop.titan.email", 995, Tls)), s("smtp.titan.email", 465, Tls), Password, None, "#1E5EFF", None),
+        p("godaddy", "GoDaddy Email", &[], Some(s("imap.secureserver.net", 993, Tls)), Some(s("pop.secureserver.net", 995, Tls)), s("smtpout.secureserver.net", 465, Tls), Password, None, "#1BDBDB", None),
+        p("ionos", "IONOS", &[], Some(s("imap.ionos.com", 993, Tls)), Some(s("pop.ionos.com", 995, Tls)), s("smtp.ionos.com", 465, Tls), Password, None, "#003D8F", None),
+        p("umbler", "Umbler", &[], Some(s("imap.umbler.com", 993, Tls)), Some(s("pop.umbler.com", 995, Tls)), s("smtp.umbler.com", 587, Starttls), Password, None, "#1A73E8", None),
+        p("mailcom", "Mail.com", &["mail.com", "email.com"], Some(s("imap.mail.com", 993, Tls)), Some(s("pop.mail.com", 995, Tls)), s("smtp.mail.com", 587, Starttls), Password, None, "#004788", None),
+        p("hostgator", "HostGator", &[], Some(s("", 993, Tls)), Some(s("", 995, Tls)), s("", 465, Tls), Password, None, "#FFCF00", Some("Use mail.seudominio.com.br como servidor")),
         p("custom-imap", "IMAP / SMTP", &[], Some(s("", 993, Tls)), None, s("", 465, Tls), Password, None, "#5E3FEB", None),
         ProviderPreset { incoming_protocol: IncomingProtocol::Pop3, ..p("custom-pop3", "POP3 / SMTP", &[], None, Some(s("", 995, Tls)), s("", 465, Tls), Password, None, "#7C5CFF", None) },
     ]

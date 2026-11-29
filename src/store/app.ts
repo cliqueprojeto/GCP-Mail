@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { Account, Category, FolderRole, MessageFull, Space, Tag } from '../lib/types';
 import type { Lang } from '../i18n';
 
-export type View = 'mail' | 'neuro' | 'calendar' | 'contacts' | 'campaigns' | 'templates' | 'settings' | 'support' | 'about';
+export type View = 'mail' | 'neuro' | 'calendar' | 'tasks' | 'contacts' | 'campaigns' | 'templates' | 'webapps' | 'settings' | 'support' | 'about';
 
 export interface Settings {
   theme: string; // id do tema ou 'system'
@@ -23,6 +23,17 @@ export interface Settings {
   remoteImages: 'ask' | 'always' | 'never';
   aiPanel: boolean;
   sidebarCollapsed: boolean;
+  /** conta ativa no seletor global (null = todas) */
+  activeAccountId?: string | null;
+  /** modo privacidade: oculta e-mails/nomes das contas na interface */
+  hideAccountNames: boolean;
+  /** layout do leitor: à direita, abaixo ou sem painel (abre em tela cheia) */
+  readingPane: 'right' | 'bottom' | 'off';
+  listWidth: number;
+  listHeight: number;
+  /** foco de notificações: só Principal, todas as categorias ou desligado */
+  notifyFocus: 'principal' | 'all' | 'off';
+  avatarPhotos: boolean;
   lang?: Lang;
 }
 
@@ -41,6 +52,13 @@ export const defaultSettings: Settings = {
   remoteImages: 'ask',
   aiPanel: false,
   sidebarCollapsed: false,
+  activeAccountId: null,
+  hideAccountNames: false,
+  readingPane: 'right',
+  listWidth: 440,
+  listHeight: 380,
+  notifyFocus: 'principal',
+  avatarPhotos: true,
 };
 
 export interface Mailbox {

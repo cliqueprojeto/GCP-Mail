@@ -3,6 +3,8 @@ import { X, Loader2, ChevronDown, Check } from 'lucide-react';
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
 import { bestText, ensureContrast } from '../theme/color';
+import { useApp } from '../store/app';
+import { cachedAvatar, resolveAvatar } from '../lib/avatars';
 
 /** Cor de avatar a partir de um matiz, escurecida até garantir texto branco legível (4.5:1). */
 function avatarColor(h: number): string {
@@ -254,6 +256,17 @@ export function Avatar({ name, email, size = 36, color }: { name?: string; email
   let h = 0;
   for (const ch of email) h = (h * 31 + ch.charCodeAt(0)) % 360;
   const bg = color ?? avatarColor(h);
+  const photos = useApp((s) => s.settings.avatarPhotos);
+  const [photo, setPhoto] = useState<string | null | undefined>(() => (photos ? cachedAvatar(email) : null));
+  useEffect(() => {
+    if (!photos || !email.includes('@')) { setPhoto(null); return; }
+    let alive = true;
+    const c = cachedAvatar(email);
+    if (c !== undefined) setPhoto(c);
+    else void resolveAvatar(email).then((u) => { if (alive) setPhoto(u); });
+    return () => { alive = false; };
+  }, [email, photos]);
+  if (photo) return <img className="avatar avatar-img" src={photo} alt="" width={size} height={size} style={{ width: size, height: size }} referrerPolicy="no-referrer" onError={() => setPhoto(null)} />;
   return <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.38, background: bg, color: bestText(bg) }} aria-hidden>{initials}</span>;
 }
 

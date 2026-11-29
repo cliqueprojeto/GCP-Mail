@@ -102,3 +102,8 @@ registerBundle(defineBundle({
   'sg.pick': ['Selecione ou crie um segmento', 'Select or create a segment', 'Selecciona o crea un segmento'],
   'sg.more': ['e mais {n}', 'and {n} more', 'y {n} más'],
 }));
+
+registerBundle(defineBundle({
+  'ct.newSegment': ['Novo segmento', 'New segment', 'Nuevo segmento'],
+  'ct.newSegmentName': ['Nome do novo segmento', 'New segment name', 'Nombre del nuevo segmento'],
+}));

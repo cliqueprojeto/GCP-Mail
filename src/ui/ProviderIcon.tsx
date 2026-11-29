@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Download, Server } from 'lucide-react';
 import { bestText } from '../theme/color';
 import { PRESETS } from '../lib/presets';
@@ -48,6 +49,7 @@ export function ProviderIcon({ id, size = 36 }: { id: string; size?: number }) {
     case 'custom-pop3':
       return <span className="provider-icon-lucide pop" style={{ width: s, height: s, borderRadius: (r * 40) / s }}><Download size={s * 0.52} /></span>;
     default: {
+      if (BRAND_DOMAINS[id]) return <BrandLogo id={id} size={s} radius={(r * 40) / s} />;
       const p = PRESETS.find((x) => x.id === id);
       const color = p?.color ?? '#5e3feb';
       const label = (p?.name ?? id).replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase();
@@ -56,4 +58,32 @@ export function ProviderIcon({ id, size = 36 }: { id: string; size?: number }) {
       ));
     }
   }
+}
+
+/** Domínio oficial de cada provedor, usado para exibir o logotipo real (favicon de alta resolução). */
+const BRAND_DOMAINS: Record<string, string> = {
+  hostinger: 'hostinger.com.br', kinghost: 'kinghost.com.br', locaweb: 'locaweb.com.br', uol: 'uol.com.br', bol: 'bol.uol.com.br',
+  terra: 'terra.com.br', zoho: 'zoho.com', aol: 'aol.com', gmx: 'gmx.com', yandex: 'yandex.com', fastmail: 'fastmail.com',
+  titan: 'titan.email', godaddy: 'godaddy.com', ionos: 'ionos.com', umbler: 'umbler.com', mailcom: 'mail.com', hostgator: 'hostgator.com.br',
+};
+
+function BrandLogo({ id, size, radius }: { id: string; size: number; radius: number }) {
+  const [failed, setFailed] = useState(false);
+  const p = PRESETS.find((x) => x.id === id);
+  const color = p?.color ?? '#5e3feb';
+  if (failed) {
+    const label = (p?.name ?? id).replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase();
+    return (
+      <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden className="provider-icon">
+        <rect x="0.5" y="0.5" width="39" height="39" rx={radius} fill={color} />
+        <text x="20" y="25.5" textAnchor="middle" fontFamily="Inter, Arial, sans-serif" fontWeight="800" fontSize="13" fill={bestText(color)}>{label}</text>
+      </svg>
+    );
+  }
+  return (
+    <span className="provider-icon provider-brand" style={{ width: size, height: size, borderRadius: (radius * size) / 40 }}>
+      <img src={`https://www.google.com/s2/favicons?domain=${BRAND_DOMAINS[id]}&sz=128`} alt="" referrerPolicy="no-referrer" width={size * 0.72} height={size * 0.72}
+        onLoad={(e) => { if ((e.currentTarget as HTMLImageElement).naturalWidth < 32) setFailed(true); }} onError={() => setFailed(true)} />
+    </span>
+  );
 }

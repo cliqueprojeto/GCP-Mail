@@ -1,9 +1,0 @@
-name = "gcp-mail-tracking"
-main = "worker.js"
-compatibility_date = "2025-01-01"
-
-# Crie o namespace com: npx wrangler kv namespace create GCP_TRACK
-# e cole o id gerado abaixo.
-[[kv_namespaces]]
-binding = "GCP_TRACK"
-id = "COLE_AQUI_O_ID_DO_KV"

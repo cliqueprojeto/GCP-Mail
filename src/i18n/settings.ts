@@ -139,3 +139,17 @@ registerBundle(defineBundle({
   'lock.wrong': ['Senha incorreta.', 'Wrong password.', 'Contraseña incorrecta.'],
   'lock.biometric': ['Usar digital', 'Use fingerprint', 'Usar huella'],
 }));
+
+registerBundle(defineBundle({
+  'set.notifyDesc': ['Avisos do sistema operacional (Linux, Windows) e do celular Android.', 'Operating system (Linux, Windows) and Android phone alerts.', 'Avisos del sistema operativo (Linux, Windows) y del móvil Android.'],
+  'set.notifyFocus': ['Foco das notificações', 'Notification focus', 'Enfoque de notificaciones'],
+  'set.notifyFocusDesc': ['O GCP-Mail classifica cada e-mail novo, mesmo que o servidor não tenha categorias, e só avisa o que importa.', 'GCP-Mail classifies each new email, even if the server has no categories, and only alerts what matters.', 'GCP-Mail clasifica cada correo nuevo, aunque el servidor no tenga categorías, y solo avisa lo importante.'],
+  'set.focus.principal': ['Somente a caixa Principal', 'Primary inbox only', 'Solo la bandeja Principal'],
+  'set.focus.all': ['Todas as categorias', 'All categories', 'Todas las categorías'],
+  'set.focus.off': ['Não notificar e-mails', 'Do not notify emails', 'No notificar correos'],
+  'set.testNotify': ['Testar notificação', 'Test notification', 'Probar notificación'],
+  'set.testNotifyBody': ['As notificações estão funcionando.', 'Notifications are working.', 'Las notificaciones funcionan.'],
+  'set.avatarPhotos': ['Fotos e logotipos dos contatos', 'Contact photos and logos', 'Fotos y logotipos de contactos'],
+  'set.avatarPhotosDesc': ['Usa o Gravatar e o logotipo do domínio da empresa. O endereço é enviado de forma anônima (hash) a esses serviços.', 'Uses Gravatar and the company domain logo. The address is sent anonymously (hashed) to these services.', 'Usa Gravatar y el logotipo del dominio. La dirección se envía de forma anónima (hash).'],
+  'set.privacyDesc': ['Mostra "Conta 1, Conta 2…" no lugar dos endereços — útil para gravar a tela ou trabalhar em público.', 'Shows "Account 1, Account 2…" instead of addresses — handy for screen recording or working in public.', 'Muestra "Cuenta 1, Cuenta 2…" en lugar de direcciones — útil al grabar la pantalla.'],
+}));
