@@ -37,15 +37,28 @@ function useCounts(scopeIds: string[] | undefined) {
     let alive = true;
     (async () => {
       const next: Record<string, number> = {};
-      next.inbox = await api.count({ accountIds: scopeIds, folderRole: 'inbox', unread: true }).catch(() => 0);
-      next.snoozed = await api.count({ accountIds: scopeIds, folderRole: 'all', snoozed: true }).catch(() => 0);
-      const drafts = await api.list<{ id: string; accountId?: string }>('drafts').catch(() => []);
+      const c = (q: Parameters<typeof api.count>[0]) => api.count({ accountIds: scopeIds, ...q }).catch(() => 0);
+      // tudo em paralelo: a barra lateral mostra os números de uma vez
+      const [inbox, snoozed, spam, starred, sent, archive, attachments, trash, drafts, sch, accN, tagN] = await Promise.all([
+        c({ folderRole: 'inbox', unread: true }),
+        c({ folderRole: 'all', snoozed: true }),
+        c({ folderRole: 'spam', unread: true }),
+        // totais (não só não lidos) para saber o que há dentro sem abrir
+        c({ folderRole: 'all', starred: true }),
+        c({ folderRole: 'sent' }),
+        c({ folderRole: 'archive' }),
+        c({ folderRole: 'all', hasAttachments: true }),
+        c({ folderRole: 'trash' }),
+        api.list<{ id: string; accountId?: string }>('drafts').catch(() => []),
+        api.list<{ id: string; status: string; mail: { accountId: string } }>('scheduled').catch(() => []),
+        Promise.all(accounts.map((a) => api.count({ accountIds: [a.id], folderRole: 'inbox', unread: true }).catch(() => 0))),
+        Promise.all(useApp.getState().tags.map((tg) => c({ folderRole: 'all', tag: tg.id }))),
+      ]);
+      Object.assign(next, { inbox, snoozed, spam, starred, sent, archive, attachments, trash });
       next.drafts = scopeIds ? drafts.filter((d) => !d.accountId || scopeIds.includes(d.accountId)).length : drafts.length;
-      const sch = await api.list<{ id: string; status: string; mail: { accountId: string } }>('scheduled').catch(() => []);
       next.scheduled = sch.filter((x) => (x.status === 'pending' || x.status === 'failed') && (!scopeIds || scopeIds.includes(x.mail.accountId))).length;
-      next.spam = await api.count({ accountIds: scopeIds, folderRole: 'spam', unread: true }).catch(() => 0);
-      for (const a of accounts) next[`acc:${a.id}`] = await api.count({ accountIds: [a.id], folderRole: 'inbox', unread: true }).catch(() => 0);
-      for (const tg of useApp.getState().tags) next[`tag:${tg.id}`] = await api.count({ accountIds: scopeIds, folderRole: 'all', tag: tg.id }).catch(() => 0);
+      accounts.forEach((a, k) => { next[`acc:${a.id}`] = accN[k]; });
+      useApp.getState().tags.forEach((tg, k) => { next[`tag:${tg.id}`] = tagN[k]; });
       // Evita redesenhar (e piscar) quando nada mudou
       if (alive) setCounts((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
     })();
@@ -203,17 +216,17 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
     if (open && !folders[id]) setFolders({ ...folders, [id]: await api.folders(id).catch(() => []) });
   };
 
-  const boxes: { role: FolderRole; special?: Mailbox['special']; label: string; icon: ReactNode; count?: number }[] = [
+  const boxes: { role: FolderRole; special?: Mailbox['special']; label: string; icon: ReactNode; count?: number; total?: boolean }[] = [
     { role: 'inbox', label: t('nav.inbox'), icon: <Inbox size={18} />, count: counts.inbox },
-    { role: 'flagged', special: 'starred', label: t('nav.starred'), icon: <Star size={18} /> },
+    { role: 'flagged', special: 'starred', label: t('nav.starred'), icon: <Star size={18} />, count: counts.starred, total: true },
     { role: 'all', special: 'snoozed', label: t('nav.snoozed'), icon: <Clock size={18} />, count: counts.snoozed },
     { role: 'sent', special: 'scheduled', label: t('nav.scheduled'), icon: <CalendarClock size={18} />, count: counts.scheduled },
-    { role: 'sent', label: t('nav.sent'), icon: <Send size={18} /> },
+    { role: 'sent', label: t('nav.sent'), icon: <Send size={18} />, count: counts.sent, total: true },
     { role: 'drafts', label: t('nav.drafts'), icon: <FileText size={18} />, count: counts.drafts },
-    { role: 'archive', label: t('nav.archive'), icon: <Archive size={18} /> },
-    { role: 'all', special: 'attachments', label: t('nav.attachments'), icon: <Paperclip size={18} /> },
+    { role: 'archive', label: t('nav.archive'), icon: <Archive size={18} />, count: counts.archive, total: true },
+    { role: 'all', special: 'attachments', label: t('nav.attachments'), icon: <Paperclip size={18} />, count: counts.attachments, total: true },
     { role: 'spam', label: t('nav.spam'), icon: <ShieldAlert size={18} />, count: counts.spam },
-    { role: 'trash', label: t('nav.trash'), icon: <Trash2 size={18} /> },
+    { role: 'trash', label: t('nav.trash'), icon: <Trash2 size={18} />, count: counts.trash, total: true },
   ];
 
   const tools: { view: View; label: string; icon: ReactNode }[] = [
@@ -226,12 +239,12 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
     { view: 'webapps' as View, label: t('nav.webapps'), icon: <AppWindow size={18} /> },
   ];
 
-  const item = (key: string, isActive: boolean, icon: ReactNode, text: string, onClick: () => void, count?: number, extra?: ReactNode, className = '') => (
+  const item = (key: string, isActive: boolean, icon: ReactNode, text: string, onClick: () => void, count?: number, extra?: ReactNode, className = '', total = false) => (
     <div key={key} className={`sb-item-wrap ${className}`}>
       <button className={`sb-item ${isActive ? 'is-active' : ''}`} onClick={onClick} title={collapsed ? text : undefined}>
-        <span className="sb-icon">{icon}{collapsed && !!count && <i className="sb-icon-dot" />}</span>
+        <span className="sb-icon">{icon}{collapsed && !!count && !total && <i className="sb-icon-dot" />}</span>
         {!collapsed && <span className="sb-label">{text}</span>}
-        {!collapsed && !!count && <span className="sb-count">{count}</span>}
+        {!collapsed && !!count && <span className={`sb-count ${total ? 'muted-count' : ''}`} title={total ? t('nav.totalCount', { n: count }) : undefined}>{count > 9999 ? '9999+' : count}</span>}
       </button>
       {!collapsed && extra}
     </div>
@@ -261,7 +274,7 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
 
       <nav className="sb-scroll">
         <div className="sb-group">
-          {boxes.map((b) => item(b.label, isBox(b.role, b.special), b.icon, b.label, () => goMailbox({ role: b.role, special: b.special }), b.count))}
+          {boxes.map((b) => item(b.label, isBox(b.role, b.special), b.icon, b.label, () => goMailbox({ role: b.role, special: b.special }), b.count, undefined, '', !!b.total))}
         </div>
 
         {!collapsed && (

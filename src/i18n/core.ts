@@ -38,6 +38,7 @@ export default defineBundle({
   'nav.searchPlaceholder': ['Buscar e-mails…', 'Search mail…', 'Buscar correos…'],
   'nav.inbox': ['Caixa de entrada', 'Inbox', 'Bandeja de entrada'],
   'nav.starred': ['Favoritos', 'Starred', 'Destacados'],
+  'nav.totalCount': ['{n} e-mails no total', '{n} emails in total', '{n} correos en total'],
   'nav.snoozed': ['Adiados', 'Snoozed', 'Pospuestos'],
   'nav.sent': ['Enviados', 'Sent', 'Enviados'],
   'nav.scheduled': ['Envios Agendados', 'Scheduled', 'Envíos programados'],
