@@ -46,6 +46,18 @@ registerBundle(defineBundle({
 }));
 
 registerBundle(defineBundle({
+  'wa.size': ['Tamanho do painel', 'Panel size', 'Tamaño del panel'],
+  'wa.size.compact': ['Compacto', 'Compact', 'Compacto'],
+  'wa.size.standard': ['Padrão', 'Standard', 'Estándar'],
+  'wa.size.half': ['Metade da tela', 'Half screen', 'Mitad de la pantalla'],
+  'wa.size.max': ['Máximo (sem cobrir o e-mail)', 'Maximum (keeps mail visible)', 'Máximo (sin tapar el correo)'],
+  'wa.copyLink': ['Copiar link da página', 'Copy page link', 'Copiar enlace de la página'],
+  'wa.linkCopied': ['Link copiado', 'Link copied', 'Enlace copiado'],
+  'wa.expand': ['Expandir', 'Expand', 'Expandir'],
+  'wa.closeAll': ['Fechar todos os WebApps abertos', 'Close all open WebApps', 'Cerrar todas las WebApps abiertas'],
+  'wa.collapse': ['Recolher (continua carregado)', 'Collapse (stays loaded)', 'Contraer (sigue cargado)'],
+  'wa.unload': ['Fechar e descarregar', 'Close and unload', 'Cerrar y descargar'],
+  'wa.running': ['Aberto em segundo plano', 'Open in background', 'Abierto en segundo plano'],
   'wa.openPanel': ['Abrir no painel lateral', 'Open in side panel', 'Abrir en el panel lateral'],
   'wa.openWindow': ['Abrir em janela separada', 'Open in separate window', 'Abrir en ventana aparte'],
   'wa.back': ['Voltar', 'Back', 'Atrás'],

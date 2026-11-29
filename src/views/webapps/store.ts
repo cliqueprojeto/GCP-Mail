@@ -22,6 +22,10 @@ interface State {
   /** WebApp aberto no painel integrado (null = fechado) */
   panel: string | null;
   setPanel: (id: string | null) => void;
+  /** WebApps já carregados (recolhidos continuam vivos, mantendo login e conversa) */
+  running: string[];
+  /** Fecha de vez: descarrega a página */
+  unload: (id: string) => void;
   load: () => Promise<void>;
   save: (p: Partial<WebAppsConfig>) => Promise<void>;
 }
@@ -30,7 +34,9 @@ export const useWebApps = create<State>((set, get) => ({
   loaded: false,
   cfg: defaults,
   panel: null,
-  setPanel: (panel) => set({ panel }),
+  setPanel: (panel) => set((s) => ({ panel, running: panel && !s.running.includes(panel) ? [...s.running, panel] : s.running })),
+  running: [],
+  unload: (id) => set((s) => ({ running: s.running.filter((x) => x !== id), panel: s.panel === id ? null : s.panel })),
   load: async () => {
     if (get().loaded) return;
     const doc = await api.get<WebAppsConfig>('webapps', 'config').catch(() => null);
@@ -97,4 +103,27 @@ export function activateWebApp(app: WebApp) {
   if ((st.cfg.openMode ?? 'panel') === 'window') return openWebApp(app);
   st.setPanel(st.panel === app.id ? null : app.id);
   return Promise.resolve();
+}
+
+async function panelAction(id: string, action: string) {
+  if (!isTauri) return;
+  const core = await import('@tauri-apps/api/core');
+  await core.invoke('webapp_panel_action', { id, action }).catch(() => {});
+}
+
+/** Recolhe o painel aberto; o site continua carregado em segundo plano. */
+export function collapseWebApp() {
+  const st = useWebApps.getState();
+  if (st.panel) void panelAction(st.panel, 'hide');
+  st.setPanel(null);
+}
+
+/** Fecha de vez (descarrega a página e libera memória). */
+export function closeWebApp(id: string) {
+  void panelAction(id, 'close');
+  useWebApps.getState().unload(id);
+}
+
+export function closeAllWebApps() {
+  for (const id of [...useWebApps.getState().running]) closeWebApp(id);
 }

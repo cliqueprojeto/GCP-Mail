@@ -1,9 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { LayoutGrid } from 'lucide-react';
 import '../../i18n/webapps';
 import { useT } from '../../i18n';
 import { useContextMenu } from '../../ui/ContextMenu';
-import { appById, useWebApps } from './store';
+import { appById, closeAllWebApps, closeWebApp, collapseWebApp, useWebApps } from './store';
 import { WebAppIcon } from './WebAppIcon';
 import { WebAppPanel } from './WebAppPanel';
 import './webapps.css';
@@ -14,9 +14,23 @@ import './webapps.css';
  */
 export function WebAppsDock({ onManage }: { onManage?: () => void }) {
   const t = useT();
-  const { cfg, loaded, load, panel } = useWebApps();
+  const { cfg, loaded, load, panel, running } = useWebApps();
   const ctx = useContextMenu();
   useEffect(() => { void load(); }, [load]);
+  // Ctrl+Shift+E: recolhe o painel aberto ou reabre o último usado
+  const last = useRef<string | null>(null);
+  useEffect(() => { if (panel) last.current = panel; }, [panel]);
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'e')) return;
+      e.preventDefault();
+      const st = useWebApps.getState();
+      if (st.panel) collapseWebApp();
+      else if (last.current) st.setPanel(last.current);
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, []);
   // Ações compartilhadas com a tela de WebApps (import tardio evita ciclo)
   if (!loaded) return null;
   if (!cfg.showDock) return <WebAppPanel />;
@@ -25,8 +39,9 @@ export function WebAppsDock({ onManage }: { onManage?: () => void }) {
     <>
     <nav className={`wa-dock wa-dock-${cfg.dockSide}`} aria-label={t('wa.title')}>
       {apps.map((a) => (
-        <button key={a.id} className={`wa-dock-btn ${panel === a.id ? 'is-active' : ''}`} title={a.name} aria-label={a.name} aria-pressed={panel === a.id}
+        <button key={a.id} className={`wa-dock-btn ${panel === a.id ? 'is-active' : ''} ${panel !== a.id && running.includes(a.id) ? 'is-running' : ''}`} title={panel !== a.id && running.includes(a.id) ? `${a.name} · ${t('wa.running')}` : a.name} aria-label={a.name} aria-pressed={panel === a.id}
           onClick={() => void import('./store').then((m) => m.activateWebApp(a))}
+          onAuxClick={(e) => { if (e.button === 1 && running.includes(a.id)) { e.preventDefault(); closeWebApp(a.id); } }}
           onContextMenu={(e) => ctx.open(e, dockItems(a))}>
           <WebAppIcon app={a} size={30} />
         </button>
@@ -44,8 +59,15 @@ export function WebAppsDock({ onManage }: { onManage?: () => void }) {
     const i = pinned.indexOf(a.id);
     const save = useWebApps.getState().save;
     const move = (d: number) => { const l = [...pinned]; const j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; void save({ pinned: l }); };
+    const isOpen = panel === a.id;
+    const isRunning = running.includes(a.id);
     return [
-      { label: t('wa.openPanel'), onClick: () => useWebApps.getState().setPanel(a.id) },
+      isOpen
+        ? { label: t('wa.collapse'), onClick: () => collapseWebApp() }
+        : { label: isRunning ? t('wa.expand') : t('wa.openPanel'), onClick: () => useWebApps.getState().setPanel(a.id) },
+      ...(isRunning ? [{ label: t('wa.unload'), onClick: () => closeWebApp(a.id) }] : []),
+      ...(running.length > 1 || (running.length === 1 && !isRunning) ? [{ label: t('wa.closeAll'), danger: true, onClick: () => closeAllWebApps() }] : []),
+      { divider: true },
       { label: t('wa.openWindow'), onClick: () => void import('./store').then((m) => m.openWebApp(a)) },
       { label: t('wa.openBrowser'), onClick: () => void import('./store').then((m) => m.openInBrowser(a)) },
       { divider: true },

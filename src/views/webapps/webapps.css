@@ -59,7 +59,7 @@
 
 /* Painel integrado (estilo Opera) */
 .wa-panel { position: relative; flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--surface); box-shadow: var(--shadow); z-index: 30; animation: wa-in .18s ease-out; }
-@keyframes wa-in { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+@keyframes wa-in { from { opacity: 0; } to { opacity: 1; } }
 .wa-panel-right { order: 98; border-left: 1px solid var(--border); }
 .wa-panel-left { order: 0; border-right: 1px solid var(--border); }
 .wa-panel-head { height: 46px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--border); background: var(--sidebar); }
@@ -80,3 +80,27 @@
 .wa-btn-new { background: #15803d !important; border-color: #15803d !important; color: #ffffff !important; font-weight: 700; }
 .wa-btn-new:hover { background: #166534 !important; }
 @media (max-width: 900px) { .wa-panel { position: fixed; inset: 0; width: auto !important; z-index: 90; } .wa-panel-grip { display: none; } }
+
+/* ---------- Painel de WebApps: acabamento profissional ---------- */
+.wa-dock-btn { position: relative; }
+/* recolhido mas carregado: ponto sob o ícone (como apps abertos numa dock) */
+.wa-dock-btn.is-running::before { content: ''; position: absolute; left: 50%; bottom: -3px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--accent-text); opacity: .75; }
+.wa-dock-btn.is-active::before { content: ''; position: absolute; left: 50%; bottom: -3px; width: 14px; height: 3px; margin-left: -7px; border-radius: 3px; background: var(--accent); }
+.wa-panel-head { position: relative; gap: 2px; padding: 0 6px 0 12px; }
+.wa-panel-title { display: flex; flex-direction: column; min-width: 0; margin-left: 8px; line-height: 1.15; }
+.wa-panel-title strong { margin: 0; font-size: 13.5px; }
+.wa-panel-title small { font-size: 11px; color: var(--muted); }
+.wa-panel-group { display: flex; align-items: center; gap: 0; }
+.wa-panel-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; flex: none; }
+.wa-panel-btn:disabled { opacity: .35; cursor: default; background: transparent; }
+.wa-panel-close:hover { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.wa-panel-btn.is-spinning svg { animation: wa-spin .9s linear infinite; }
+@keyframes wa-spin { to { transform: rotate(360deg); } }
+.wa-panel-progress { position: absolute; left: 0; bottom: -1px; height: 2px; background: var(--accent); border-radius: 0 2px 2px 0; transition: width .25s ease; box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 60%, transparent); }
+.wa-panel-size { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); z-index: 5; padding: 4px 10px; border-radius: 999px; background: var(--text); color: var(--bg); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; pointer-events: none; }
+.wa-panel-grip { width: 10px; }
+.wa-panel-grip-right { left: -5px; }
+.wa-panel-grip-left { right: -5px; }
+.wa-panel-grip::before { content: ''; position: absolute; top: 50%; left: 3px; width: 4px; height: 36px; margin-top: -18px; border-radius: 4px; background: var(--border); opacity: 0; transition: opacity .15s; }
+.wa-panel:hover .wa-panel-grip::before { opacity: 1; }
+.wa-panel-title strong, .wa-panel-title small { display: block; max-width: 100%; }

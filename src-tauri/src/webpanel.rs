@@ -152,7 +152,7 @@ pub mod imp {
         v.queue_resize();
     }
 
-    fn create(dir: &std::path::Path, url: &str) -> webkit2gtk::WebView {
+    fn create<R: Runtime>(app: AppHandle<R>, id: String, dir: &std::path::Path, url: &str) -> webkit2gtk::WebView {
         let ctx = context(dir);
         let v = webkit2gtk::WebView::with_context(&ctx);
         if let Some(st) = WebViewExt::settings(&v) {
@@ -192,6 +192,17 @@ pub mod imp {
             v.load_alternate_html(&html, uri, None);
             true
         });
+        // Progresso de carregamento para a barra do painel
+        {
+            use tauri::Emitter;
+            let (a1, id1) = (app.clone(), id.clone());
+            v.connect_estimated_load_progress_notify(move |v| {
+                let _ = a1.emit("webapp-progress", serde_json::json!({ "id": id1, "progress": v.estimated_load_progress(), "loading": v.is_loading(), "canBack": v.can_go_back(), "canForward": v.can_go_forward(), "url": v.uri().map(|u| u.to_string()) }));
+            });
+            v.connect_load_changed(move |v, _| {
+                let _ = app.emit("webapp-progress", serde_json::json!({ "id": id, "progress": v.estimated_load_progress(), "loading": v.is_loading(), "canBack": v.can_go_back(), "canForward": v.can_go_forward(), "url": v.uri().map(|u| u.to_string()) }));
+            });
+        }
         crate::guard_webkit(&v);
         v.load_uri(url);
         v
@@ -201,6 +212,8 @@ pub mod imp {
         let label = label_for(id);
         let u = check_url(url)?.to_string();
         let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+        let handle = app.clone();
+        let raw_id = id.to_string();
         app.run_on_main_thread(move || {
             let Some(overlay) = OVERLAY.with(|o| o.borrow().clone()) else { return };
             VIEWS.with(|vs| {
@@ -209,7 +222,7 @@ pub mod imp {
                     if *l != label { v.hide(); }
                 }
                 let v = vs.entry(label).or_insert_with(|| {
-                    let v = create(&dir, &u);
+                    let v = create(handle.clone(), raw_id.clone(), &dir, &u);
                     overlay.add_overlay(&v);
                     v
                 });
