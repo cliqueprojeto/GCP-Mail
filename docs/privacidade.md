@@ -25,11 +25,12 @@ Senhas e tokens de acesso ficam guardados no cofre do sistema operacional (chave
 ## 4. Recursos opcionais que usam a internet
 - **Inteligência artificial:** só quando você configura uma chave própria. Nesse caso, o texto escolhido é enviado diretamente ao provedor que você escolheu (por exemplo, Anthropic, OpenAI ou Google).
 - **Fotos de contatos:** o app pode consultar o Gravatar (com o e-mail transformado em código, sem o endereço em texto) e o ícone público do site da empresa do remetente. Isso pode ser desligado nas configurações.
-- **Rastreamento de campanhas:** só se você ativar. São usados códigos aleatórios; nomes e e-mails dos destinatários não saem do seu dispositivo.
+- **Rastreamento de campanhas de mail marketing:** vem ligado e pode ser desligado em **Mail marketing → Rastreamento**. Cada destinatário recebe um código aleatório; nomes, e-mails e o texto das mensagens não saem do seu dispositivo. O servidor comunitário (Google Cloud) guarda só esses códigos e a data de aberturas, cliques e descadastros, por até 180 dias.
+- **Backup no Google Drive:** só se você ativar. As cópias vão para a pasta “GCP-Mail Backups” do **seu** Drive, e o app só tem acesso aos arquivos que ele mesmo criou (permissão `drive.file`). Com senha, o arquivo é criptografado no seu dispositivo antes do envio.
 - **Atualizações:** o app consulta as versões publicadas no GitHub.
 
 ## 5. Exclusão
-Ao desinstalar o app e apagar sua pasta de dados, todas as informações locais são removidas. Nada permanece em servidores nossos, porque não os utilizamos para esses dados.
+Ao desinstalar o app e apagar sua pasta de dados, todas as informações locais são removidas. Nada permanece em servidores nossos, porque não os utilizamos para esses dados. Os códigos de rastreamento de campanhas são apagados automaticamente após 180 dias, e os backups no Drive ficam na sua conta Google até você apagá-los.
 
 ## 6. Contato
 Dúvidas: contato pelo site https://gestaoculturalpro.com.br.

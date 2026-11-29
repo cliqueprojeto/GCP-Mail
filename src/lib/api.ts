@@ -75,6 +75,8 @@ export const api = {
   // Backup, bloqueio e sistema
   backupExport: (path: string, password: string | null) => call<void>('backup_export', { path, password }),
   backupImport: (path: string, password: string | null) => call<void>('backup_import', { path, password }),
+  driveBackupUpload: (email: string, folderId: string, name: string, password: string | null) => call<string>('drive_backup_upload', { email, folderId, name, password }),
+  driveBackupRestore: (email: string, fileId: string, password: string | null) => call<void>('drive_backup_restore', { email, fileId, password }),
   lockSet: (password: string | null) => call<void>('lock_set', { password }),
   lockEnabled: () => call<boolean>('lock_enabled'),
   lockVerify: (password: string) => call<boolean>('lock_verify', { password }),

@@ -166,6 +166,8 @@ pub fn run() {
             commands::http_get_text,
             commands::backup_export,
             commands::backup_import,
+            commands::drive_backup_upload,
+            commands::drive_backup_restore,
             commands::lock_set,
             commands::lock_enabled,
             commands::lock_verify,

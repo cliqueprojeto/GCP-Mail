@@ -1,6 +1,6 @@
 # Rastreamento gratuito do GCP-Mail
 
-Este servidor mostra, nas campanhas de mail marketing do GCP-Mail, **quem abriu**, **quais links receberam cliques** e **quem pediu para sair da lista** (descadastro com um clique). Ele roda na Cloudflare, no **plano gratuito** — você não paga nada.
+Este servidor mostra, nas campanhas de mail marketing do GCP-Mail, **quem abriu**, **quais links receberam cliques** e **quem pediu para sair da lista** (descadastro com um clique). O servidor comunitário roda no Google Cloud e, se você preferir um só seu, dá para publicá-lo na Cloudflare, no **plano gratuito**. Você não paga nada.
 
 ## Privacidade, em poucas palavras
 
@@ -9,11 +9,11 @@ Este servidor mostra, nas campanhas de mail marketing do GCP-Mail, **quem abriu*
 - Os registros são apagados automaticamente depois de **180 dias**.
 - Aberturas são **aproximadas**: alguns aplicativos (como o Apple Mail) carregam imagens sozinhos e outros bloqueiam.
 
-## Opção A — Servidor comunitário (não precisa fazer nada)
+## Opção A — Servidor comunitário (já vem ligado)
 
-No GCP-Mail, abra **Mail marketing → Rastreamento** e escolha **Servidor comunitário GCP-Mail**. Pronto.
+Não precisa fazer nada: desde a versão 1.1.3, o GCP-Mail já usa o **servidor comunitário**, que roda no **Google Cloud** (Cloud Run + Firestore). Para conferir, abra **Mail marketing → Rastreamento**: a opção **Servidor comunitário GCP-Mail** aparece marcada e o teste mostra “Conectado”.
 
-O servidor comunitário é mantido pelo desenvolvedor e compartilhado por todos, com um limite diário por usuário (20 mil eventos e 50 campanhas por dia) para continuar gratuito. Se ele aparecer como “Em breve”, use a Opção B.
+O servidor comunitário é mantido pelo desenvolvedor e compartilhado por todos, com um limite diário por usuário (20 mil eventos e 50 campanhas por dia) para continuar gratuito.
 
 ## Opção B — Seu próprio servidor grátis (cerca de 3 minutos)
 
@@ -33,7 +33,23 @@ Nada. O plano gratuito da Cloudflare inclui, por dia, **100 mil acessos** ao ser
 
 ---
 
-## Para o desenvolvedor: publicar o servidor comunitário
+## Para o desenvolvedor: publicar o servidor comunitário (Google Cloud Run + Firestore)
+
+O mesmo código (`src/core.js`) roda nos dois lugares: `src/server.js` + `src/store-firestore.js` no Google Cloud e `src/index.js` + `src/store-d1.js` na Cloudflare.
+
+Requisitos: [Google Cloud CLI](https://cloud.google.com/sdk/docs/install) e um projeto com faturamento ativo (o uso fica dentro da cota gratuita).
+
+```sh
+gcloud config set project gcp-mail-app
+gcloud services enable run.googleapis.com firestore.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
+gcloud firestore databases create --location=us-central1 --type=firestore-native
+cd tracking
+gcloud run deploy gcp-mail-tracking --source . --region us-central1 --allow-unauthenticated --max-instances 3 --memory 256Mi --set-env-vars NODE_ENV=production
+```
+
+O `deploy` mostra o endereço do serviço; ele vai na constante `COMMUNITY_TRACKING_URL` de `src/lib/tracking.ts`. Não é preciso criar índices no Firestore, e a limpeza de dados com mais de 180 dias roda sozinha uma vez por dia. Para atualizar o servidor, basta repetir o último comando.
+
+## Para o desenvolvedor: servidor na Cloudflare (opcional)
 
 Requisitos: Node 20+ e uma conta Cloudflare (gratuita).
 
@@ -53,13 +69,7 @@ npx wrangler deploy
 
 (As tabelas também são criadas automaticamente na primeira requisição, então a migração é uma garantia extra.)
 
-O `deploy` mostra o endereço publicado (ex.: `https://gcp-mail-tracking.SEU-USUARIO.workers.dev`). Cole-o em `src/lib/tracking.ts`, na constante:
-
-```ts
-export const COMMUNITY_TRACKING_URL = 'https://gcp-mail-tracking.SEU-USUARIO.workers.dev';
-```
-
-Gere uma nova versão do app. A partir dela, a opção **Servidor comunitário** fica disponível e marcada como recomendada.
+O `deploy` mostra o endereço publicado (ex.: `https://gcp-mail-tracking.SEU-USUARIO.workers.dev`), que pode ser usado em **Rastreamento → Meu próprio servidor**.
 
 Limites por usuário do servidor comunitário (ajustáveis em `wrangler.jsonc → vars`): `MAX_EVENTS_PER_DAY` (20000), `MAX_CAMPAIGNS_PER_DAY` (50), `MAX_REGISTRATIONS_PER_DAY` (2000 novos espaços por dia) e `RETENTION_DAYS` (180). A limpeza roda todo dia às 03:17 UTC (gatilho agendado, gratuito).
 

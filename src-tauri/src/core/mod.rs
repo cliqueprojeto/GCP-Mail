@@ -2,6 +2,7 @@
 pub mod ai;
 pub mod backup;
 pub mod db;
+pub mod drive;
 pub mod engine;
 pub mod http;
 pub mod imap;

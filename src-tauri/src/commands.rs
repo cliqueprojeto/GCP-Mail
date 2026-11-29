@@ -490,6 +490,22 @@ pub async fn oauth_fetch(state: State<'_, AppState>, provider: String, email: St
     Ok(FetchResult { status, body: text })
 }
 
+/// Backup na nuvem: gera o backup e envia para a pasta do GCP-Mail no Google Drive da conta informada.
+#[tauri::command]
+pub async fn drive_backup_upload(state: State<'_, AppState>, email: String, folder_id: String, name: String, password: Option<String>) -> R<String> {
+    let core = state.core.clone();
+    // "@vault": backup automático usa a senha guardada no cofre do sistema (a interface nunca a lê de volta)
+    let password = if password.as_deref() == Some("@vault") { core.secrets.get("drive:backup-password") } else { password };
+    crate::core::drive::upload(&core.db, &core.secrets, &email, &folder_id, &name, password.as_deref().filter(|p| !p.is_empty())).await
+}
+
+/// Restaura neste aparelho um backup guardado no Google Drive.
+#[tauri::command]
+pub async fn drive_backup_restore(state: State<'_, AppState>, email: String, file_id: String, password: Option<String>) -> R<()> {
+    let core = state.core.clone();
+    crate::core::drive::restore(&core.db, &core.secrets, &email, &file_id, password.as_deref().filter(|p| !p.is_empty())).await
+}
+
 /// Reaplica categorias e regras aos e-mails já existentes.
 #[tauri::command]
 pub async fn rules_reapply(state: State<'_, AppState>) -> R<u32> {

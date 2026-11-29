@@ -38,6 +38,7 @@ As mensagens ficam **no seu computador** (SQLite embutido), as senhas no **chave
 
 | Versão | Destaques |
 |---|---|
+| **1.1.3** | **Campanhas rastreadas** (aberturas, cliques e descadastro) com servidor no Google Cloud ligado para todos; **backup automático no Google Drive** com restauração em outro computador; **Entrar com Google** com um clique |
 | **1.1.2** | **Arrastar arquivos** do computador para o editor e para o WhatsApp/WebApps; caixa **Envios Agendados**; WebApps sempre dentro do painel; **login com o seu próprio aplicativo do Google/Microsoft** para sincronizar Agenda, Tarefas e Contatos |
 | **1.1.1** | **E-mail → tarefa** pergunta em qual lista salvar (ou cria uma nova) e funciona com vários e-mails de uma vez; **arraste anexos dos e-mails para o WhatsApp** e outros WebApps |
 | **1.1.0** | **Atualização dentro do app** com verificação SHA-256; **WebApps** encaixados ao lado da barra, com recolher/expandir pelo ícone, tamanhos com ímã e **reordenação por arrastar**; arrastar arquivos do computador para o editor; **Arquivados** do Gmail; seletor de hora próprio; pesquisa avançada com sugestões |
@@ -86,7 +87,7 @@ O histórico completo está nas [notas de versão](docs/release-notes.md).
 
 - **Construtor por blocos** no estilo Mailchimp/Brevo: blocos, layouts e estilos, zoom do canvas, propriedades por bloco, prévia por dispositivo.
 - **Galeria com dezenas de modelos** para produção cultural, editais, convites, pesquisas, aulas, vendas, orçamentos e relacionamento; modelos com nome, ícone e cor.
-- **Campanhas** por segmento com personalização (`{{nome}}`), descadastro, envio com ritmo controlado, agendamento e relatório de aberturas e cliques — com um [servidor de rastreamento gratuito](tracking/README.md) no Cloudflare.
+- **Campanhas** por segmento com personalização (`{{nome}}`), descadastro, envio com ritmo controlado, agendamento e relatório de aberturas e cliques — rastreamento [já ligado](tracking/README.md) pelo servidor comunitário no Google Cloud, ou no seu próprio servidor gratuito na Cloudflare.
 
 ### ✅ Tarefas, 📅 calendário e 👥 contatos
 
@@ -236,7 +237,7 @@ O instalador já traz o núcleo nativo (Rust), o banco de dados SQLite, as fonte
 - **Seus dados ficam no seu computador**: mensagens, contatos, tarefas e configurações num banco SQLite local; nada passa por servidores do GCP-Mail.
 - **Senhas e chaves** (contas, IA, rastreamento) no **chaveiro do sistema**; sem chaveiro, num cofre local cifrado com **AES-256-GCM**.
 - **Senha para abrir o app** (e digital no Android), com bloqueio manual.
-- **Backup criptografado** (Argon2 + AES-256-GCM) para restaurar tudo depois de formatar ou trocar de computador.
+- **Backup criptografado** (Argon2 + AES-256-GCM) para restaurar tudo depois de formatar ou trocar de computador, em arquivo ou **automático no Google Drive** (o app só vê a própria pasta de backups).
 - **Leitura sem alterações**: o app não move, apaga nem marca nada no servidor até você agir; imagens externas bloqueadas por padrão para evitar rastreadores.
 - Conexões sempre com **TLS**; atualizações com verificação **SHA-256**.
 - Detalhes em [docs/privacidade.md](docs/privacidade.md).

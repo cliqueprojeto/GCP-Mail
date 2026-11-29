@@ -98,7 +98,7 @@ const MS_GRAPH: &str = "https://graph.microsoft.com/Calendars.ReadWrite https://
 pub fn scopes(p: Provider, purpose: Purpose) -> String {
     match p {
         Provider::Google => {
-            let mut s = "openid email profile https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/tasks https://www.googleapis.com/auth/contacts".to_string();
+            let mut s = "openid email profile https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/tasks https://www.googleapis.com/auth/contacts https://www.googleapis.com/auth/drive.file".to_string();
             if cfg::GOOGLE_MAIL_SCOPE {
                 s.push_str(" https://mail.google.com/");
             }

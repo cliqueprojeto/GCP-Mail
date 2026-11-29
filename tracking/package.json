@@ -2,14 +2,21 @@
   "name": "gcp-mail-tracking",
   "private": true,
   "version": "1.0.0",
-  "description": "Servidor de rastreamento gratuito do GCP-Mail (aberturas, cliques e descadastro) para Cloudflare Workers + D1",
+  "description": "Servidor de rastreamento gratuito do GCP-Mail (aberturas, cliques e descadastro) para Google Cloud Run + Firestore ou Cloudflare Workers + D1",
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "migrate": "wrangler d1 migrations apply DB --remote"
+    "migrate": "wrangler d1 migrations apply DB --remote",
+    "start": "node src/server.js"
   },
   "devDependencies": {
     "wrangler": "^4"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@google-cloud/firestore": "^7.11.6"
   }
 }

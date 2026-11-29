@@ -1,5 +1,23 @@
 # Notas de versão do GCP-Mail
 
+## 1.1.3 — Campanhas rastreadas de verdade, backup no Google Drive e login com Google simplificado
+
+### Mail marketing
+- **Corrigido:** as campanhas saíam sem rastreamento, porque o servidor comunitário não respondia. Agora o rastreamento roda no **Google Cloud** (Cloud Run + Firestore) e já vem **ligado para todos**: aberturas, cliques por link e descadastro com um clique aparecem no relatório sem configurar nada.
+- O descadastro feito pelo link do e-mail marca o contato como descadastrado automaticamente, e campanhas futuras não o incluem.
+- Quem preferir continua podendo usar o próprio servidor gratuito na Cloudflare (**Rastreamento → Meu próprio servidor**).
+
+### Backup no Google Drive
+- Novo painel **Configurações → Backup e dados → Backup no Google Drive**: entre com a conta Google e o GCP-Mail guarda cópias na pasta **“GCP-Mail Backups”** do seu Drive.
+- **Backup automático** diário ou semanal, escolha de quantas cópias guardar e **Fazer backup agora**.
+- **Restaurar** qualquer cópia em outro computador ou depois de formatar, com contas, contatos, modelos, Neuro Mails, campanhas e configurações.
+- Opção de **proteger com senha** (criptografia AES-256-GCM): aí o backup inclui também as senhas das contas de e-mail. A senha fica no cofre do sistema.
+- O app só enxerga os arquivos que ele mesmo criou no Drive (permissão “drive.file”).
+
+### Google
+- **Entrar com Google** passa a usar o aplicativo oficial do GCP-Mail embutido na instalação, sem precisar criar projeto, copiar ID ou colar chave. Agenda, Tarefas, Contatos e o backup no Drive funcionam com um clique. A opção “Usar meu próprio aplicativo” continua disponível.
+- Quem já tinha entrado com Google precisa entrar de novo uma vez para autorizar o Drive.
+
 ## 1.1.2 — Arrastar e soltar de verdade, Envios Agendados e login próprio do Google
 
 ### Arrastar e soltar

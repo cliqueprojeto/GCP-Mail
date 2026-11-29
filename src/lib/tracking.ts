@@ -6,10 +6,11 @@
 import { api } from './api';
 
 /**
- * Endereço do servidor comunitário publicado pelo desenvolvedor (ex.: https://gcp-mail-tracking.SEU-USUARIO.workers.dev).
+ * Servidor comunitário publicado pelo desenvolvedor no Google Cloud Run + Firestore (projeto gcp-mail-app).
+ * Vem ligado por padrão: quem instala o GCP-Mail já tem campanhas rastreadas sem configurar nada.
  * Vazio = opção "Comunitário" aparece como "em breve". Veja tracking/README.md → "Para o desenvolvedor".
  */
-export const COMMUNITY_TRACKING_URL = 'https://gcp-mail-tracking.gcp-mail-bruno.workers.dev';
+export const COMMUNITY_TRACKING_URL = 'https://gcp-mail-tracking-230618927284.us-central1.run.app';
 
 export const DEPLOY_BUTTON_URL = 'https://deploy.workers.cloudflare.com/?url=https://github.com/cliqueprojeto/GCP-Mail/tree/main/tracking';
 export const CLOUDFLARE_SIGNUP_URL = 'https://dash.cloudflare.com/sign-up';

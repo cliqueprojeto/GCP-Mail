@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { CloudDownload, DatabaseBackup, Download, ExternalLink, Fingerprint, KeyRound, Lock, RefreshCw, Upload } from 'lucide-react';
+import { CloudDownload, CloudUpload, DatabaseBackup, Download, ExternalLink, Fingerprint, HardDriveUpload, KeyRound, Lock, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { useT } from '../../../i18n';
 import { useApp } from '../../../store/app';
 import { api, isTauri } from '../../../lib/api';
 import { UpdateInstaller } from '../../../shell/UpdateInstaller';
 import { APP_VERSION, RELEASES_URL, bestAsset, checkForUpdates, compareVersions, type ReleaseInfo } from '../../../lib/updates';
 import { shortDateTime } from '../../../lib/format';
-import { Button, Card, Input, Select } from '../../../ui';
+import { Button, Card, Input, Select, Toggle } from '../../../ui';
+import { backupNow, deleteBackup, listBackups, loadDriveSettings, restoreBackup, saveDriveSettings, VAULT_PASSWORD, type DriveAuto, type DriveBackupSettings, type DriveFile } from '../../../lib/driveBackup';
 import { Markdown } from '../../../ui/Markdown';
 import { SetRow } from './General';
 
@@ -43,6 +44,125 @@ export function BackupSection() {
           <Button variant="primary" icon={<Download size={16} />} loading={busy === 'export'} onClick={() => void doExport()}>{t('set.backup.export')}</Button>
           <Button icon={<Upload size={16} />} loading={busy === 'import'} onClick={() => void doImport()}>{t('set.backup.import')}</Button>
         </div>
+      </div>
+    </Card>
+  );
+}
+
+const fmtSize = (b?: string) => { const n = Number(b || 0); return n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`; };
+
+export function DriveBackupSection() {
+  const t = useT();
+  const toast = useApp((s) => s.toast);
+  const lang = useApp((s) => s.lang);
+  const [s, setS] = useState<DriveBackupSettings | null>(null);
+  const [ids, setIds] = useState<{ email: string; name: string }[]>([]);
+  const [configured, setConfigured] = useState(false);
+  const [files, setFiles] = useState<DriveFile[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [pw, setPw] = useState('');
+  const [restorePw, setRestorePw] = useState('');
+
+  const errText = (e: unknown) => { const m = String(e instanceof Error ? e.message : e); return /drive-scope/.test(m) ? t('set.drive.scope') : m; };
+  const refresh = async (st?: DriveBackupSettings) => {
+    const cur = st ?? s;
+    if (!cur?.email) { setFiles([]); return; }
+    try { setFiles(await listBackups(cur)); } catch (e) { toast(errText(e), 'error'); }
+  };
+  useEffect(() => {
+    if (!isTauri) return;
+    void (async () => {
+      const [st, os] = await Promise.all([loadDriveSettings(), api.oauthStatus().catch(() => null)]);
+      const g = (os?.identities ?? []).filter((i) => i.provider === 'google');
+      setIds(g); setConfigured(!!os?.googleConfigured);
+      const fixed = !st.email && g[0] ? await saveDriveSettings({ ...st, email: g[0].email }) : st;
+      setS(fixed);
+      void refresh(fixed);
+    })();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!isTauri) return <Card icon={<HardDriveUpload size={20} />} title={t('set.drive')} subtitle={t('set.drive.sub')}><p className="muted">{t('set.backup.desktopOnly')}</p></Card>;
+  if (!s) return null;
+  const patch = async (p: Partial<DriveBackupSettings>) => { const n = await saveDriveSettings({ ...s, ...p }); setS(n); return n; };
+
+  const connect = async () => {
+    setBusy('connect');
+    try {
+      const id = await api.oauthSignIn('google', 'api', s.email);
+      setIds((l) => (l.some((x) => x.email === id.email) ? l : [...l, id]));
+      const n = await patch({ email: id.email, folderId: id.email === s.email ? s.folderId : undefined });
+      await refresh(n);
+    } catch (e) { toast(errText(e), 'error'); }
+    finally { setBusy(null); }
+  };
+  const doNow = async () => {
+    setBusy('now');
+    try {
+      await backupNow(pw || null);
+      setS(await loadDriveSettings());
+      toast(t('set.drive.done'), 'success');
+      await refresh(await loadDriveSettings());
+    } catch (e) { toast(errText(e), 'error'); setS(await loadDriveSettings()); }
+    finally { setBusy(null); }
+  };
+  const togglePw = async (on: boolean) => {
+    if (on) {
+      if (pw.length < 4) { toast(t('set.lock.mismatch'), 'error'); return; }
+      await api.setSecret(VAULT_PASSWORD, pw);
+    } else await api.deleteSecret(VAULT_PASSWORD).catch(() => {});
+    await patch({ usePassword: on });
+  };
+  const doRestore = async (f: DriveFile) => {
+    if (!confirm(t('set.drive.restoreAsk'))) return;
+    setBusy(f.id);
+    try { await restoreBackup(s, f.id, restorePw || pw || null); toast(t('set.backup.restored'), 'success'); setTimeout(() => location.reload(), 1200); }
+    catch (e) { toast(errText(e), 'error'); }
+    finally { setBusy(null); }
+  };
+  const doDelete = async (f: DriveFile) => {
+    if (!confirm(`${t('set.drive.delete')}: ${f.name}?`)) return;
+    try { await deleteBackup(s, f.id); await refresh(); } catch (e) { toast(errText(e), 'error'); }
+  };
+
+  return (
+    <Card icon={<HardDriveUpload size={20} />} title={t('set.drive')} subtitle={t('set.drive.sub')}>
+      <div className="col" style={{ gap: 14 }}>
+        {!configured && !ids.length ? <p className="muted">{t('set.drive.notConfigured')}</p> : (
+          <div className="row wrap" style={{ alignItems: 'flex-end' }}>
+            {ids.length > 0 && <Select label={t('set.drive.account')} value={s.email ?? ''} onChange={(v) => void patch({ email: v, folderId: undefined }).then(refresh)} options={ids.map((i) => ({ value: i.email, label: i.name ? `${i.name} · ${i.email}` : i.email }))} />}
+            <Button icon={<CloudUpload size={16} />} loading={busy === 'connect'} onClick={() => void connect()}>{t('set.drive.connect')}</Button>
+          </div>
+        )}
+        {!s.email ? <p className="muted">{t('set.drive.noAccount')}</p> : (
+          <>
+            <div className="row wrap" style={{ alignItems: 'flex-end' }}>
+              <Select<DriveAuto> label={t('set.drive.auto')} value={s.auto} onChange={(v) => void patch({ auto: v })} options={(['off', 'daily', 'weekly'] as const).map((v) => ({ value: v, label: t(`set.drive.${v}`) }))} />
+              <Select label={t('set.drive.keep')} value={String(s.keep)} onChange={(v) => void patch({ keep: Number(v) })} options={['3', '5', '10', '20', '30'].map((v) => ({ value: v, label: v }))} />
+            </div>
+            <Input type="password" label={t('set.backup.password')} hint={t('set.drive.pwHint')} value={pw} onChange={(e) => setPw(e.target.value)} icon={<KeyRound size={16} />} />
+            <Toggle checked={!!s.usePassword} onChange={(v) => void togglePw(v)} label={t('set.drive.usePw')} />
+            <div className="row wrap" style={{ alignItems: 'center' }}>
+              <Button variant="primary" icon={<CloudUpload size={16} />} loading={busy === 'now'} onClick={() => void doNow()}>{t('set.drive.now')}</Button>
+              <span className="muted">{s.lastAt ? t('set.drive.last', { d: shortDateTime(new Date(s.lastAt), lang) }) : t('set.drive.never')}</span>
+            </div>
+            {s.lastError && <p className="muted" style={{ color: 'var(--danger, #c0392b)' }}>{errText(s.lastError)}</p>}
+            {files.length > 0 && (
+              <div className="col" style={{ gap: 8 }}>
+                <strong>{t('set.drive.list')}</strong>
+                <Input type="password" label={t('set.drive.restorePw')} value={restorePw} onChange={(e) => setRestorePw(e.target.value)} icon={<KeyRound size={16} />} />
+                {files.map((f) => (
+                  <div key={f.id} className="row wrap" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <span>{shortDateTime(new Date(f.createdTime), lang)} · {fmtSize(f.size)}{f.appProperties?.encrypted === '1' ? ` · ${t('set.drive.encrypted')}` : ''}</span>
+                    <span className="row" style={{ gap: 6 }}>
+                      <Button icon={<CloudDownload size={16} />} loading={busy === f.id} onClick={() => void doRestore(f)}>{t('set.drive.restore')}</Button>
+                      <Button icon={<Trash2 size={16} />} onClick={() => void doDelete(f)}>{t('set.drive.delete')}</Button>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
       </div>
     </Card>
   );

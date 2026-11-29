@@ -1,0 +1,131 @@
+// Backup na nuvem pelo Google Drive: cópias na pasta "GCP-Mail Backups" da conta Google conectada.
+// Escopo drive.file: o app só vê os arquivos que ele mesmo criou. Restaurar em outro computador
+// (ou depois de formatar) traz contas, contatos, modelos, Neuro Mails, campanhas e configurações.
+import { api } from './api';
+
+const DRIVE = 'https://www.googleapis.com/drive/v3';
+const FOLDER_NAME = 'GCP-Mail Backups';
+const FOLDER_MIME = 'application/vnd.google-apps.folder';
+export const VAULT_PASSWORD = 'drive:backup-password';
+
+export type DriveAuto = 'off' | 'daily' | 'weekly';
+
+export interface DriveBackupSettings {
+  id: 'driveBackup';
+  email?: string;
+  auto: DriveAuto;
+  keep: number;
+  folderId?: string;
+  usePassword?: boolean; // senha guardada no cofre do sistema (backup automático completo, com senhas das contas)
+  lastAt?: number;
+  lastTryAt?: number;
+  lastError?: string;
+}
+
+export interface DriveFile { id: string; name: string; size?: string; createdTime: string; appProperties?: Record<string, string> }
+
+export async function loadDriveSettings(): Promise<DriveBackupSettings> {
+  const s = await api.get<DriveBackupSettings>('settings', 'driveBackup').catch(() => null);
+  return { id: 'driveBackup', auto: 'off', keep: 10, ...(s ?? {}) };
+}
+
+export async function saveDriveSettings(s: DriveBackupSettings): Promise<DriveBackupSettings> {
+  await api.put('settings', s);
+  return s;
+}
+
+async function gfetch(email: string, method: string, url: string, body?: unknown) {
+  const r = await api.oauthFetch('google', email, method, url, body);
+  let data: any = null;
+  try { data = r.body ? JSON.parse(r.body) : null; } catch { /* sem JSON */ }
+  if (r.status === 401 || r.status === 403) {
+    const msg = String(data?.error?.message ?? '');
+    throw new Error(/insufficient|scope/i.test(msg) || r.status === 403 ? 'drive-scope' : `Google Drive ${r.status}`);
+  }
+  if (r.status >= 300) throw new Error(`Google Drive ${r.status}: ${data?.error?.message ?? ''}`);
+  return data;
+}
+
+/** Encontra (ou cria) a pasta de backups do GCP-Mail no Drive. */
+export async function ensureFolder(s: DriveBackupSettings): Promise<string> {
+  const email = s.email!;
+  if (s.folderId) {
+    const f = await gfetch(email, 'GET', `${DRIVE}/files/${s.folderId}?fields=id,trashed`).catch(() => null);
+    if (f?.id && !f.trashed) return f.id;
+  }
+  const q = encodeURIComponent(`name = '${FOLDER_NAME}' and mimeType = '${FOLDER_MIME}' and trashed = false`);
+  const found = await gfetch(email, 'GET', `${DRIVE}/files?q=${q}&fields=files(id)&spaces=drive`);
+  const id: string = found?.files?.[0]?.id ?? (await gfetch(email, 'POST', `${DRIVE}/files?fields=id`, { name: FOLDER_NAME, mimeType: FOLDER_MIME })).id;
+  await saveDriveSettings({ ...s, folderId: id });
+  return id;
+}
+
+export async function listBackups(s: DriveBackupSettings): Promise<DriveFile[]> {
+  if (!s.email) return [];
+  const folder = await ensureFolder(s);
+  const q = encodeURIComponent(`'${folder}' in parents and trashed = false`);
+  const r = await gfetch(s.email, 'GET', `${DRIVE}/files?q=${q}&orderBy=createdTime desc&pageSize=100&fields=files(id,name,size,createdTime,appProperties)`);
+  return (r?.files ?? []) as DriveFile[];
+}
+
+const backupName = () => {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `gcp-mail-backup-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.gcpbak`;
+};
+
+/** Envia um backup agora. `password`: senha digitada; null = usa a do cofre (se ativada) ou nenhuma. */
+export async function backupNow(password: string | null = null): Promise<DriveFile> {
+  let s = await loadDriveSettings();
+  if (!s.email) throw new Error('drive-no-account');
+  const folder = await ensureFolder(s);
+  s = await loadDriveSettings();
+  const pw = password ?? (s.usePassword ? '@vault' : null);
+  try {
+    const raw = await api.driveBackupUpload(s.email!, folder, backupName(), pw);
+    const file = JSON.parse(raw) as DriveFile;
+    await saveDriveSettings({ ...s, lastAt: Date.now(), lastError: undefined });
+    await prune(s).catch(() => {});
+    return file;
+  } catch (e) {
+    await saveDriveSettings({ ...s, lastTryAt: Date.now(), lastError: String(e instanceof Error ? e.message : e) });
+    throw e;
+  }
+}
+
+/** Mantém só as N cópias mais recentes. */
+async function prune(s: DriveBackupSettings) {
+  const keep = Math.max(1, s.keep || 10);
+  const files = await listBackups(s);
+  for (const f of files.slice(keep)) await gfetch(s.email!, 'DELETE', `${DRIVE}/files/${f.id}`).catch(() => {});
+}
+
+export async function deleteBackup(s: DriveBackupSettings, id: string) {
+  await gfetch(s.email!, 'DELETE', `${DRIVE}/files/${id}`);
+}
+
+export async function restoreBackup(s: DriveBackupSettings, id: string, password: string | null) {
+  await api.driveBackupRestore(s.email!, id, password);
+}
+
+export function isDue(s: DriveBackupSettings, now = Date.now()): boolean {
+  if (!s.email || s.auto === 'off') return false;
+  const every = s.auto === 'daily' ? 24 * 3600_000 : 7 * 24 * 3600_000;
+  return !s.lastAt || now - s.lastAt >= every;
+}
+
+let started = false;
+/** Backup automático: confere a cada hora se está na hora de enviar uma nova cópia. */
+export function startDriveBackup() {
+  if (started) return;
+  started = true;
+  const tick = async () => {
+    const s = await loadDriveSettings().catch(() => null);
+    if (!s || !isDue(s)) return;
+    // falhas recentes: espera 6 h antes de tentar de novo
+    if (s.lastError && s.lastTryAt && Date.now() - s.lastTryAt < 6 * 3600_000) return;
+    await backupNow().catch(() => {});
+  };
+  setTimeout(() => void tick(), 2 * 60_000);
+  setInterval(() => void tick(), 3600_000);
+}

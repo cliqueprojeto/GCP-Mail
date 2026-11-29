@@ -19,6 +19,10 @@ permissions:
 
 env:
   TAG: ${{ inputs.tag || github.ref_name }}
+  # Login com Google/Microsoft embutido: valores guardados nos Secrets do repositório, nunca no código.
+  GCP_MAIL_GOOGLE_CLIENT_ID: ${{ secrets.GCP_MAIL_GOOGLE_CLIENT_ID }}
+  GCP_MAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.GCP_MAIL_GOOGLE_CLIENT_SECRET }}
+  GCP_MAIL_MICROSOFT_CLIENT_ID: ${{ secrets.GCP_MAIL_MICROSOFT_CLIENT_ID }}
 
 jobs:
   desktop:
