@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { RecipientField, tokenize, type Recipient } from '../compose/RecipientField';
+import { loadRecipientIndex } from '../compose/recipientIndex';
 import { createPortal } from 'react-dom';
 import { AlarmClock, Bell, CalendarDays, Copy, ExternalLink, LayoutTemplate, Lock, Mail, MapPin, Monitor, Plus, Repeat, RotateCcw, Smartphone, Trash2, Users, Video, X } from 'lucide-react';
 import '../../i18n/calendar';
@@ -61,6 +63,9 @@ export function EventEditor({ prefill, onClose }: { prefill: EditorPrefill; onCl
   const [freq, setFreq] = useState<Freq>(freqOf(ev.rrule));
   const [interval, setInterval] = useState(() => Number(ev.rrule?.match(/INTERVAL=(\d+)/)?.[1] ?? 1));
   const [attendeesText, setAttendeesText] = useState(ev.attendees.join(', '));
+  // Participantes com sugestões inteligentes (contatos + histórico de e-mails)
+  const [attSuggest, setAttSuggest] = useState<Recipient[]>([]);
+  useEffect(() => { void loadRecipientIndex().then((idx) => setAttSuggest(idx.all)).catch(() => {}); }, []);
   const [sendInvite, setSendInvite] = useState(false);
   const [fromAccount, setFromAccount] = useState(useApp.getState().settings.defaultAccountId ?? accounts[0]?.id ?? '');
   const [saving, setSaving] = useState(false);
@@ -241,7 +246,7 @@ export function EventEditor({ prefill, onClose }: { prefill: EditorPrefill; onCl
 
         <Textarea label={t('ev.description')} rows={3} value={ev.description ?? ''} onChange={(e) => set({ description: e.target.value || undefined })} />
 
-        <Input label={t('ev.attendees')} icon={<Users size={16} />} placeholder={t('ev.attendeesPh')} value={attendeesText} onChange={(e) => setAttendeesText(e.target.value)} />
+        <div className="ev-attendees"><RecipientField label={t('ev.attendees')} value={tokenize(attendeesText)} onChange={(v) => setAttendeesText(v.map((r) => (r.name ? `${r.name} <${r.email}>` : r.email)).join(', '))} suggestions={attSuggest} /></div>
         {!!parseAddressList(attendeesText).length && accounts.length > 0 && (
           <div className="ev-invite">
             <Toggle checked={sendInvite} onChange={setSendInvite} label={<span className="row"><Mail size={15} />{t('ev.sendInvite')}</span>} />

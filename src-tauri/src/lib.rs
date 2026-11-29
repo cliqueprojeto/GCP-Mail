@@ -59,6 +59,25 @@ pub fn run() {
                 let _ = handle.emit(name, payload);
             });
             let core = Arc::new(Core::new(db, secrets, sink));
+            // Linux (WebKitGTK): libera microfone e câmera para gravar áudio/vídeo no editor.
+            #[cfg(target_os = "linux")]
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.with_webview(|wv| {
+                    use webkit2gtk::{glib::prelude::*, PermissionRequestExt, SettingsExt, WebViewExt};
+                    let view = wv.inner();
+                    if let Some(settings) = WebViewExt::settings(&view) {
+                        settings.set_enable_media_stream(true);
+                        settings.set_enable_mediasource(true);
+                    }
+                    view.connect_permission_request(|_, req| {
+                        if req.is::<webkit2gtk::UserMediaPermissionRequest>() {
+                            req.allow();
+                            return true;
+                        }
+                        false
+                    });
+                });
+            }
             start_background_sync(core.clone());
             app.manage(AppState { core });
             Ok(())

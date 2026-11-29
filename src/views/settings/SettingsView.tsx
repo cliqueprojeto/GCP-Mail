@@ -14,6 +14,7 @@ import { BackupSection, SecuritySection, UpdatesSection } from './sections/Syste
 import { ConnectionsSection } from './sections/Connections';
 import './settings.css';
 
+const DefaultFontSection = lazy(() => import('./sections/AppearanceFont').then((m) => ({ default: m.DefaultFontSection })));
 const SignaturesPanel = lazy(() => import('../compose/SignaturesPanel').then((m) => ({ default: m.SignaturesPanel })));
 
 type Section = 'connections' | 'general' | 'appearance' | 'accounts' | 'signatures' | 'boxes' | 'rules' | 'tags' | 'ai' | 'backup' | 'security' | 'updates';
@@ -50,7 +51,12 @@ export default function SettingsView() {
       </nav>
       <div className="settings-body">
         {section === 'general' && <GeneralSection />}
-        {section === 'appearance' && <Card icon={<Palette size={20} />} title={t('theme.title')} subtitle={t('theme.subtitle')}><ThemePicker /></Card>}
+        {section === 'appearance' && (
+          <>
+            <Card icon={<Palette size={20} />} title={t('theme.title')} subtitle={t('theme.subtitle')}><ThemePicker /></Card>
+            <Suspense fallback={<Spinner />}><DefaultFontSection /></Suspense>
+          </>
+        )}
         {section === 'accounts' && <AccountsSection />}
         {section === 'connections' && <ConnectionsSection />}
         {section === 'signatures' && (
