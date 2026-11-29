@@ -9,6 +9,11 @@ use crate::AppState;
 
 type R<T> = Result<T, String>;
 
+/// Executa trabalho de banco/cofre fora da thread da janela (a interface nunca congela).
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> R<T> + Send + 'static) -> R<T> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 pub fn app_info(app: AppHandle, state: State<'_, AppState>) -> AppInfo {
     let platform = if cfg!(target_os = "android") {
@@ -57,8 +62,12 @@ pub async fn account_remove(state: State<'_, AppState>, id: String) -> R<()> {
 }
 
 #[tauri::command]
-pub fn accounts_list(state: State<'_, AppState>) -> R<Vec<Account>> {
-    state.core.db.accounts()
+pub async fn accounts_list(state: State<'_, AppState>) -> R<Vec<Account>> {
+    let core = state.core.clone();
+    blocking(move || {
+    core.db.accounts()
+    })
+    .await
 }
 
 #[tauri::command]
@@ -67,18 +76,30 @@ pub async fn sync_account(state: State<'_, AppState>, account_id: String, folder
 }
 
 #[tauri::command]
-pub fn folders_list(state: State<'_, AppState>, account_id: String) -> R<Vec<Folder>> {
-    state.core.db.folders(&account_id)
+pub async fn folders_list(state: State<'_, AppState>, account_id: String) -> R<Vec<Folder>> {
+    let core = state.core.clone();
+    blocking(move || {
+    core.db.folders(&account_id)
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn messages_query(state: State<'_, AppState>, q: MessageQuery) -> R<Vec<MessageSummary>> {
-    state.core.db.query(&q)
+pub async fn messages_query(state: State<'_, AppState>, q: MessageQuery) -> R<Vec<MessageSummary>> {
+    let core = state.core.clone();
+    blocking(move || {
+    core.db.query(&q)
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn messages_count(state: State<'_, AppState>, q: MessageQuery) -> R<u32> {
-    state.core.db.count(&q)
+pub async fn messages_count(state: State<'_, AppState>, q: MessageQuery) -> R<u32> {
+    let core = state.core.clone();
+    blocking(move || {
+    core.db.count(&q)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -106,8 +127,12 @@ pub async fn message_move(state: State<'_, AppState>, ids: Vec<String>, target: 
 }
 
 #[tauri::command]
-pub fn message_update_local(state: State<'_, AppState>, ids: Vec<String>, patch: LocalPatch) -> R<()> {
-    state.core.db.update_local(&ids, &patch)
+pub async fn message_update_local(state: State<'_, AppState>, ids: Vec<String>, patch: LocalPatch) -> R<()> {
+    let core = state.core.clone();
+    blocking(move || {
+    core.db.update_local(&ids, &patch)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -133,38 +158,66 @@ pub async fn attachment_data(state: State<'_, AppState>, message_id: String, ind
 }
 
 #[tauri::command]
-pub fn store_list(state: State<'_, AppState>, collection: String) -> R<Vec<Value>> {
-    state.core.db.doc_list(&collection)
+pub async fn store_list(state: State<'_, AppState>, collection: String) -> R<Vec<Value>> {
+    let core = state.core.clone();
+    blocking(move || {
+    core.db.doc_list(&collection)
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn store_get(state: State<'_, AppState>, collection: String, id: String) -> R<Option<Value>> {
-    state.core.db.doc_get(&collection, &id)
+pub async fn store_get(state: State<'_, AppState>, collection: String, id: String) -> R<Option<Value>> {
+    let core = state.core.clone();
+    blocking(move || {
+    core.db.doc_get(&collection, &id)
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn store_put(state: State<'_, AppState>, collection: String, doc: Value) -> R<Value> {
-    state.core.db.doc_put(&collection, &doc)
+pub async fn store_put(state: State<'_, AppState>, collection: String, doc: Value) -> R<Value> {
+    let core = state.core.clone();
+    blocking(move || {
+    core.db.doc_put(&collection, &doc)
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn store_delete(state: State<'_, AppState>, collection: String, id: String) -> R<()> {
-    state.core.db.doc_delete(&collection, &id)
+pub async fn store_delete(state: State<'_, AppState>, collection: String, id: String) -> R<()> {
+    let core = state.core.clone();
+    blocking(move || {
+    core.db.doc_delete(&collection, &id)
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn secret_set(state: State<'_, AppState>, key: String, value: String) -> R<()> {
-    state.core.secrets.set(&key, &value)
+pub async fn secret_set(state: State<'_, AppState>, key: String, value: String) -> R<()> {
+    let core = state.core.clone();
+    blocking(move || {
+    core.secrets.set(&key, &value)
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn secret_has(state: State<'_, AppState>, key: String) -> R<bool> {
-    Ok(state.core.secrets.get(&key).map(|v| !v.is_empty()).unwrap_or(false))
+pub async fn secret_has(state: State<'_, AppState>, key: String) -> R<bool> {
+    let core = state.core.clone();
+    blocking(move || {
+    Ok(core.secrets.get(&key).map(|v| !v.is_empty()).unwrap_or(false))
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn secret_delete(state: State<'_, AppState>, key: String) -> R<()> {
-    state.core.secrets.delete(&key)
+pub async fn secret_delete(state: State<'_, AppState>, key: String) -> R<()> {
+    let core = state.core.clone();
+    blocking(move || {
+    core.secrets.delete(&key)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -212,34 +265,58 @@ pub async fn http_request(state: State<'_, AppState>, method: String, url: Strin
 }
 
 #[tauri::command]
-pub fn backup_export(state: State<'_, AppState>, path: String, password: Option<String>) -> R<()> {
-    backup::export(&state.core.db, &state.core.secrets, &path, password.as_deref().filter(|p| !p.is_empty()))
+pub async fn backup_export(state: State<'_, AppState>, path: String, password: Option<String>) -> R<()> {
+    let core = state.core.clone();
+    blocking(move || {
+    backup::export(&core.db, &core.secrets, &path, password.as_deref().filter(|p| !p.is_empty()))
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn backup_import(state: State<'_, AppState>, path: String, password: Option<String>) -> R<()> {
-    backup::import(&state.core.db, &state.core.secrets, &path, password.as_deref().filter(|p| !p.is_empty()))
+pub async fn backup_import(state: State<'_, AppState>, path: String, password: Option<String>) -> R<()> {
+    let core = state.core.clone();
+    blocking(move || {
+    backup::import(&core.db, &core.secrets, &path, password.as_deref().filter(|p| !p.is_empty()))
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn lock_set(state: State<'_, AppState>, password: Option<String>) -> R<()> {
+pub async fn lock_set(state: State<'_, AppState>, password: Option<String>) -> R<()> {
+    let core = state.core.clone();
+    blocking(move || {
     match password.filter(|p| !p.is_empty()) {
-        Some(p) => state.core.db.meta_set("lock_hash", Some(&crate::core::hash_password(&p)?)),
-        None => state.core.db.meta_set("lock_hash", None),
+        Some(p) => core.db.meta_set("lock_hash", Some(&crate::core::hash_password(&p)?)),
+        None => core.db.meta_set("lock_hash", None),
     }
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn lock_enabled(state: State<'_, AppState>) -> bool {
-    state.core.db.meta_get("lock_hash").is_some()
+pub async fn lock_enabled(state: State<'_, AppState>) -> R<bool> {
+    let core = state.core.clone();
+    blocking(move || {
+        Ok({
+    core.db.meta_get("lock_hash").is_some()
+        })
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn lock_verify(state: State<'_, AppState>, password: String) -> bool {
-    match state.core.db.meta_get("lock_hash") {
+pub async fn lock_verify(state: State<'_, AppState>, password: String) -> R<bool> {
+    let core = state.core.clone();
+    blocking(move || {
+        Ok({
+    match core.db.meta_get("lock_hash") {
         Some(h) => crate::core::verify_password(&password, &h),
         None => true,
     }
+        })
+    })
+    .await
 }
 
 #[tauri::command]
@@ -293,13 +370,19 @@ pub struct OAuthStatus {
 }
 
 #[tauri::command]
-pub fn oauth_status(state: State<'_, AppState>) -> OAuthStatus {
+pub async fn oauth_status(state: State<'_, AppState>) -> R<OAuthStatus> {
+    let core = state.core.clone();
+    blocking(move || {
+        Ok({
     OAuthStatus {
         google_configured: oauth::configured(oauth::Provider::Google),
         microsoft_configured: oauth::configured(oauth::Provider::Microsoft),
         google_mail: oauth::google_mail_enabled(),
-        identities: oauth::identities(&state.core.secrets),
+        identities: oauth::identities(&core.secrets),
     }
+        })
+    })
+    .await
 }
 
 /// Abre o navegador do sistema, aguarda o login e guarda o refresh token. `purpose`: "mail" ou "api".
@@ -321,8 +404,12 @@ pub async fn oauth_sign_in(app: AppHandle, state: State<'_, AppState>, provider:
 }
 
 #[tauri::command]
-pub fn oauth_sign_out(state: State<'_, AppState>, provider: String, email: String) -> R<()> {
-    oauth::sign_out(&state.core.secrets, oauth::Provider::parse(&provider)?, &email)
+pub async fn oauth_sign_out(state: State<'_, AppState>, provider: String, email: String) -> R<()> {
+    let core = state.core.clone();
+    blocking(move || {
+    oauth::sign_out(&core.secrets, oauth::Provider::parse(&provider)?, &email)
+    })
+    .await
 }
 
 #[derive(serde::Serialize)]
@@ -352,8 +439,12 @@ pub async fn oauth_fetch(state: State<'_, AppState>, provider: String, email: St
 
 /// Reaplica categorias e regras aos e-mails já existentes.
 #[tauri::command]
-pub fn rules_reapply(state: State<'_, AppState>) -> R<u32> {
-    state.core.reapply_rules()
+pub async fn rules_reapply(state: State<'_, AppState>) -> R<u32> {
+    let core = state.core.clone();
+    blocking(move || {
+    core.reapply_rules()
+    })
+    .await
 }
 
 /// Marca como lidas todas as mensagens da consulta (local imediato; servidor em segundo plano, em lotes).

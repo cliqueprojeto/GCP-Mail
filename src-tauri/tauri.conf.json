@@ -19,7 +19,8 @@
         "minWidth": 360,
         "minHeight": 560,
         "center": true,
-        "resizable": true
+        "resizable": true,
+        "dragDropEnabled": false
       }
     ],
     "security": {
@@ -28,7 +29,13 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["deb", "rpm", "appimage", "nsis", "msi"],
+    "targets": [
+      "deb",
+      "rpm",
+      "appimage",
+      "nsis",
+      "msi"
+    ],
     "publisher": "Gestão Cultural Pro",
     "copyright": "Bruno Albertini | Gestão Cultural Pro",
     "homepage": "https://gestaoculturalpro.com.br",
@@ -43,11 +50,17 @@
       "icons/icon.ico"
     ],
     "linux": {
-      "deb": { "section": "mail" },
-      "rpm": { "release": "1" }
+      "deb": {
+        "section": "mail"
+      },
+      "rpm": {
+        "release": "1"
+      }
     },
     "windows": {
-      "nsis": { "installMode": "currentUser" }
+      "nsis": {
+        "installMode": "currentUser"
+      }
     }
   }
 }

@@ -41,7 +41,9 @@ export function Thumb({ html, height = 240 }: { html: string | (() => string); h
     const host = hostRef.current;
     const box = ref.current;
     if (!visible || !host || !box) return;
-    const raw = typeof html === 'function' ? html() : html;
+    const full = typeof html === 'function' ? html() : html;
+    // Miniatura não precisa de mídia pesada embutida (vídeos/fotos em base64 de vários MB).
+    const raw = full.length > 400_000 ? full.replace(/data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]{150000,}/gi, 'data:image/gif;base64,R0lGODlhAQABAAAAACw=') : full;
     const doc = new DOMParser().parseFromString(raw, 'text/html');
     doc.querySelectorAll('script, link, meta, title, iframe, object, embed').forEach((n) => n.remove());
     doc.querySelectorAll('img').forEach((img) => { img.setAttribute('loading', 'lazy'); img.setAttribute('decoding', 'async'); img.setAttribute('referrerpolicy', 'no-referrer'); });

@@ -66,7 +66,22 @@ impl Db {
         if !has("attachment_names") {
             let _ = conn.execute_batch("ALTER TABLE messages ADD COLUMN attachment_names TEXT NOT NULL DEFAULT '[]'");
         }
-        let _ = conn.execute_batch("CREATE INDEX IF NOT EXISTS idx_msg_seen ON messages(seen, account_id)");
+        // Desempenho: índices para as consultas da barra lateral e das caixas "todas as pastas",
+        // e WAL para leituras não esperarem gravações da sincronização.
+        let _ = conn.execute_batch(
+            "CREATE INDEX IF NOT EXISTS idx_msg_seen ON messages(seen, account_id);
+             CREATE INDEX IF NOT EXISTS idx_msg_mid ON messages(account_id, message_id);
+             CREATE INDEX IF NOT EXISTS idx_msg_acc_folder_ts ON messages(account_id, folder, ts DESC);
+             CREATE INDEX IF NOT EXISTS idx_msg_snooze ON messages(snoozed_until) WHERE snoozed_until IS NOT NULL;
+             CREATE INDEX IF NOT EXISTS idx_msg_flagged ON messages(flagged) WHERE flagged = 1;
+             CREATE INDEX IF NOT EXISTS idx_msg_att ON messages(has_attachments) WHERE has_attachments = 1;
+             CREATE INDEX IF NOT EXISTS idx_folders_role ON folders(account_id, role);",
+        );
+        let _ = conn.pragma_update(None, "journal_mode", "WAL");
+        let _ = conn.pragma_update(None, "synchronous", "NORMAL");
+        let _ = conn.pragma_update(None, "temp_store", "MEMORY");
+        let _ = conn.pragma_update(None, "cache_size", -32000i64);
+        let _ = conn.execute_batch("PRAGMA optimize");
     }
 
     /// Mensagens com anexo ainda sem nomes conhecidos: (pasta, uid).
@@ -686,6 +701,34 @@ mod tests {
             category: "principal".into(),
             ..Default::default()
         }
+    }
+
+    /// Desempenho com caixa grande (Gmail: mesma mensagem na entrada e em "Todos os e-mails").
+    #[test]
+    fn large_mailbox_is_fast() {
+        let db = Db::memory();
+        for (p, r) in [("INBOX", "inbox"), ("[Gmail]/Todos", "all"), ("Sent", "sent")] {
+            db.save_folder(&Folder { account_id: "a1".into(), path: p.into(), name: p.into(), role: r.into(), unread: 0, total: 0 }).unwrap();
+        }
+        for i in 0..6000u32 {
+            for f in ["INBOX", "[Gmail]/Todos"] {
+                let mut m = msg(&format!("{f}:{i}"), f, "Assunto", "x@ex.com", "2025-01-02T10:00:00+00:00");
+                m.uid = i;
+                m.message_id = Some(format!("<{i}@ex>"));
+                if i % 10 == 0 { m.tags = vec!["t1".into()]; }
+                db.insert_message(&m, "", None).unwrap();
+            }
+        }
+        let t = std::time::Instant::now();
+        let n = db.count(&MessageQuery { folder_role: Some("all".into()), tag: Some("t1".into()), ..Default::default() }).unwrap();
+        let q = db.query(&MessageQuery { folder_role: Some("all".into()), limit: Some(150), ..Default::default() }).unwrap();
+        let s = db.count(&MessageQuery { folder_role: Some("all".into()), snoozed: Some(true), ..Default::default() }).unwrap();
+        let ms = t.elapsed().as_millis();
+        assert_eq!(n, 600, "sem duplicar a cópia de Todos os e-mails");
+        assert_eq!(q.len(), 150);
+        assert_eq!(s, 0);
+        assert!(ms < 1500, "consultas levaram {ms} ms");
+        eprintln!("consultas em caixa grande: {ms} ms");
     }
 
     #[test]
