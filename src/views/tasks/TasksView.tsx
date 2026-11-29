@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import {
-  ArrowDown, ArrowUp, Bell, CalendarDays, ChevronDown, ChevronRight, CircleCheck, Columns3, Kanban, ListChecks, ListPlus, Mail,
+  Archive, ArchiveRestore, ArrowDown, ArrowUp, Bell, CalendarDays, ChevronDown, ChevronRight, CircleCheck, Columns3, Kanban, ListChecks, ListPlus, Mail,
   MoreVertical, Pin, Plus, Repeat, Search, Star, Table2, Trash2, X, CheckCheck, FolderInput,
 } from 'lucide-react';
 import '../../i18n/tasks';
@@ -12,7 +12,9 @@ import './tasks-view.css';
 import { DateTimeField } from '../../ui/DateTimeField';
 
 type Mode = 'lists' | 'kanban' | 'table';
-type Filter = 'all' | 'starred';
+type Filter = 'all' | 'starred' | 'archived';
+/** Filtro de arquivadas: a visão "Arquivadas" mostra só elas; as demais as escondem. */
+const archMatch = (x: Task, filter: Filter) => (filter === 'archived' ? !!x.archived : !x.archived);
 
 const LS = (k: string, d: string) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const save = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignora */ } };
@@ -112,6 +114,12 @@ function TaskCard({ task, onOpen, showList, draggable = true }: { task: Task; on
           {showList && <span className="tv-list-chip">{showList}</span>}
         </div>
       </div>
+      {task.done && (
+        <button className="tv-archive" aria-label={task.archived ? t('tk.unarchive') : t('tk.archive')} title={task.archived ? t('tk.unarchive') : t('tk.archive')}
+          onClick={(e) => { e.stopPropagation(); void st.setArchived([task.id], !task.archived); }}>
+          {task.archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}
+        </button>
+      )}
       <button
         className={`tv-star ${task.starred ? 'on' : ''}`}
         aria-label={task.starred ? t('tk.unstar') : t('tk.star')}
@@ -160,7 +168,7 @@ function ListColumn({ list, filter, query, onOpen, autoAdd }: { list: TaskList; 
   const [over, setOver] = useState(false);
   const [rename, setRename] = useState<string | null>(null);
   const name = list.name || t('tk.defaultList');
-  const match = (x: Task) => (!query || `${x.title} ${x.notes ?? ''}`.toLowerCase().includes(query)) && (filter !== 'starred' || x.starred);
+  const match = (x: Task) => (!query || `${x.title} ${x.notes ?? ''}`.toLowerCase().includes(query)) && (filter !== 'starred' || x.starred) && archMatch(x, filter);
   const all = st.tasks.filter((x) => x.listId === list.id && !x.parentId && match(x));
   const pending = sortTasks(all.filter((x) => !x.done), list.sort ?? 'manual');
   const done = all.filter((x) => x.done).sort((a, b) => (b.doneAt ?? '').localeCompare(a.doneAt ?? ''));
@@ -189,6 +197,7 @@ function ListColumn({ list, filter, query, onOpen, autoAdd }: { list: TaskList; 
             { label: t('tk.sortDate'), checked: list.sort === 'due', onClick: () => void st.updateList(list.id, { sort: 'due' }) },
             { divider: true, label: '' },
             { label: t('tk.renameList'), onClick: () => setRename(name) },
+            { label: t('tk.archiveDone'), icon: <Archive size={15} />, onClick: () => void st.setArchived(st.tasks.filter((x) => x.listId === list.id && x.done && !x.archived && !x.parentId).map((x) => x.id), true) },
             { label: t('tk.clearCompleted'), icon: <CheckCheck size={15} />, onClick: () => void st.clearCompleted(list.id) },
             ...(list.id !== 'list-default' ? [{ label: t('tk.deleteList'), icon: <Trash2 size={15} />, danger: true, onClick: () => { if (confirm(t('tk.deleteListConfirm', { s: name }))) void st.deleteList(list.id); } }] : []),
           ]} />
@@ -200,9 +209,14 @@ function ListColumn({ list, filter, query, onOpen, autoAdd }: { list: TaskList; 
       </div>
       {done.length > 0 && (
         <div className="tv-done">
-          <button className="tv-done-toggle" onClick={() => setShowDone(!showDone)}>
-            {showDone ? <ChevronDown size={16} /> : <ChevronRight size={16} />} {t('tk.completed', { n: done.length })}
-          </button>
+          <div className="tv-done-head">
+            <button className="tv-done-toggle" onClick={() => setShowDone(!showDone)}>
+              {showDone ? <ChevronDown size={16} /> : <ChevronRight size={16} />} {t('tk.completed', { n: done.length })}
+            </button>
+            {filter === 'archived'
+              ? <button className="tv-archive-all" onClick={() => void st.setArchived(done.map((x) => x.id), false)}><ArchiveRestore size={14} /> {t('tk.unarchiveAll')}</button>
+              : <button className="tv-archive-all" onClick={() => void st.setArchived(done.map((x) => x.id), true)}><Archive size={14} /> {t('tk.archiveDone')}</button>}
+          </div>
           {showDone && done.map((x) => <TaskCard key={x.id} task={x} onOpen={() => onOpen(x.id)} draggable={false} />)}
         </div>
       )}
@@ -213,7 +227,7 @@ function ListColumn({ list, filter, query, onOpen, autoAdd }: { list: TaskList; 
 /* ---------------- Kanban ---------------- */
 const STATUSES: TaskStatus[] = ['todo', 'doing', 'done'];
 
-function KanbanBoard({ tasks, onOpen, listName }: { tasks: Task[]; onOpen: (id: string) => void; listName: (id: string) => string }) {
+function KanbanBoard({ tasks, onOpen, listName, archivedView }: { tasks: Task[]; onOpen: (id: string) => void; listName: (id: string) => string; archivedView?: boolean }) {
   const t = useT();
   const st = useTasks();
   const [over, setOver] = useState<TaskStatus | null>(null);
@@ -237,6 +251,9 @@ function KanbanBoard({ tasks, onOpen, listName }: { tasks: Task[]; onOpen: (id: 
             }}>
             <header className="tv-col-head">
               <h3><span className="tv-kan-dot" /> {t(`tk.st.${s}`)}</h3>
+              {s === 'done' && items.length > 0 && (archivedView
+                ? <button className="tv-archive-all" onClick={() => void st.setArchived(items.map((x) => x.id), false)} title={t('tk.unarchiveAll')}><ArchiveRestore size={14} /> {t('tk.unarchiveAll')}</button>
+                : <button className="tv-archive-all" onClick={() => void st.setArchived(items.filter((x) => x.done).map((x) => x.id), true)} title={t('tk.archiveDone')}><Archive size={14} /> {t('tk.archive')}</button>)}
               <span className="tv-count">{items.length}</span>
             </header>
             {s === 'todo' && <QuickAdd onAdd={(title) => void st.add({ title, status: 'todo' })} />}
@@ -435,7 +452,8 @@ export default function TasksView() {
   const listName = (id: string) => { const l = st.lists.find((x) => x.id === id); return l ? l.name || t('tk.defaultList') : ''; };
   const visibleLists = st.lists.filter((l) => !l.hidden);
   const q = query.trim().toLowerCase();
-  const flat = st.tasks.filter((x) => !x.parentId && visibleLists.some((l) => l.id === x.listId) && (filter !== 'starred' || x.starred) && (!q || `${x.title} ${x.notes ?? ''}`.toLowerCase().includes(q)));
+  const flat = st.tasks.filter((x) => !x.parentId && visibleLists.some((l) => l.id === x.listId) && (filter !== 'starred' || x.starred) && archMatch(x, filter) && (!q || `${x.title} ${x.notes ?? ''}`.toLowerCase().includes(q)));
+  const archivedCount = st.tasks.filter((x) => x.archived && !x.parentId).length;
   const pendingCount = (id: string) => st.tasks.filter((x) => x.listId === id && !x.done && !x.parentId).length;
   const starredCount = st.tasks.filter((x) => x.starred && !x.done && !x.parentId).length;
   const allCount = st.tasks.filter((x) => !x.done && !x.parentId).length;
@@ -456,6 +474,7 @@ export default function TasksView() {
         <nav className="tv-nav">
           <button className={`tv-nav-item ${filter === 'all' ? 'is-active' : ''}`} onClick={() => setFilter('all')}><CircleCheck size={18} /> <span>{t('tk.allTasks')}</span><em>{allCount}</em></button>
           <button className={`tv-nav-item ${filter === 'starred' ? 'is-active' : ''}`} onClick={() => setFilter('starred')}><Star size={18} /> <span>{t('tk.starred')}</span><em>{starredCount}</em></button>
+          <button className={`tv-nav-item ${filter === 'archived' ? 'is-active' : ''}`} onClick={() => setFilter('archived')}><Archive size={18} /> <span>{t('tk.archived')}</span><em>{archivedCount}</em></button>
         </nav>
         <button className="tv-section" onClick={() => setListsOpen(!listsOpen)} aria-expanded={listsOpen}>
           <span>{t('tk.lists')}</span>{listsOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
@@ -502,7 +521,7 @@ export default function TasksView() {
             <button className="tv-col tv-col-new" onClick={() => setNewList('')}><ListPlus size={22} /> {t('tk.createList')}</button>
           </div>
         )}
-        {mode === 'kanban' && <KanbanBoard tasks={flat} onOpen={setOpenId} listName={listName} />}
+        {mode === 'kanban' && <KanbanBoard tasks={flat} onOpen={setOpenId} listName={listName} archivedView={filter === 'archived'} />}
         {mode === 'table' && <TaskTable tasks={flat} onOpen={setOpenId} listName={listName} />}
       </main>
 

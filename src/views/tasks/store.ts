@@ -19,6 +19,8 @@ export interface Task {
   starred?: boolean;
   done?: boolean;
   doneAt?: string | null;
+  /** Concluída e guardada fora das listas (só limpa a visão; dá para desarquivar) */
+  archived?: boolean;
   status?: TaskStatus;
   repeat?: TaskRepeat | null;
   remoteId?: string;
@@ -54,6 +56,7 @@ interface State {
   move: (id: string, listId: string, beforeId?: string | null) => Promise<void>;
   updateList: (id: string, p: Partial<TaskList>) => Promise<void>;
   clearCompleted: (listId: string) => Promise<Task[]>;
+  setArchived: (ids: string[], archived: boolean) => Promise<void>;
 }
 
 export function nextDue(due: string, r: TaskRepeat): string {
@@ -183,6 +186,7 @@ export const useTasks = create<State>((set, get) => ({
     if (l) await api.put('tasks', l);
     set({ lists });
   },
+  setArchived: async (ids, archived) => { for (const id of ids) await get().update(id, { archived }); },
   clearCompleted: async (listId) => get().remove(get().tasks.filter((t) => t.listId === listId && t.done && !t.parentId).map((t) => t.id)),
 }));
 
