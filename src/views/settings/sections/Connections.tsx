@@ -15,6 +15,7 @@ import { PRESETS } from '../../../lib/presets';
 import { reloadAccounts } from '../../../lib/bootstrap';
 import './connections.css';
 import { OAuthClientSetup } from './OAuthClientSetup';
+import { connectAll } from '../../../lib/sync/connectAll';
 
 /** Entra com Google/Microsoft; trata "não configurado" com mensagem amigável. */
 export async function signInWith(provider: Provider, purpose: 'mail' | 'api', t: (k: string, v?: Record<string, string | number>) => string, loginHint?: string) {
@@ -56,11 +57,13 @@ export function ConnectionsSection() {
     const id = await signInWith(provider, 'api', t);
     setBusy(null);
     if (!id || !cfg) return;
-    const rest = cfg.accounts.filter((a) => !(a.provider === provider && a.email === id.email));
-    const acc: SyncAccount = { provider, email: id.email, name: id.name, calendar: true, tasks: true, contacts: true, mail: false };
-    await update({ ...cfg, accounts: [...rest, acc] });
+    setBusy('sync');
+    const r = await connectAll(provider, id);
+    setBusy(null);
+    setCfg(await getConfig());
     await reload();
-    void runSync();
+    if (r.errors.length) s.toast(r.errors[0], 'error');
+    else s.toast(t('sync.done', { e: r.events, t: r.tasks, c: r.contacts }), 'success');
   };
 
   const runSync = async () => {

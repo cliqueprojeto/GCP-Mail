@@ -18,6 +18,7 @@ import '../../i18n/sync';
 import { GoogleG, MicrosoftLogo } from '../../lib/sync/BrandIcons';
 import { useOAuthStatus } from '../../lib/sync/useOAuth';
 import { addOAuthMailAccount, signInWith } from '../settings/sections/Connections';
+import { connectAll, isGoogleMailHost } from '../../lib/sync/connectAll';
 import '../settings/sections/connections.css';
 
 const STEP_ORDER: ConnectionStep['step'][] = ['dns', 'connect', 'tls', 'login', 'list', 'smtp'];
@@ -94,6 +95,7 @@ export function AccountForm({ preset, initialEmail, onBack, onDone }: { preset: 
   const [report, setReport] = useState<ConnectionReport | null>(null);
   const [formError, setFormError] = useState('');
   const [done, setDone] = useState(false);
+  const [gStatus, setGStatus] = useState<'idle' | 'busy' | 'done'>('idle');
   const [usernameTouched, setUsernameTouched] = useState(false);
   const oauth = cfg.auth === 'oauth2';
   const appPw = cfg.auth === 'app-password';
@@ -185,12 +187,29 @@ export function AccountForm({ preset, initialEmail, onBack, onDone }: { preset: 
     );
   }, [busy, report, t]);
 
+  const syncGoogle = async () => {
+    setGStatus('busy');
+    const id = await signInWith('google', 'api', t, cfg.email);
+    if (!id) { setGStatus('idle'); return; }
+    const r = await connectAll('google', id);
+    if (r.errors.length) { useApp.getState().toast(r.errors[0], 'error'); setGStatus('idle'); } else setGStatus('done');
+  };
+
   if (done) {
     return (
       <div className="acc-done">
         <span className="acc-done-icon"><CheckCircle2 size={34} /></span>
         <h2>{t('acc.connected')}</h2>
         <p className="muted">{t('acc.connectedText', { email: cfg.email })}</p>
+        {isGoogleMailHost(cfg.incoming.host) && !!oauthStatus?.googleConfigured && (
+          <div className="acc-gsync">
+            <strong><GoogleG size={18} /> {t('acc.gSyncTitle')}</strong>
+            {gStatus === 'done' ? <p className="muted">{t('acc.gSyncDone')}</p> : <>
+              <p className="muted">{t('acc.gSyncText')}</p>
+              <Button variant="secondary" loading={gStatus === 'busy'} onClick={() => void syncGoogle()}>{t('acc.gSyncBtn')}</Button>
+            </>}
+          </div>
+        )}
         <div className="row">
           <Button variant="secondary" onClick={onBack}>{t('acc.addAnother')}</Button>
           <Button variant="primary" onClick={() => { void syncAll(true); onDone(); }}>{t('acc.openInbox')}</Button>
