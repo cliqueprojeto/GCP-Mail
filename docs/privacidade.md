@@ -12,6 +12,7 @@ Quando você escolhe "Entrar com Google" ou "Entrar com Microsoft", o próprio G
 - **Agenda** (Google Agenda / Outlook Calendar): ler, criar, alterar e excluir eventos e lembretes, para sincronizar com o calendário do app;
 - **Tarefas** (Google Tarefas / Microsoft To Do): ler, criar, alterar e excluir tarefas;
 - **Contatos** (Google Contatos / Outlook): ler, criar e alterar contatos;
+- **Google Drive** (permissão `drive.file`): criar, ler e apagar **somente os arquivos de backup que o próprio GCP-Mail criou**, na pasta “GCP-Mail Backups”. O app não vê nenhum outro arquivo do seu Drive;
 - **E-mail** (somente contas Microsoft, quando você adiciona a caixa de entrada): ler e enviar mensagens por IMAP/SMTP;
 - seu nome e endereço de e-mail, para identificar a conta conectada.
 

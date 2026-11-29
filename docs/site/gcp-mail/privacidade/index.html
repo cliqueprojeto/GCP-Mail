@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Política de Privacidade do GCP-Mail</title><meta name="description" content="Como o GCP-Mail trata seus dados e os dados das APIs do Google."><link rel="icon" href="/gcp-mail/logo-120.png"><style>:root{--bg:#f6f4fe;--surface:#fff;--text:#1d1838;--muted:#4b4566;--accent:#5e3feb;--accent-text:#4c2fd9;--border:#e4e0f5}
+@media (prefers-color-scheme:dark){:root{--bg:#14121f;--surface:#1d1a2c;--text:#ece9fb;--muted:#b4aed0;--accent:#7c62f5;--accent-text:#a594ff;--border:#2e2a44}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:780px;margin:0 auto;padding:40px 16px 64px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:32px clamp(18px,4vw,40px)}
+h1{font-size:clamp(26px,5vw,34px);line-height:1.2;margin:0 0 8px}h2{font-size:20px;margin:28px 0 8px}
+p,li{color:var(--muted)}strong{color:var(--text)}a{color:var(--accent-text)}code{background:var(--bg);padding:1px 6px;border-radius:6px;font-size:.9em}
+.brand{display:flex;align-items:center;gap:14px;margin-bottom:20px}.brand img{width:56px;height:56px;border-radius:14px}
+.btn{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:12px;margin:6px 8px 6px 0}
+.btn.ghost{background:transparent;color:var(--accent-text);border:1px solid var(--border)}
+ul.feat{padding-left:20px}footer{margin-top:28px;font-size:14px;color:var(--muted);text-align:center}</style></head>
+<body><main><div class="card"><div class="brand"><img src="/gcp-mail/logo-120.png" alt=""><h1>Política de Privacidade do GCP-Mail</h1></div>
+<p><em>Última atualização: novembro de 2026</em></p>
+<p>O GCP-Mail é um aplicativo de e-mail desenvolvido por Bruno Albertini | Gestão Cultural Pro (gestaoculturalpro.com.br). Esta política explica quais dados o aplicativo acessa e como eles são tratados.</p>
+<h2>1. Onde ficam os seus dados</h2>
+<p>O GCP-Mail funciona <strong>no seu dispositivo</strong>. E-mails, contatos, eventos, tarefas, configurações e credenciais ficam armazenados localmente, no computador ou celular onde o app está instalado. <strong>Não mantemos servidores que recebam, guardem ou analisem o conteúdo dos seus e-mails, agenda, tarefas ou contatos.</strong></p>
+<h2>2. Contas Google e Microsoft</h2>
+<p>Quando você escolhe "Entrar com Google" ou "Entrar com Microsoft", o próprio Google ou a Microsoft pedem a sua autorização. Com ela, o GCP-Mail acessa, <strong>somente a partir do seu dispositivo</strong>:</p>
+<ul>
+<li><strong>Agenda</strong> (Google Agenda / Outlook Calendar): ler, criar, alterar e excluir eventos e lembretes, para sincronizar com o calendário do app;</li>
+<li><strong>Tarefas</strong> (Google Tarefas / Microsoft To Do): ler, criar, alterar e excluir tarefas;</li>
+<li><strong>Contatos</strong> (Google Contatos / Outlook): ler, criar e alterar contatos;</li>
+<li><strong>Google Drive</strong> (permissão <code>drive.file</code>): criar, ler e apagar <strong>somente os arquivos de backup que o próprio GCP-Mail criou</strong>, na pasta “GCP-Mail Backups”. O app não vê nenhum outro arquivo do seu Drive;</li>
+<li><strong>E-mail</strong> (somente contas Microsoft, quando você adiciona a caixa de entrada): ler e enviar mensagens por IMAP/SMTP;</li>
+<li>seu nome e endereço de e-mail, para identificar a conta conectada.</li>
+</ul>
+<p>Esses dados são usados <strong>apenas para exibir e sincronizar as informações dentro do GCP-Mail</strong> a pedido do usuário. Eles não são vendidos, compartilhados com terceiros, usados para publicidade, nem usados para treinar modelos de inteligência artificial.</p>
+<p>O uso de informações recebidas das APIs do Google segue a <a href="https://developers.google.com/terms/api-services-user-data-policy">Política de Dados do Usuário dos Serviços de API do Google</a>, incluindo os requisitos de Uso Limitado.</p>
+<h2>3. Credenciais</h2>
+<p>Senhas e tokens de acesso ficam guardados no cofre do sistema operacional (chaveiro) ou, quando ele não existe, em um arquivo local criptografado. Você pode desconectar uma conta a qualquer momento em <strong>Configurações → Conexões</strong>. Também pode revogar o acesso em <a href="https://myaccount.google.com/permissions">https://myaccount.google.com/permissions</a> (Google) ou <a href="https://account.live.com/consent/Manage">https://account.live.com/consent/Manage</a> (Microsoft).</p>
+<h2>4. Recursos opcionais que usam a internet</h2>
+<ul>
+<li><strong>Inteligência artificial:</strong> só quando você configura uma chave própria. Nesse caso, o texto escolhido é enviado diretamente ao provedor que você escolheu (por exemplo, Anthropic, OpenAI ou Google).</li>
+<li><strong>Fotos de contatos:</strong> o app pode consultar o Gravatar (com o e-mail transformado em código, sem o endereço em texto) e o ícone público do site da empresa do remetente. Isso pode ser desligado nas configurações.</li>
+<li><strong>Rastreamento de campanhas de mail marketing:</strong> vem ligado e pode ser desligado em <strong>Mail marketing → Rastreamento</strong>. Cada destinatário recebe um código aleatório; nomes, e-mails e o texto das mensagens não saem do seu dispositivo. O servidor comunitário (Google Cloud) guarda só esses códigos e a data de aberturas, cliques e descadastros, por até 180 dias.</li>
+<li><strong>Backup no Google Drive:</strong> só se você ativar. As cópias vão para a pasta “GCP-Mail Backups” do <strong>seu</strong> Drive, e o app só tem acesso aos arquivos que ele mesmo criou (permissão <code>drive.file</code>). Com senha, o arquivo é criptografado no seu dispositivo antes do envio.</li>
+<li><strong>Atualizações:</strong> o app consulta as versões publicadas no GitHub.</li>
+</ul>
+<h2>5. Exclusão</h2>
+<p>Ao desinstalar o app e apagar sua pasta de dados, todas as informações locais são removidas. Nada permanece em servidores nossos, porque não os utilizamos para esses dados. Os códigos de rastreamento de campanhas são apagados automaticamente após 180 dias, e os backups no Drive ficam na sua conta Google até você apagá-los.</p>
+<h2>6. Contato</h2>
+<p>Dúvidas: contato pelo site <a href="https://gestaoculturalpro.com.br">https://gestaoculturalpro.com.br</a>.</p></div>
+<footer>GCP-Mail · desenvolvido por Bruno Albertini | <a href="https://gestaoculturalpro.com.br">Gestão Cultural Pro</a> · <a href="/gcp-mail/privacidade/">Política de Privacidade</a> · <a href="/terms-of-service.html">Termos de Serviço</a></footer></main></body></html>
