@@ -9,7 +9,7 @@ import { api } from './api';
  * Endereço do servidor comunitário publicado pelo desenvolvedor (ex.: https://gcp-mail-tracking.SEU-USUARIO.workers.dev).
  * Vazio = opção "Comunitário" aparece como "em breve". Veja tracking/README.md → "Para o desenvolvedor".
  */
-export const COMMUNITY_TRACKING_URL = '';
+export const COMMUNITY_TRACKING_URL = 'https://gcp-mail-tracking.gcp-mail-bruno.workers.dev';
 
 export const DEPLOY_BUTTON_URL = 'https://deploy.workers.cloudflare.com/?url=https://github.com/cliqueprojeto/CGP-Mail/tree/main/tracking';
 export const CLOUDFLARE_SIGNUP_URL = 'https://dash.cloudflare.com/sign-up';
