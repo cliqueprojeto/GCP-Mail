@@ -22,7 +22,7 @@ fn check_url(url: &str) -> Result<tauri::Url, String> {
     }
 }
 
-#[cfg(desktop)]
+#[cfg(all(desktop, not(target_os = "linux")))]
 mod imp {
     use super::*;
     use tauri::{webview::WebviewBuilder, LogicalPosition, LogicalSize, Manager, WebviewUrl};
@@ -82,6 +82,170 @@ mod imp {
         for (l, wv) in app.webviews() {
             if l.starts_with("wapanel-") { let _ = wv.hide(); }
         }
+    }
+}
+
+
+/// Linux (WebKitGTK): o Tauri empilha webviews filhas numa caixa vertical — o site acabava embaixo do app,
+/// ocupando a largura toda ("janelas cruzadas"). Aqui a página principal fica dentro de um `GtkOverlay` e cada
+/// WebApp é uma WebKitWebView própria sobreposta exatamente no retângulo do painel.
+#[cfg(target_os = "linux")]
+pub mod imp {
+    use super::*;
+    use gtk::prelude::*;
+    use std::{cell::RefCell, collections::HashMap};
+    use tauri::Manager;
+    use webkit2gtk::{CookieManagerExt, PermissionRequestExt, URIRequestExt, SettingsExt, WebContextExt, WebViewExt, WebsiteDataManagerExt};
+
+    thread_local! {
+        static OVERLAY: RefCell<Option<gtk::Overlay>> = const { RefCell::new(None) };
+        static VIEWS: RefCell<HashMap<String, webkit2gtk::WebView>> = RefCell::new(HashMap::new());
+        static CTX: RefCell<Option<webkit2gtk::WebContext>> = const { RefCell::new(None) };
+    }
+
+    /// Envolve a webview principal num GtkOverlay (chamado uma vez, na thread da interface).
+    pub fn init(main: &webkit2gtk::WebView) {
+        if OVERLAY.with(|o| o.borrow().is_some()) {
+            return;
+        }
+        let Some(parent) = main.parent() else { return };
+        let Ok(bx) = parent.downcast::<gtk::Box>() else { return };
+        let pos = bx.children().iter().position(|c| c == main.upcast_ref::<gtk::Widget>()).unwrap_or(0);
+        let overlay = gtk::Overlay::new();
+        bx.remove(main);
+        overlay.add(main);
+        bx.pack_start(&overlay, true, true, 0);
+        bx.reorder_child(&overlay, pos as i32);
+        overlay.show_all();
+        OVERLAY.with(|o| *o.borrow_mut() = Some(overlay));
+    }
+
+    fn context(dir: &std::path::Path) -> webkit2gtk::WebContext {
+        CTX.with(|c| {
+            if let Some(ctx) = c.borrow().as_ref() {
+                return ctx.clone();
+            }
+            let data = dir.join("webapps");
+            let _ = std::fs::create_dir_all(&data);
+            let mgr = webkit2gtk::WebsiteDataManager::builder()
+                .base_data_directory(data.join("data").to_string_lossy().as_ref())
+                .base_cache_directory(data.join("cache").to_string_lossy().as_ref())
+                .build();
+            if let Some(cm) = mgr.cookie_manager() {
+                // sessões (Google, WhatsApp…) continuam logadas entre aberturas
+                cm.set_persistent_storage(&data.join("cookies.sqlite").to_string_lossy(), webkit2gtk::CookiePersistentStorage::Sqlite);
+                cm.set_accept_policy(webkit2gtk::CookieAcceptPolicy::NoThirdParty);
+            }
+            let ctx = webkit2gtk::WebContext::with_website_data_manager(&mgr);
+            ctx.set_cache_model(webkit2gtk::CacheModel::WebBrowser);
+            *c.borrow_mut() = Some(ctx.clone());
+            ctx
+        })
+    }
+
+    fn place(v: &webkit2gtk::WebView, x: f64, y: f64, w: f64, h: f64) {
+        v.set_halign(gtk::Align::Start);
+        v.set_valign(gtk::Align::Start);
+        v.set_margin_start(x.max(0.0).round() as i32);
+        v.set_margin_top(y.max(0.0).round() as i32);
+        v.set_size_request(w.max(1.0).round() as i32, h.max(1.0).round() as i32);
+        v.queue_resize();
+    }
+
+    fn create(dir: &std::path::Path, url: &str) -> webkit2gtk::WebView {
+        let ctx = context(dir);
+        let v = webkit2gtk::WebView::with_context(&ctx);
+        if let Some(st) = WebViewExt::settings(&v) {
+            st.set_user_agent(Some(CHROME_UA));
+            st.set_enable_media_stream(true);
+            st.set_enable_mediasource(true);
+            st.set_enable_webrtc(true);
+            st.set_javascript_can_open_windows_automatically(true);
+            st.set_enable_developer_extras(false);
+        }
+        v.connect_permission_request(|_, req| {
+            if req.is::<webkit2gtk::UserMediaPermissionRequest>() || req.is::<webkit2gtk::NotificationPermissionRequest>() {
+                req.allow();
+                return true;
+            }
+            false
+        });
+        // Links que pedem janela nova (login do Google, "abrir em nova aba") abrem no próprio painel
+        v.connect_create(|view, action| {
+            let a = action.clone();
+            if let Some(uri) = a.request().and_then(|r| r.uri()).map(|u| u.to_string()) {
+                view.load_uri(&uri);
+            }
+            None
+        });
+        crate::guard_webkit(&v);
+        v.load_uri(url);
+        v
+    }
+
+    pub fn open<R: Runtime>(app: &AppHandle<R>, id: &str, url: &str, x: f64, y: f64, w: f64, h: f64) -> Result<(), String> {
+        let label = label_for(id);
+        let u = check_url(url)?.to_string();
+        let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+        app.run_on_main_thread(move || {
+            let Some(overlay) = OVERLAY.with(|o| o.borrow().clone()) else { return };
+            VIEWS.with(|vs| {
+                let mut vs = vs.borrow_mut();
+                for (l, v) in vs.iter() {
+                    if *l != label { v.hide(); }
+                }
+                let v = vs.entry(label).or_insert_with(|| {
+                    let v = create(&dir, &u);
+                    overlay.add_overlay(&v);
+                    v
+                });
+                place(v, x, y, w, h);
+                v.show();
+                v.grab_focus();
+            });
+        })
+        .map_err(|e| e.to_string())
+    }
+
+    pub fn bounds<R: Runtime>(app: &AppHandle<R>, id: &str, x: f64, y: f64, w: f64, h: f64) -> Result<(), String> {
+        let label = label_for(id);
+        app.run_on_main_thread(move || {
+            VIEWS.with(|vs| if let Some(v) = vs.borrow().get(&label) { place(v, x, y, w, h) });
+        })
+        .map_err(|e| e.to_string())
+    }
+
+    pub fn act<R: Runtime>(app: &AppHandle<R>, id: &str, action: &str) -> Result<(), String> {
+        if !["hide", "show", "close", "reload", "back", "forward"].contains(&action) {
+            return Err("Ação desconhecida".into());
+        }
+        let label = label_for(id);
+        let action = action.to_string();
+        app.run_on_main_thread(move || {
+            VIEWS.with(|vs| {
+                let mut vs = vs.borrow_mut();
+                if action == "close" {
+                    if let Some(v) = vs.remove(&label) {
+                        if let Some(o) = OVERLAY.with(|o| o.borrow().clone()) { o.remove(&v); }
+                    }
+                    return;
+                }
+                let Some(v) = vs.get(&label) else { return };
+                match action.as_str() {
+                    "hide" => v.hide(),
+                    "show" => v.show(),
+                    "reload" => v.reload(),
+                    "back" => v.go_back(),
+                    "forward" => v.go_forward(),
+                    _ => {}
+                }
+            });
+        })
+        .map_err(|e| e.to_string())
+    }
+
+    pub fn hide_all<R: Runtime>(app: &AppHandle<R>) {
+        let _ = app.run_on_main_thread(|| VIEWS.with(|vs| vs.borrow().values().for_each(|v| v.hide())));
     }
 }
 

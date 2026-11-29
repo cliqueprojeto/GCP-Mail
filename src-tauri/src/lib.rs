@@ -88,6 +88,7 @@ pub fn run() {
                     use webkit2gtk::{glib::prelude::*, PermissionRequestExt, SettingsExt, WebViewExt};
                     let view = wv.inner();
                     crate::guard_webkit(&view);
+                    crate::webpanel::imp::init(&view);
                     if let Some(settings) = WebViewExt::settings(&view) {
                         settings.set_enable_media_stream(true);
                         settings.set_enable_mediasource(true);
