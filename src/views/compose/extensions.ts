@@ -413,8 +413,8 @@ export const EmailImage = Image.extend({
       dom.append(label);
       return {
         dom,
-        update: (n) => { if (n.type.name !== cur.type.name) return false; cur = n; paint(); return true; },
-        selectNode: () => { dom.classList.add('is-selected'); label.textContent = `${Math.round(img.getBoundingClientRect().width)}px`; },
+        update: (n) => { if (n.type.name !== cur.type.name) return false; cur = n; paint(); label.textContent = cur.attrs.width ? `${cur.attrs.width}px` : `${Math.round(img.naturalWidth || img.getBoundingClientRect().width)}px`; return true; },
+        selectNode: () => { dom.classList.add('is-selected'); label.textContent = cur.attrs.width ? `${cur.attrs.width}px` : `${Math.round(img.getBoundingClientRect().width)}px`; },
         deselectNode: () => dom.classList.remove('is-selected'),
       };
     };

@@ -45,6 +45,9 @@ pub fn run() {
         .plugin(tauri_plugin_os::init());
     #[cfg(any(target_os = "android", target_os = "ios"))]
     let builder = builder.plugin(tauri_plugin_biometric::init());
+    // Lembra tamanho, posição e estado (maximizada) da janela entre aberturas.
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let builder = builder.plugin(tauri_plugin_window_state::Builder::default().build());
     builder
         .setup(|app| {
             let dir = app.path().app_data_dir().expect("app data dir");

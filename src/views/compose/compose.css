@@ -339,8 +339,6 @@
 /* ---------- Editor v3 ---------- */
 /* imagem com alças de redimensionamento */
 .ed-img { position: relative; display: block; margin: 4px 0 10px; line-height: 0; }
-.ed-img[data-align='center'] img { margin-left: auto; margin-right: auto; }
-.ed-img[data-align='right'] img { margin-left: auto; }
 .ed-img img { display: block; max-width: 100%; height: auto; border-radius: 4px; cursor: pointer; }
 .ed-img.has-link img { outline: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 2px; }
 .ed-img.is-selected img, .ed-img.ProseMirror-selectednode img { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -350,7 +348,9 @@
 .ed-img-handle.ne { right: -6px; top: -6px; cursor: nesw-resize; }
 .ed-img-handle.sw { left: -6px; bottom: -6px; cursor: nesw-resize; }
 .ed-img-handle.se { right: -6px; bottom: -6px; cursor: nwse-resize; }
-.ed-img[data-align='center'] .ed-img-handle, .ed-img[data-align='right'] .ed-img-handle { display: none !important; }
+.ed-img { width: fit-content; max-width: 100%; }
+.ed-img[data-align='center'] { margin-left: auto; margin-right: auto; }
+.ed-img[data-align='right'] { margin-left: auto; }
 .ed-img-size { display: none; position: absolute; left: 8px; top: 8px; padding: 2px 8px; border-radius: 99px; background: rgba(17, 16, 24, .78); color: #fff; font: 600 11px/18px var(--font); }
 .ed-img.is-selected .ed-img-size, .ed-img.is-resizing .ed-img-size { display: block; }
 .cmp-imgbar { flex-wrap: wrap; max-width: min(640px, 92vw); }
