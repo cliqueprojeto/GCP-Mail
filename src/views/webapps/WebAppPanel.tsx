@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, ArrowRight, ChevronsLeft, ChevronsRight, Copy, ExternalLink, Globe, MoreVertical, PanelRightOpen, Pin, PinOff, RotateCw, SquareArrowOutUpRight, X,
+  ArrowLeft, ArrowRight, ChevronsLeft, ChevronsRight, Copy, Maximize2, Minimize2, ExternalLink, Globe, MoreVertical, PanelRightOpen, Pin, PinOff, RotateCw, SquareArrowOutUpRight, X,
 } from 'lucide-react';
 import '../../i18n/webapps';
 import { useT } from '../../i18n';
@@ -12,7 +12,7 @@ import { WebAppIcon } from './WebAppIcon';
 
 const MIN = 320;
 /** Espaço que a área do e-mail sempre mantém ao lado do painel. */
-const MIN_MAIN = 380;
+const MIN_MAIN = 260;
 const DEFAULT_W = 520;
 
 async function invoke(cmd: string, args: Record<string, unknown>) {
@@ -21,11 +21,14 @@ async function invoke(cmd: string, args: Record<string, unknown>) {
 }
 
 /** Largura máxima que cabe sem cobrir a barra de ícones nem espremer o e-mail. */
-function maxWidth() {
+function fullWidth() {
   const dock = (document.querySelector('.wa-dock') as HTMLElement | null)?.offsetWidth ?? 0;
   const sidebar = document.querySelector('.sidebar') as HTMLElement | null;
   const sb = sidebar && getComputedStyle(sidebar).position !== 'fixed' ? sidebar.offsetWidth : 0;
-  return Math.max(MIN, window.innerWidth - dock - sb - MIN_MAIN);
+  return Math.max(MIN, window.innerWidth - dock - sb);
+}
+function maxWidth() {
+  return Math.max(MIN, fullWidth() - MIN_MAIN);
 }
 
 /** Pontos de encaixe: compacto, padrão, metade da área útil e máximo. */
@@ -70,7 +73,15 @@ export function WebAppPanel() {
     if (sb) ro!.observe(sb);
     return () => { window.removeEventListener('resize', on); ro?.disconnect(); };
   }, [panel]);
-  const shownWidth = Math.max(MIN, Math.min(drag ?? width, limit));
+  const full = !!panel && (cfg.panelFull ?? []).includes(panel);
+  const [fullW, setFullW] = useState(() => fullWidth());
+  useEffect(() => { const on = () => setFullW(fullWidth()); on(); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on); }, [panel, limit]);
+  const shownWidth = full ? fullW : Math.max(MIN, Math.min(drag ?? width, limit));
+  // Tela cheia: a área do e-mail some e o WebApp ocupa todo o espaço ao lado da barra
+  useEffect(() => {
+    document.body.classList.toggle('wa-is-full', full);
+    return () => document.body.classList.remove('wa-is-full');
+  }, [full]);
 
   // Progresso de carregamento vindo do núcleo
   useEffect(() => {
@@ -127,13 +138,15 @@ export function WebAppPanel() {
   const pinned = cfg.pinned.includes(app.id);
   const act = (action: string) => { if (isTauri) void invoke('webapp_panel_action', { id: app.id, action }).catch(() => {}); };
   const close = () => { opened.current.delete(app.id); closeWebApp(app.id); };
-  const setSize = (w: number) => { const v = Math.round(Math.max(MIN, Math.min(maxWidth(), w))); setWidth(v); void save({ panelWidths: { ...(cfg.panelWidths ?? {}), [app.id]: v } }); };
+  const setFull = (on: boolean) => void save({ panelFull: on ? [...(cfg.panelFull ?? []).filter((x) => x !== app.id), app.id] : (cfg.panelFull ?? []).filter((x) => x !== app.id) });
+  const setSize = (w: number) => { const v = Math.round(Math.max(MIN, Math.min(maxWidth(), w))); setWidth(v); void save({ panelWidths: { ...(cfg.panelWidths ?? {}), [app.id]: v }, panelFull: (cfg.panelFull ?? []).filter((x) => x !== app.id) }); };
   const sp = snapPoints();
   const sizes: [string, number][] = [[t('wa.size.compact'), sp.compact], [t('wa.size.standard'), sp.standard], [t('wa.size.half'), sp.half], [t('wa.size.max'), sp.max]];
 
   const startResize = (e: React.PointerEvent) => {
     const startX = e.clientX;
-    const startW = shownWidth;
+    if (full) setFull(false);
+    const startW = Math.min(shownWidth, maxWidth());
     const el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId);
     document.body.classList.add('is-resizing');
@@ -161,7 +174,7 @@ export function WebAppPanel() {
   return (
     <section className={`wa-panel wa-panel-${side}`} style={{ width: shownWidth }} role="dialog" aria-label={app.name}>
       <div className={`wa-panel-grip wa-panel-grip-${side}`} onPointerDown={startResize}
-        onDoubleClick={() => setSize(shownWidth >= sp.max - 4 ? sp.standard : sp.max)} title={t('wa.panelResize')} role="separator" aria-orientation="vertical" />
+        onDoubleClick={() => (full ? setFull(false) : setSize(shownWidth >= sp.max - 4 ? sp.standard : sp.max))} title={t('wa.panelResize')} role="separator" aria-orientation="vertical" />
       {drag !== null && <div className="wa-panel-size">{drag}px</div>}
       <header className="wa-panel-head">
         <WebAppIcon app={app} size={24} />
@@ -176,7 +189,11 @@ export function WebAppPanel() {
         </div>
         <span className="wa-panel-sep" />
         <Menu align="right" width={230} trigger={(o) => <button className="wa-panel-btn" onClick={o} title={t('wa.size')} aria-label={t('wa.size')}><PanelRightOpen size={16} /></button>}
-          items={sizes.map(([label, w]) => ({ label, hint: `${w}px`, checked: Math.abs(shownWidth - w) <= 2, onClick: () => setSize(w) }))} />
+          items={[
+            ...sizes.map(([label, w]) => ({ label, hint: `${w}px`, checked: !full && Math.abs(shownWidth - w) <= 2, onClick: () => setSize(w) })),
+            { divider: true, label: '' },
+            { label: t('wa.size.full'), checked: full, onClick: () => setFull(!full) },
+          ]} />
         <Menu align="right" width={240} trigger={(o) => <button className="wa-panel-btn" onClick={o} title={t('mail.more')} aria-label={t('mail.more')}><MoreVertical size={16} /></button>}
           items={[
             { label: pinned ? t('wa.unpin') : t('wa.pin'), icon: pinned ? <PinOff size={15} /> : <Pin size={15} />, onClick: () => void save({ pinned: pinned ? cfg.pinned.filter((x) => x !== app.id) : [...cfg.pinned, app.id] }) },
@@ -184,6 +201,7 @@ export function WebAppPanel() {
             { label: t('wa.openBrowser'), icon: <ExternalLink size={15} />, onClick: () => openInBrowser({ ...app, url: p?.url ?? app.url }) },
             { label: t('wa.copyLink'), icon: <Copy size={15} />, onClick: () => { void navigator.clipboard.writeText(p?.url ?? app.url); useApp.getState().toast(t('wa.linkCopied'), 'success'); } },
           ]} />
+        <button className={`wa-panel-btn ${full ? 'is-on' : ''}`} onClick={() => setFull(!full)} title={full ? t('wa.size.exitFull') : t('wa.size.full')} aria-label={t('wa.size.full')}>{full ? <Minimize2 size={15} /> : <Maximize2 size={15} />}</button>
         <button className="wa-panel-btn" onClick={collapseWebApp} title={`${t('wa.collapse')} · Ctrl+Shift+E`} aria-label={t('wa.collapse')}>{side === 'right' ? <ChevronsRight size={17} /> : <ChevronsLeft size={17} />}</button>
         <button className="wa-panel-btn wa-panel-close" onClick={close} title={t('wa.unload')} aria-label={t('wa.unload')}><X size={17} /></button>
         {p?.loading && <span className="wa-panel-progress" style={{ width: `${Math.max(8, Math.round(p.progress * 100))}%` }} />}

@@ -97,7 +97,7 @@ WhatsApp, Telegram, Google, Agenda, Keep, Drive, Tradutor, Maps, ChatGPT, Gemini
 
 - O WebApp abre **encaixado ao lado da barra**, sem cobrir os ícones nem o e-mail; clique no ícone para **expandir ou recolher**; abrir outro recolhe o atual.
 - Os recolhidos continuam **logados em segundo plano**; o × fecha e libera memória.
-- Tamanhos com **ímã** (compacto, padrão, metade, máximo), barra de carregamento, voltar/avançar, copiar link, abrir em janela ou no navegador e `Ctrl + Shift + E`.
+- Tamanhos com **ímã** (compacto, padrão, metade, máximo) e **tela cheia**; a largura de cada WebApp e o que estava aberto são lembrados ao reabrir o app, barra de carregamento, voltar/avançar, copiar link, abrir em janela ou no navegador e `Ctrl + Shift + E`.
 - **Arraste anexos dos e-mails** (ou arquivos do computador) para dentro do WhatsApp, Drive, Telegram e outros WebApps.
 - **Arraste os ícones** para mudar a ordem; adicione os seus próprios WebApps.
 

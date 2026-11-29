@@ -12,6 +12,10 @@ export interface WebAppsConfig {
   /** como abrir ao clicar na barra: painel integrado ao lado da barra ou janela separada */
   openMode?: 'panel' | 'window';
   panelWidths?: Record<string, number>;
+  /** WebApps que abrem em tela cheia (ocupam toda a área ao lado da barra) */
+  panelFull?: string[];
+  /** último WebApp expandido, reaberto ao iniciar o app */
+  lastPanel?: string | null;
 }
 
 const defaults: WebAppsConfig = { id: 'config', enabled: DEFAULT_ENABLED, pinned: DEFAULT_PINNED, custom: [], showDock: true, dockSide: 'right', openMode: 'panel', panelWidths: {} };
@@ -34,13 +38,20 @@ export const useWebApps = create<State>((set, get) => ({
   loaded: false,
   cfg: defaults,
   panel: null,
-  setPanel: (panel) => set((s) => ({ panel, running: panel && !s.running.includes(panel) ? [...s.running, panel] : s.running })),
+  setPanel: (panel) => {
+    set((s) => ({ panel, running: panel && !s.running.includes(panel) ? [...s.running, panel] : s.running }));
+    // lembra o estado entre aberturas
+    if (get().loaded && get().cfg.lastPanel !== panel) void get().save({ lastPanel: panel });
+  },
   running: [],
   unload: (id) => set((s) => ({ running: s.running.filter((x) => x !== id), panel: s.panel === id ? null : s.panel })),
   load: async () => {
     if (get().loaded) return;
     const doc = await api.get<WebAppsConfig>('webapps', 'config').catch(() => null);
-    set({ cfg: { ...defaults, ...(doc ?? {}) }, loaded: true });
+    const cfg = { ...defaults, ...(doc ?? {}) };
+    set({ cfg, loaded: true });
+    // reabre o WebApp que estava expandido quando o app foi fechado
+    if (cfg.lastPanel && (cfg.openMode ?? 'panel') === 'panel' && get().panel === null) set({ panel: cfg.lastPanel, running: [cfg.lastPanel] });
   },
   save: async (p) => {
     const cfg = { ...get().cfg, ...p };

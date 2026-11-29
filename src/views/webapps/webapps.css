@@ -112,3 +112,8 @@
 .wa-card.is-dragging, .wa-dock-btn.is-dragging { opacity: .55; transform: scale(.96); box-shadow: 0 0 0 2px var(--accent) inset; }
 .is-reordering, .is-reordering * { cursor: grabbing !important; user-select: none; }
 .wa-card, .wa-dock-btn { transition: transform .15s ease, opacity .15s; }
+
+/* WebApp em tela cheia: ocupa toda a área ao lado da barra */
+body.wa-is-full .shell > .main { display: none; }
+body.wa-is-full .wa-panel { flex: 1 1 auto; }
+.wa-panel-btn.is-on { background: var(--accent-soft); color: var(--accent-text); }

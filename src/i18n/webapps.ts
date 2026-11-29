@@ -50,6 +50,8 @@ registerBundle(defineBundle({
   'wa.size.compact': ['Compacto', 'Compact', 'Compacto'],
   'wa.size.standard': ['Padrão', 'Standard', 'Estándar'],
   'wa.size.half': ['Metade da tela', 'Half screen', 'Mitad de la pantalla'],
+  'wa.size.full': ['Tela cheia (ocupa a área do e-mail)', 'Full screen (covers the mail area)', 'Pantalla completa (cubre el correo)'],
+  'wa.size.exitFull': ['Sair da tela cheia', 'Exit full screen', 'Salir de pantalla completa'],
   'wa.size.max': ['Máximo (sem cobrir o e-mail)', 'Maximum (keeps mail visible)', 'Máximo (sin tapar el correo)'],
   'wa.copyLink': ['Copiar link da página', 'Copy page link', 'Copiar enlace de la página'],
   'wa.linkCopied': ['Link copiado', 'Link copied', 'Enlace copiado'],

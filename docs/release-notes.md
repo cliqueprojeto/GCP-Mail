@@ -8,6 +8,8 @@
 - O aviso de confirmação traz o botão **Abrir**, que leva direto à lista em Tarefas.
 
 ### WebApps
+- **Mais espaço:** o painel pode ficar bem mais largo (o e-mail mantém só uma coluna estreita) e há o modo **tela cheia**, que ocupa toda a área ao lado da barra — pelo botão do cabeçalho, pelo menu de tamanho ou com dois cliques na borda.
+- **Estado lembrado:** largura e tela cheia de cada WebApp e o WebApp que estava aberto voltam do mesmo jeito quando você reabre o app.
 - **Arraste anexos dos e-mails para o WhatsApp** (ou qualquer outro WebApp, como Drive e Telegram) e eles entram na conversa como arquivo — o mesmo vale para soltar numa pasta do computador. Arquivos do gerenciador de arquivos também podem ser soltos direto nos WebApps.
 
 ### Repositório
