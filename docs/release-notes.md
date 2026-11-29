@@ -1,5 +1,30 @@
 # Notas de versão do GCP-Mail
 
+## 1.1.4 — Assinaturas fiéis, conversas mais claras e Android mais confortável
+
+### Assinaturas
+- **Corrigido:** ao salvar, a assinatura perdia a formatação e o texto voltava para a esquerda. Agora alinhamento, cores, linhas em branco e os espaços usados para posicionar o texto ficam exatamente como foram salvos — no editor, na prévia e no e-mail enviado.
+- A assinatura entra no e-mail como um bloco **editável**: dá para escrever nos espaços entre a logo e o texto para personalizar cada mensagem.
+- Imagens da assinatura podem ser redimensionadas e alinhadas, como no editor de e-mail.
+- **Corrigido:** o texto de exemplo ficava por cima da barra de ferramentas.
+
+### Conversas
+- **Responder, Responder a todos e Encaminhar em cada mensagem** da conversa, no topo, com cores diferentes.
+- **Favoritar uma mensagem** específica ou a **conversa inteira** (estrela do título e do card).
+- **Cor pela idade:** a mensagem mais recente fica em verde, com o selo "Mais recente", e as antigas vão ficando neutras — legível em todos os temas, claros e escuros.
+- Nos cards, um **selo com o número de mensagens** da conversa, com as não lidas em verde.
+
+### Caixas
+- **Contadores em todas as pastas:** Favoritos, Enviados, Arquivados, Anexos e Lixeira mostram quantos e-mails têm, em tom discreto; os não lidos continuam destacados.
+
+### Tarefas
+- **Arquivar concluídas** por tarefa, por lista ou na coluna Concluído do Kanban, para limpar a visão. A nova visão **Arquivadas** permite desarquivar uma a uma ou todas.
+
+### Android
+- Ao começar a escrever, os campos De/Para/Assunto recolhem numa linha de resumo e o texto ganha a tela; um toque traz tudo de volta.
+- Sugestões de destinatários numa faixa compacta e barra de formatação numa linha só.
+- Listas longas de anexos mostram os primeiros e **Mostrar todos**; o título dos anexos recolhe e expande a lista.
+
 ## 1.1.3 — Campanhas rastreadas de verdade, backup no Google Drive e login com Google simplificado
 
 ### Mail marketing

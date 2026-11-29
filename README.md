@@ -38,6 +38,7 @@ As mensagens ficam **no seu computador** (SQLite embutido), as senhas no **chave
 
 | Versão | Destaques |
 |---|---|
+| **1.1.4** | **Assinaturas** exatamente como salvas e editáveis no e-mail; **Responder/Encaminhar em cada mensagem** da conversa, favoritar por mensagem e cor pela idade; contadores em todas as pastas; **arquivar tarefas concluídas**; Android com área de escrita maior |
 | **1.1.3** | **Campanhas rastreadas** (aberturas, cliques e descadastro) com servidor no Google Cloud ligado para todos; **backup automático no Google Drive** com restauração em outro computador; **Entrar com Google** com um clique; **Android** sem sobrepor a barra de status, com o ícone do app e telas adaptadas ao celular |
 | **1.1.2** | **Arrastar arquivos** do computador para o editor e para o WhatsApp/WebApps; caixa **Envios Agendados**; WebApps sempre dentro do painel; **login com o seu próprio aplicativo do Google/Microsoft** para sincronizar Agenda, Tarefas e Contatos |
 | **1.1.1** | **E-mail → tarefa** pergunta em qual lista salvar (ou cria uma nova) e funciona com vários e-mails de uma vez; **arraste anexos dos e-mails para o WhatsApp** e outros WebApps |
