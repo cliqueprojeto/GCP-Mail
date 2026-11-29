@@ -12,6 +12,7 @@ Gratuito · Sem anúncios · Linux, Windows e Android · Português, English e E
 [![Downloads](https://img.shields.io/github/downloads/cliqueprojeto/GCP-Mail/total?color=4cc3f5)](https://github.com/cliqueprojeto/GCP-Mail/releases)
 ![Plataformas](https://img.shields.io/badge/Linux%20%C2%B7%20Windows%20%C2%B7%20Android-ec4899)
 ![Idiomas](https://img.shields.io/badge/PT%20%C2%B7%20EN%20%C2%B7%20ES-34d399)
+[![Licença](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-f59e0b)](LICENSE)
 
 **[⬇️ Baixar](#️-download-e-instalação)** · **[✨ Recursos](#-recursos)** · **[⌨️ Comandos /](#️-todos-os-comandos-)** · **[🖼️ Telas](#️-telas)** · **[🔐 Segurança](#-segurança-e-privacidade)** · **[📜 Versões](docs/release-notes.md)** · **[❤️ Apoie](#️-apoie-o-projeto)**
 
@@ -300,7 +301,7 @@ O apoio é voluntário: todas as funções estão disponíveis sem contribuiçã
 
 ## 📄 Licença
 
-Copyright © 2026 Bruno Albertini | Gestão Cultural Pro. Todos os direitos reservados. Veja [LICENSE](LICENSE). Desenvolvido por **Bruno Albertini** · [Gestão Cultural Pro](https://www.gestaoculturalpro.com.br).
+Software livre sob a [GNU General Public License v3.0](LICENSE) ou posterior. Copyright © 2026 Bruno Albertini | Gestão Cultural Pro. Desenvolvido por **Bruno Albertini** · [Gestão Cultural Pro](https://www.gestaoculturalpro.com.br).
 
 ---
 
