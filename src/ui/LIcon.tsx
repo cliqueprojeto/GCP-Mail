@@ -11,7 +11,7 @@ export function LIcon({ name, ...props }: { name: string } & LucideProps) {
 /** Conjunto curado para seletores de ícone. */
 export const ICON_CHOICES = [
   'inbox', 'star', 'tag', 'info', 'users', 'messages-square', 'folder', 'folder-kanban', 'briefcase', 'wallet', 'receipt', 'flame',
-  'heart', 'bookmark', 'calendar', 'clock', 'bell', 'megaphone', 'graduation-cap', 'music', 'theater', 'palette', 'camera', 'film',
-  'landmark', 'handshake', 'building-2', 'plane', 'shopping-bag', 'truck', 'shield', 'lock', 'code', 'sparkles', 'lightbulb', 'rocket',
-  'globe', 'home', 'leaf', 'coffee', 'gift', 'trophy', 'file-text', 'newspaper', 'bot', 'zap',
+  'heart', 'bookmark', 'calendar', 'clock', 'bell', 'megaphone', 'graduation-cap', 'eighth-notes', 'guitar', 'building', 'theater', 'palette', 'camera', 'film',
+  'landmark', 'handshake', 'plane', 'shopping-bag', 'truck', 'shield', 'lock', 'code', 'sparkles', 'lightbulb', 'rocket',
+  'globe', 'house', 'leaf', 'coffee', 'gift', 'trophy', 'file-text', 'newspaper', 'bot', 'zap',
 ];

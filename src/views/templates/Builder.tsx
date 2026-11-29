@@ -80,7 +80,7 @@ export function Builder({ initial, name: initialName, onSave, onClose, saveLabel
   const [past, setPast] = useState<EmailDesign[]>([]);
   const [future, setFuture] = useState<EmailDesign[]>([]);
   const [sel, setSel] = useState<Sel>({ kind: 'global' });
-  const [previewW, setPreviewW] = useState(() => stored('gcp-builder-preview', 980));
+  const [previewW, setPreviewW] = useState(() => (typeof window !== 'undefined' && window.innerWidth < 700 ? 375 : stored('gcp-builder-preview', 980)));
   const [zoom, setZoom] = useState(1);
   const [leftTab, setLeftTab] = useState<'blocks' | 'layouts' | 'styles'>('blocks');
   const [tab, setTab] = useState<'blocks' | 'canvas' | 'props'>('canvas');
@@ -97,7 +97,12 @@ export function Builder({ initial, name: initialName, onSave, onClose, saveLabel
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { loadPreviewFonts(); }, []);
-  useEffect(() => { store('gcp-builder-preview', String(previewW)); }, [previewW]);
+  // Ao abrir, ajusta o zoom se a largura de visualização não couber na tela.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el && el.clientWidth > 0 && el.clientWidth < Math.min(previewW, design.settings.width + 72) + 48) fit();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (window.innerWidth >= 700) store('gcp-builder-preview', String(previewW)); }, [previewW]);
   useEffect(() => { store('gcp-builder-left', String(leftW)); store('gcp-builder-right', String(rightW)); }, [leftW, rightW]);
   useEffect(() => { store('gcp-builder-left-c', leftCollapsed ? '1' : '0'); store('gcp-builder-right-c', rightCollapsed ? '1' : '0'); }, [leftCollapsed, rightCollapsed]);
 
@@ -284,7 +289,9 @@ export function Builder({ initial, name: initialName, onSave, onClose, saveLabel
   const fit = () => {
     const el = scrollRef.current;
     if (!el) return;
-    setZoom(Math.max(0.25, Math.min(2, Math.floor(((el.clientWidth - 48) / (previewW + 48)) * 100) / 100)));
+    const target = Math.min(previewW, design.settings.width + 72);
+    setZoom(Math.max(0.25, Math.min(2, Math.floor(((el.clientWidth - 40) / (target + 48)) * 100) / 100)));
+    requestAnimationFrame(() => requestAnimationFrame(() => { el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2; }));
   };
   const panRef = useRef<{ x: number; y: number; sl: number; st: number; moved: boolean } | null>(null);
   const onPanDown = (e: React.MouseEvent) => {
@@ -382,7 +389,7 @@ export function Builder({ initial, name: initialName, onSave, onClose, saveLabel
             Object.assign(d.settings, sp.settings);
             for (const blk of d.rows.flatMap((r) => r.cells.flat())) if (blk.type === 'button') Object.assign(blk, { bg: sp.settings.buttonBg, color: sp.settings.buttonColor, radius: sp.settings.buttonRadius });
           })}>
-            <span className="mk-style-sw">{sp.swatch.map((c) => <i key={c} style={{ background: c }} />)}</span>
+            <span className="mk-style-sw">{sp.swatch.map((c, i) => <i key={i} style={{ background: c }} />)}</span>
             <span style={{ fontFamily: sp.settings.fontFamily }}>{t(`mk.style.${sp.id}`)}</span>
           </button>
         ))}
@@ -429,7 +436,7 @@ export function Builder({ initial, name: initialName, onSave, onClose, saveLabel
             <IconButton size="sm" className="mk-collapse" label={t('mk.collapsePanel')} icon={<ChevronLeft size={16} />} onClick={() => setLeftCollapsed(true)} />
           </div>
           <div className="mk-left-tabs" role="tablist">
-            {([['blocks', <Layers key="b" size={16} />, t('mk.tab.blocks')], ['layouts', <LayoutGrid key="l" size={16} />, t('mk.layouts')], ['styles', <Paintbrush key="s" size={16} />, t('mk.styles')]] as const).map(([k, icon, label]) => (
+            {([['blocks', <Layers key="b" size={16} />, t('mk.tab.blocks')], ['layouts', <LayoutGrid key="l" size={16} />, t('mk.layoutsTab')], ['styles', <Paintbrush key="s" size={16} />, t('mk.styles')]] as const).map(([k, icon, label]) => (
               <button key={k} type="button" role="tab" aria-selected={leftTab === k} className={leftTab === k ? 'is-active' : ''} onClick={() => setLeftTab(k)}>{icon}<span>{label}</span></button>
             ))}
           </div>
@@ -445,7 +452,7 @@ export function Builder({ initial, name: initialName, onSave, onClose, saveLabel
     <div ref={scrollRef} className={`mk-canvas-scroll ${hand ? 'is-hand' : ''}`} onMouseDown={onPanDown} onWheel={onWheel} onClick={(e) => { if (!(e.target as HTMLElement).closest('.mk-block, .mk-row')) setSel({ kind: 'global' }); }}>
       <div className="mk-zoom" style={{ zoom }}>
         <div className="mk-viewport" style={{ width: previewW, background: s.background }}>
-          <div className="mk-canvas" style={{ width: emailW, background: s.contentBackground, fontFamily: s.fontFamily, borderRadius: s.radius ?? 12 }}>
+          <div className={`mk-canvas ${stacked ? 'is-stacked' : ''}`} style={{ width: emailW, background: s.contentBackground, fontFamily: s.fontFamily, borderRadius: s.radius ?? 12 }}>
             {design.rows.length === 0 && (
               <div className={`mk-empty-drop ${dropAt === 'r0' ? 'is-over' : ''}`} onDragOver={over('r0')} onDragLeave={() => setDropAt(null)} onDrop={(e) => dropBetweenRows(e, 0)}>
                 <span className="mk-empty-icon"><LayoutTemplate size={28} /></span>
@@ -596,6 +603,7 @@ export function Builder({ initial, name: initialName, onSave, onClose, saveLabel
           <div><b>{t('mk.previewDefault')}</b><small>{t('mk.previewDefaultHint')}</small></div>
           <Button size="sm" onClick={() => setZoom(1)}>100%</Button>
           <Button size="sm" icon={<Maximize size={14} />} onClick={fit}>{t('mk.fit')}</Button>
+          <span className="mk-vb-hand" title={`${t('mk.tip')}: ${t('mk.panHint')}`} aria-label={t('mk.panHint')}><Hand size={15} /></span>
         </div>
         <div className="mk-vb-tip"><Hand size={14} /><span><b>{t('mk.tip')}:</b> {t('mk.panHint')}</span> <kbd className="kbd">Ctrl</kbd></div>
       </div>

@@ -326,6 +326,7 @@ registerBundle(defineBundle({
   'mk.builderTitle': ['Construtor de E-mail', 'Email Builder', 'Constructor de correo'],
   'mk.builderSub': ['Arraste blocos e monte campanhas em português.', 'Drag blocks and build campaigns.', 'Arrastra bloques y crea campañas.'],
   'mk.styles': ['Estilos', 'Styles', 'Estilos'],
+  'mk.layoutsTab': ['Layouts', 'Layouts', 'Diseños'],
   'mk.pal.content': ['Conteúdo', 'Content', 'Contenido'],
   'mk.pal.special': ['Blocos especiais', 'Special blocks', 'Bloques especiales'],
   'mk.pal.sections': ['Seções prontas', 'Ready-made sections', 'Secciones listas'],
