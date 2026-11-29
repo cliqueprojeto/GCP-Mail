@@ -178,6 +178,20 @@ pub mod imp {
             }
             None
         });
+        // Falha de rede: página amigável em vez de tela branca
+        v.connect_load_failed(|v, _, uri, err| {
+            // cancelamentos e redirecionamentos (login do Google etc.) não são erro
+            if err.matches(webkit2gtk::NetworkError::Cancelled) || err.matches(webkit2gtk::PolicyError::FrameLoadInterruptedByPolicyChange) || err.matches(webkit2gtk::PluginError::WillHandleLoad) {
+                return false;
+            }
+            let esc = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&#39;");
+            let html = format!(
+                "<html><body style=\"font-family:system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0;background:#f6f5fb;color:#1e1b2e\"><div style=\"text-align:center;max-width:360px\"><div style=\"font-size:40px\">&#x1F310;</div><h2 style=\"margin:8px 0\">N\u{e3}o foi poss\u{ed}vel carregar</h2><p style=\"color:#6b6880\">{}</p><p style=\"color:#6b6880;font-size:13px;word-break:break-all\">{}</p><a href=\"{}\" style=\"display:inline-block;margin-top:10px;padding:10px 18px;border-radius:10px;background:#5b3df5;color:#fff;font-weight:700;text-decoration:none\">Tentar de novo</a></div></body></html>",
+                esc(&err.to_string()), esc(uri), esc(uri)
+            );
+            v.load_alternate_html(&html, uri, None);
+            true
+        });
         crate::guard_webkit(&v);
         v.load_uri(url);
         v
