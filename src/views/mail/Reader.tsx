@@ -157,7 +157,7 @@ function AiBox({ msg, onClose }: { msg: MessageFull; onClose: () => void }) {
   );
 }
 
-function ThreadItem({ m, expanded, onToggle, last }: { m: MessageSummary; expanded: boolean; onToggle: () => void; last: boolean }) {
+function ThreadItem({ m, expanded, onToggle, age, total }: { m: MessageSummary; expanded: boolean; onToggle: () => void; age: number; total: number }) {
   const t = useT();
   const [quick, setQuick] = useState(false);
   const lang = useApp((s) => s.lang);
@@ -170,8 +170,17 @@ function ThreadItem({ m, expanded, onToggle, last }: { m: MessageSummary; expand
     return () => { alive = false; };
   }, [expanded, m.id, full]);
   const isMe = accounts.some((a) => a.email.toLowerCase() === m.from.email.toLowerCase());
+  const [flagged, setFlagged] = useState(!!m.flagged);
+  const respond = async (e: React.MouseEvent, mode: 'reply' | 'replyAll' | 'forward') => {
+    e.stopPropagation();
+    const src = full ?? await api.message(m.id).catch(() => null);
+    if (src) useApp.getState().openComposer({ mode, source: src });
+  };
+  const toggleStar = (e: React.MouseEvent) => { e.stopPropagation(); void mailActions.star([m], !flagged); setFlagged(!flagged); };
+  // cor pela idade: 0 = mais recente (verde forte) … mais antigas cada vez mais neutras
+  const strength = total > 1 ? Math.round(100 - (age / (total - 1)) * 85) : 100;
   return (
-    <article className={`thread-item ${expanded ? 'is-open' : ''}`}>
+    <article className={`thread-item ${expanded ? 'is-open' : ''} ${age === 0 ? 'is-newest' : ''}`} style={{ ['--age' as string]: `${strength}%` }}>
       {quick && <ContactQuick name={m.from.name} email={m.from.email} onClose={() => setQuick(false)} />}
       <header className="thread-item-head" onClick={onToggle} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onToggle()}>
         <Avatar name={m.from.name} email={m.from.email} size={38} />
@@ -186,8 +195,15 @@ function ThreadItem({ m, expanded, onToggle, last }: { m: MessageSummary; expand
             : <div className="muted small ellipsis">{m.snippet}</div>}
         </div>
         <div className="thread-item-side">
+          {age === 0 && total > 1 && <span className="thread-newest">{t('mail.newest')}</span>}
           {m.hasAttachments && <Paperclip size={14} className="muted" />}
           <time className="muted small">{formatFullDate(m.date, lang)}</time>
+          <div className="thread-item-actions" onClick={(e) => e.stopPropagation()}>
+            <IconButton size="sm" className={`ti-star ${flagged ? 'star-on' : ''}`} label={flagged ? t('mail.unstarMsg') : t('mail.starMsg')} icon={<Star size={16} fill={flagged ? 'currentColor' : 'none'} />} onClick={toggleStar} />
+            <IconButton size="sm" className="ti-reply" label={t('mail.reply')} icon={<Reply size={16} />} onClick={(e) => void respond(e, 'reply')} />
+            <IconButton size="sm" className="ti-replyall" label={t('mail.replyAll')} icon={<ReplyAll size={16} />} onClick={(e) => void respond(e, 'replyAll')} />
+            <IconButton size="sm" className="ti-forward" label={t('mail.forward')} icon={<Forward size={16} />} onClick={(e) => void respond(e, 'forward')} />
+          </div>
         </div>
       </header>
       {expanded && (
@@ -196,13 +212,6 @@ function ThreadItem({ m, expanded, onToggle, last }: { m: MessageSummary; expand
             <>
               <MessageBody html={full.html} text={full.text} fromEmail={full.from.email} accountId={full.accountId} />
               <AttachmentList msg={full} />
-              {last && (
-                <div className="thread-reply-bar">
-                  <Button icon={<Reply size={16} />} onClick={() => useApp.getState().openComposer({ mode: 'reply', source: full })}>{t('mail.reply')}</Button>
-                  <Button icon={<ReplyAll size={16} />} onClick={() => useApp.getState().openComposer({ mode: 'replyAll', source: full })}>{t('mail.replyAll')}</Button>
-                  <Button icon={<Forward size={16} />} onClick={() => useApp.getState().openComposer({ mode: 'forward', source: full })}>{t('mail.forward')}</Button>
-                </div>
-              )}
             </>
           )}
         </div>
@@ -260,6 +269,15 @@ export function Reader({ onBack }: { onBack: () => void }) {
   const kind = mailKind(head);
   const msgs = thread.length ? thread : [head];
   const inArchive = head.archived || /archive|arquivo|all mail|todos/i.test(head.folder);
+  const byNewest = [...msgs].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map((x) => x.id);
+  const ageOf = (m: MessageSummary) => Math.max(0, byNewest.indexOf(m.id));
+  const threadStarred = msgs.some((x) => x.flagged) || head.flagged;
+  const starThread = () => {
+    const on = !threadStarred;
+    void mailActions.star(msgs, on);
+    setThread(msgs.map((x) => ({ ...x, flagged: on })));
+    setHead({ ...head, flagged: on });
+  };
 
   return (
     <div className="reader">
@@ -302,7 +320,7 @@ export function Reader({ onBack }: { onBack: () => void }) {
               {msgs.length > 1 && <span className="badge">{t('mail.inThread', { n: msgs.length })}</span>}
             </div>
           </div>
-          <IconButton label={head.flagged ? t('mail.unstar') : t('mail.star')} icon={<Star size={19} fill={head.flagged ? 'currentColor' : 'none'} />} className={head.flagged ? 'star-on' : ''} onClick={() => { void mailActions.star([head], !head.flagged); setHead({ ...head, flagged: !head.flagged }); }} />
+          <IconButton label={threadStarred ? (msgs.length > 1 ? t('mail.unstarThread') : t('mail.unstar')) : (msgs.length > 1 ? t('mail.starThread') : t('mail.star'))} icon={<Star size={19} fill={threadStarred ? 'currentColor' : 'none'} />} className={threadStarred ? 'star-on' : ''} onClick={starThread} />
         </div>
         <div className="reply-actions">
           <Button className="btn-reply" icon={<Reply size={16} />} onClick={() => void openReply('reply')}>{t('mail.reply')}</Button>
@@ -321,7 +339,7 @@ export function Reader({ onBack }: { onBack: () => void }) {
           {msgs.map((m, i) => {
             const hidden = msgs.length > 3 && !open.__all && i > 0 && i < msgs.length - 2 && !open[m.id];
             if (hidden) return null;
-            return <ThreadItem key={m.id} m={m} last={i === msgs.length - 1} expanded={!!open[m.id]} onToggle={() => setOpen({ ...open, [m.id]: !open[m.id] })} />;
+            return <ThreadItem key={m.id} m={m} age={ageOf(m)} total={msgs.length} expanded={!!open[m.id]} onToggle={() => setOpen({ ...open, [m.id]: !open[m.id] })} />;
           })}
         </div>
       </div>

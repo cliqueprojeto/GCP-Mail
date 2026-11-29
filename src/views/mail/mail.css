@@ -250,3 +250,30 @@ body.is-resizing { user-select: none; cursor: col-resize; }
 .schbox-done { display: flex; flex-direction: column; gap: 8px; }
 .schbox-done-head { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; padding: 4px 0; }
 @media (max-width: 700px) { .schbox-item { flex-wrap: wrap; } .schbox-actions { width: 100%; justify-content: flex-end; } }
+
+/* Conversa aberta: cor pela idade (mais recente em verde, as antigas vão ficando neutras) e ações por mensagem.
+   As misturas partem das cores do tema (--success, --surface, --border), então funcionam em temas claros e escuros. */
+.thread-item { --age: 100%; border-left: 4px solid color-mix(in srgb, var(--success) var(--age), var(--border)); }
+.thread-item.is-newest { background: color-mix(in srgb, var(--success) 7%, var(--surface)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--success) 30%, transparent); }
+.thread-item:not(.is-newest) .thread-item-head { background: color-mix(in srgb, var(--success) calc(var(--age) * 0.05), transparent); }
+.thread-newest { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--success) 16%, var(--surface)); color: color-mix(in srgb, var(--success) 70%, var(--text)); border: 1px solid color-mix(in srgb, var(--success) 35%, transparent); white-space: nowrap; }
+.thread-item-actions { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; }
+.thread-item-actions .icon-btn { width: 32px; height: 32px; border-radius: 8px; }
+.thread-item-actions .ti-reply { color: color-mix(in srgb, var(--accent) 80%, var(--text)); }
+.thread-item-actions .ti-replyall { color: color-mix(in srgb, #0ea5e9 70%, var(--text)); }
+.thread-item-actions .ti-forward { color: color-mix(in srgb, #f59e0b 70%, var(--text)); }
+.thread-item-actions .ti-reply:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.thread-item-actions .ti-replyall:hover { background: color-mix(in srgb, #0ea5e9 14%, transparent); }
+.thread-item-actions .ti-forward:hover { background: color-mix(in srgb, #f59e0b 16%, transparent); }
+.thread-item-actions .ti-star { color: var(--muted); }
+.thread-item-actions .ti-star.star-on { color: #f5b301; }
+@media (max-width: 640px) {
+  .thread-item-actions { margin-left: auto; }
+  .thread-item-side { flex-wrap: wrap; row-gap: 2px; }
+}
+.thread-item-head { flex-wrap: wrap; row-gap: 6px; }
+.thread-item-meta { flex: 1 1 200px; min-width: 0; }
+.thread-item-side { margin-left: auto; }
+.thread-item-meta > .row { min-width: 0; flex-wrap: nowrap; }
+.thread-item-meta > .row strong { flex: 0 0 auto; max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thread-item-meta > .row .addr { flex: 1 1 0; min-width: 0; }
