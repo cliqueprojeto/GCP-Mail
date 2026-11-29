@@ -3,7 +3,7 @@ import { registerBundle } from './index';
 
 registerBundle(defineBundle({
   'sync.title': ['Conexões Google e Microsoft', 'Google & Microsoft connections', 'Conexiones Google y Microsoft'],
-  'sync.subtitle': ['Entre com sua conta para sincronizar Agenda, Tarefas e Contatos nos dois sentidos — sem configurar nada.', 'Sign in to sync Calendar, Tasks and Contacts both ways — no setup needed.', 'Inicia sesión para sincronizar Calendario, Tareas y Contactos en ambos sentidos, sin configurar nada.'],
+  'sync.subtitle': ['Clique em Entrar com Google: Agenda, Tarefas e Contatos sincronizam nos dois sentidos e o backup diário vai para o seu Google Drive — sem configurar nada.', 'Click Sign in with Google: Calendar, Tasks and Contacts sync both ways and a daily backup goes to your Google Drive — no setup needed.', 'Haz clic en Iniciar sesión con Google: Agenda, Tareas y Contactos se sincronizan en ambos sentidos y la copia diaria va a tu Google Drive — sin configurar nada.'],
   'sync.google': ['Entrar com Google', 'Sign in with Google', 'Iniciar sesión con Google'],
   'sync.microsoft': ['Entrar com Microsoft', 'Sign in with Microsoft', 'Iniciar sesión con Microsoft'],
   'sync.waiting': ['Conclua o login no navegador que foi aberto…', 'Finish signing in in the browser that opened…', 'Completa el inicio de sesión en el navegador que se abrió…'],

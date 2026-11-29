@@ -99,17 +99,12 @@ export function ConnectionsSection() {
       actions={cfg?.accounts.length ? <Button icon={<RefreshCw size={16} className={busy === 'sync' ? 'spin' : ''} />} disabled={busy === 'sync'} onClick={() => void runSync()}>{t('sync.now')}</Button> : undefined}>
       <div className="cx-buttons">
         <button className="cx-signin cx-google" disabled={!!busy} onClick={() => void connect('google')}><GoogleG size={20} /><span>{t('sync.google')}</span></button>
-        <button className="cx-signin cx-microsoft" disabled={!!busy} onClick={() => void connect('microsoft')}><MicrosoftLogo size={18} /><span>{t('sync.microsoft')}</span></button>
+        {/* Microsoft só aparece quando o app tem o cliente Microsoft embutido (ou um próprio configurado) */}
+        {status?.microsoftConfigured && <button className="cx-signin cx-microsoft" disabled={!!busy} onClick={() => void connect('microsoft')}><MicrosoftLogo size={18} /><span>{t('sync.microsoft')}</span></button>}
       </div>
       {busy === 'google' || busy === 'microsoft' ? <p className="cx-wait"><RefreshCw size={15} className="spin" /> {t('sync.waiting')}</p> : null}
-      {status && (!status.googleConfigured || !status.microsoftConfigured) && (
-        <p className="muted cx-note">
-          {!status.googleConfigured && <>{t('sync.notConfigured', { p: 'Google' })} </>}
-          {!status.microsoftConfigured && <>{t('sync.notConfigured', { p: 'Microsoft' })} </>}
-          {t('sync.notConfiguredDev')}
-        </p>
-      )}
-      <OAuthClientSetup status={status} onSaved={() => void reload()} />
+      {/* "Usar meu próprio aplicativo": só em instalações sem o login embutido (ou para quem já usa um próprio) */}
+      {status && (!status.googleConfigured || status.googleCustom || status.microsoftCustom) && <OAuthClientSetup status={status} onSaved={() => void reload()} />}
 
       <div className="list-cards cx-list">
         {cfg?.accounts.map((a) => (
