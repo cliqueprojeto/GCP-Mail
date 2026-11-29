@@ -15,7 +15,7 @@
 - O app só enxerga os arquivos que ele mesmo criou no Drive (permissão “drive.file”).
 
 ### Google
-- **Entrar com Google** passa a usar o aplicativo oficial do GCP-Mail embutido na instalação, sem precisar criar projeto, copiar ID ou colar chave. Agenda, Tarefas, Contatos e o backup no Drive funcionam com um clique. A opção “Usar meu próprio aplicativo” continua disponível.
+- **Entrar com Google** passa a usar o aplicativo oficial do GCP-Mail embutido na instalação, sem precisar criar projeto, copiar ID ou colar chave. Agenda, Tarefas, Contatos e o backup no Drive funcionam com um clique. A tela de conexões mostra só o botão Entrar com Google, sem instruções de configuração.
 - **Tudo num clique:** ao entrar com Google, Agenda, Tarefas e Contatos já sincronizam e o backup diário no Drive é ligado automaticamente. Ao adicionar uma conta Gmail, o próprio app oferece essa conexão.
 - Quem já tinha entrado com Google precisa entrar de novo uma vez para autorizar o Drive.
 
