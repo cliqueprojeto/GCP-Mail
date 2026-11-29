@@ -1,0 +1,22 @@
+.cx-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.cx-signin { display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 18px; border-radius: 10px; font-weight: 600; font-size: 14.5px; cursor: pointer; border: 1px solid #dadce0; background: #ffffff; color: #1f1f1f; box-shadow: 0 1px 2px rgba(0,0,0,.08); transition: box-shadow .15s, transform .05s; }
+.cx-signin:hover:not(:disabled) { box-shadow: 0 3px 10px rgba(0,0,0,.14); }
+.cx-signin:active:not(:disabled) { transform: translateY(1px); }
+.cx-signin:disabled { opacity: .6; cursor: progress; }
+.cx-microsoft { border-color: #8c8c8c; }
+.cx-wait { display: flex; align-items: center; gap: 8px; color: var(--accent-text); font-weight: 600; margin: 6px 0; }
+.cx-note { font-size: 12.5px; margin: 8px 0 0; display: flex; gap: 6px; align-items: flex-start; }
+.cx-note svg { flex: none; margin-top: 2px; color: var(--success); }
+.cx-list { margin-top: 14px; }
+.cx-acc { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); padding: 12px 14px; }
+.cx-acc-head { display: flex; align-items: center; gap: 12px; }
+.cx-acc-logo { width: 38px; height: 38px; border-radius: 10px; background: #ffffff; border: 1px solid rgba(0,0,0,.08); display: grid; place-items: center; flex: none; }
+.cx-ok { display: inline-flex; align-items: center; gap: 5px; color: var(--success) !important; }
+.cx-toggles { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; margin-top: 6px; }
+.cx-toggles .toggle-row { padding: 8px 0; border-top: 1px solid var(--border); }
+@media (max-width: 700px) { .cx-toggles { grid-template-columns: 1fr; } }
+.oauth-cta { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.oauth-cta .cx-signin { justify-content: center; }
+.oauth-or { text-align: center; font-size: 12.5px; color: var(--muted); }
+.ct-sync-targets { display: flex; flex-direction: column; gap: 6px; }
+.ct-sync-target { display: flex; align-items: center; gap: 8px; font-size: 13.5px; cursor: pointer; }

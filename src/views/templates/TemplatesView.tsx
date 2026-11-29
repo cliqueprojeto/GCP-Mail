@@ -1,22 +1,25 @@
 // Galeria de modelos + construtor de blocos.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Copy, Download, FileUp, LayoutTemplate, Mail, Megaphone, MoreHorizontal, Pencil, Plus, Search, Sparkles, Trash2 } from 'lucide-react';
-import { Button, Empty, IconButton, Input, Menu } from '../../ui';
+import { Copy, Download, FileUp, LayoutTemplate, Mail, Megaphone, MoreHorizontal, Pencil, Plus, Search, Sparkles, Tag, Trash2 } from 'lucide-react';
+import { Button, Empty, IconButton, Input, Menu, Modal, Select } from '../../ui';
 import { useT } from '../../i18n';
 import '../../i18n/marketing';
 import { currentLocale } from '../campaigns/locale';
 import { useApp } from '../../store/app';
 import { api } from '../../lib/api';
 import type { EmailTemplate } from '../../lib/types';
-import { cloneDesign, type EmailDesign } from '../../lib/blocks/model';
+import { cloneDesign, normalizeDesign, type EmailDesign } from '../../lib/blocks/model';
 import { designFromHtml, renderEmail } from '../../lib/blocks/render';
-import { PRESETS, type PresetTemplate } from '../../lib/blocks/presets';
+import { PRESETS, type PresetCategory } from '../../lib/blocks/presets';
+import { LIcon } from '../../ui/LIcon';
+import { IconColorPicker } from '../../shell/dialogs';
 import { Builder, downloadHtml } from './Builder';
 import { setPendingCampaignTemplate } from '../campaigns/pending';
 import './templates.css';
 
-type Filter = 'all' | 'mine' | PresetTemplate['category'];
-const CATS: Filter[] = ['all', 'mine', 'newsletter', 'evento', 'edital', 'relacionamento', 'vendas', 'simples'];
+type Filter = 'all' | 'mine' | PresetCategory;
+const CATEGORIES: PresetCategory[] = ['newsletter', 'evento', 'convite', 'edital', 'relacionamento', 'vendas', 'negocios', 'pesquisa', 'academico', 'simples'];
+const CATS: Filter[] = ['all', 'mine', ...CATEGORIES];
 
 export function Thumb({ html, height = 240 }: { html: string; height?: number }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -37,7 +40,33 @@ export function Thumb({ html, height = 240 }: { html: string; height?: number })
 
 export function templateDesign(tpl: EmailTemplate): EmailDesign {
   const d = tpl.design as EmailDesign | undefined;
-  return d && d.version === 1 ? cloneDesign(d) : designFromHtml(tpl.html);
+  return d && d.version === 1 ? normalizeDesign(cloneDesign(d)) : designFromHtml(tpl.html);
+}
+
+interface Meta { name: string; description: string; category: PresetCategory; icon: string; color: string }
+
+/** Diálogo de detalhes do modelo: nome, descrição, categoria, ícone e cor. */
+function MetaDialog({ initial, title, onCancel, onSave }: { initial: Meta; title: string; onCancel: () => void; onSave: (m: Meta) => void }) {
+  const t = useT();
+  const [m, setM] = useState<Meta>(initial);
+  return (
+    <Modal open onClose={onCancel} width={560} icon={<span style={{ color: m.color, display: 'grid' }}><LIcon name={m.icon} size={20} /></span>} title={title} subtitle={t('mk.metaHint')}
+      footer={<><Button variant="ghost" onClick={onCancel}>{t('common.cancel')}</Button><Button variant="primary" disabled={!m.name.trim()} onClick={() => onSave({ ...m, name: m.name.trim() })}>{t('common.save')}</Button></>}>
+      <div className="col" style={{ gap: 14 }}>
+        <Input label={t('common.name')} value={m.name} autoFocus onChange={(e) => setM({ ...m, name: e.target.value })} />
+        <Input label={t('mk.description')} value={m.description} placeholder={t('mk.descriptionHint')} onChange={(e) => setM({ ...m, description: e.target.value })} />
+        <Select label={t('mk.category')} value={m.category} onChange={(v) => setM({ ...m, category: v })} options={CATEGORIES.map((c) => ({ value: c, label: t(`mk.cat.${c}`) }))} />
+        <div className="field">
+          <span className="field-label">{t('mk.iconAndColor')}</span>
+          <IconColorPicker icon={m.icon} color={m.color} onIcon={(icon) => setM({ ...m, icon })} onColor={(color) => setM({ ...m, color })} />
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function Badge({ icon, color }: { icon?: string; color?: string }) {
+  return <span className="mk-badge" style={{ ['--b' as string]: color ?? '#5e3feb' }}><LIcon name={icon ?? 'layout-template'} size={16} /></span>;
 }
 
 export default function TemplatesView() {
@@ -46,7 +75,8 @@ export default function TemplatesView() {
   const [mine, setMine] = useState<EmailTemplate[]>([]);
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
-  const [editing, setEditing] = useState<{ id?: string; name: string; design: EmailDesign } | null>(null);
+  const [editing, setEditing] = useState<{ id?: string; name: string; design: EmailDesign; meta?: Partial<Meta> } | null>(null);
+  const [metaFor, setMetaFor] = useState<{ tpl?: EmailTemplate; pending?: { design: EmailDesign; name: string; html: string; openAfter?: boolean }; initial: Meta } | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
 
   const reload = async () => setMine((await api.list<EmailTemplate>('templates')).sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')));
@@ -54,12 +84,18 @@ export default function TemplatesView() {
 
   const presetHtml = useMemo(() => Object.fromEntries(PRESETS.map((p) => [p.id, renderEmail(p.design())])), []);
 
-  const saveTemplate = async (design: EmailDesign, name: string, html: string, id?: string) => {
-    const doc: EmailTemplate = { id: id ?? `tpl-${Date.now().toString(36)}`, name, kind: 'campaign', html, design, updatedAt: new Date().toISOString() };
+  const saveTemplate = async (design: EmailDesign, name: string, html: string, id?: string, meta?: Partial<Meta>) => {
+    const prev = id ? mine.find((m) => m.id === id) : undefined;
+    const doc: EmailTemplate = {
+      ...(prev ?? {}), id: id ?? `tpl-${Date.now().toString(36)}`, name, kind: 'campaign', html, design, updatedAt: new Date().toISOString(),
+      ...(meta ? { description: meta.description, category: meta.category, icon: meta.icon, color: meta.color } : {}),
+    };
     await api.put('templates', doc);
     await reload();
     return doc;
   };
+
+  const defaultMeta = (name: string, extra?: Partial<Meta>): Meta => ({ name, description: '', category: 'simples', icon: 'layout-template', color: '#5e3feb', ...extra });
 
   const useInCampaign = (design: EmailDesign, name: string) => {
     setPendingCampaignTemplate({ design: cloneDesign(design), name });
@@ -69,31 +105,81 @@ export default function TemplatesView() {
 
   const importHtml = async (file: File) => {
     const text = await file.text();
-    const doc = await saveTemplate(designFromHtml(text.replace(/^[\s\S]*<body[^>]*>|<\/body>[\s\S]*$/gi, '')), file.name.replace(/\.html?$/i, ''), text);
+    const doc = await saveTemplate(designFromHtml(text.replace(/^[\s\S]*<body[^>]*>|<\/body>[\s\S]*$/gi, '')), file.name.replace(/\.html?$/i, ''), text, undefined, defaultMeta(file.name));
     toast(t('mk.imported', { name: doc.name }), 'success');
   };
 
+  const metaDialog = metaFor && (
+    <MetaDialog initial={metaFor.initial} title={metaFor.tpl ? t('mk.editDetails') : t('mk.saveAsTemplate')} onCancel={() => setMetaFor(null)}
+      onSave={async (m) => {
+        if (metaFor.tpl) {
+          await api.put('templates', { ...metaFor.tpl, name: m.name, description: m.description, category: m.category, icon: m.icon, color: m.color, updatedAt: new Date().toISOString() });
+          await reload();
+        } else if (metaFor.pending) {
+          const doc = await saveTemplate(metaFor.pending.design, m.name, metaFor.pending.html, undefined, m);
+          if (metaFor.pending.openAfter !== false) setEditing({ id: doc.id, name: m.name, design: metaFor.pending.design });
+        }
+        setMetaFor(null);
+        toast(t('mk.saved'), 'success');
+      }} />
+  );
+
   if (editing) {
     return (
-      <Builder initial={editing.design} name={editing.name} onClose={() => setEditing(null)}
-        onSave={async (design, name, html) => { const doc = await saveTemplate(design, name, html, editing.id); setEditing({ id: doc.id, name, design }); }} />
+      <>
+        <Builder key={editing.id ?? 'new'} initial={editing.design} name={editing.name} onClose={() => setEditing(null)}
+          onSave={async (design, name, html) => {
+            if (!editing.id) { setMetaFor({ pending: { design, name, html }, initial: defaultMeta(name, editing.meta) }); return false; }
+            const doc = await saveTemplate(design, name, html, editing.id);
+            setEditing({ id: doc.id, name, design });
+          }} />
+        {metaDialog}
+      </>
     );
   }
 
-  const match = (name: string, desc = '') => !q.trim() || `${name} ${desc}`.toLowerCase().includes(q.trim().toLowerCase());
-  const presets = PRESETS.filter((p) => (filter === 'all' || filter === p.category) && match(p.name, p.description));
-  const own = mine.filter((m) => (filter === 'all' || filter === 'mine') && match(m.name));
+  const match = (...parts: (string | undefined)[]) => !q.trim() || parts.join(' ').toLowerCase().includes(q.trim().toLowerCase());
+  const presets = PRESETS.filter((p) => (filter === 'all' || filter === p.category) && match(p.name, p.description, t(`mk.cat.${p.category}`)));
+  const own = mine.filter((m) => (filter === 'all' || filter === 'mine' || filter === m.category) && match(m.name, m.description, m.category ? t(`mk.cat.${m.category}`) : ''));
+  const ownGroups = filter === 'mine'
+    ? CATEGORIES.map((c) => ({ c, items: own.filter((m) => (m.category ?? 'simples') === c) })).filter((g) => g.items.length)
+    : [{ c: null as PresetCategory | null, items: own }];
+
+  const ownCard = (tpl: EmailTemplate) => (
+    <article key={tpl.id} className="mk-card">
+      <button type="button" className="mk-card-preview" onClick={() => setEditing({ id: tpl.id, name: tpl.name, design: templateDesign(tpl) })} aria-label={t('common.edit')}>
+        <Thumb html={tpl.html} />
+      </button>
+      <div className="mk-card-body">
+        <Badge icon={tpl.icon} color={tpl.color} />
+        <div className="grow">
+          <strong className="ellipsis">{tpl.name}</strong>
+          <span className="mk-card-meta">{tpl.description || `${tpl.category ? t(`mk.cat.${tpl.category}`) : tpl.kind === 'email' ? t('mk.kindEmail') : t('mk.kindCampaign')} · ${new Date(tpl.updatedAt).toLocaleDateString(currentLocale())}`}</span>
+        </div>
+        <Menu align="right" width={240} trigger={(open) => <IconButton label={t('mk.more')} icon={<MoreHorizontal size={18} />} onClick={open} />} items={[
+          { label: t('mk.useInCampaign'), icon: <Megaphone size={15} />, onClick: () => useInCampaign(templateDesign(tpl), tpl.name) },
+          { label: t('mk.useInEmail'), icon: <Mail size={15} />, onClick: () => useInEmail(tpl.html) },
+          { label: t('common.edit'), icon: <Pencil size={15} />, onClick: () => setEditing({ id: tpl.id, name: tpl.name, design: templateDesign(tpl) }) },
+          { label: t('mk.editDetails'), icon: <Tag size={15} />, onClick: () => setMetaFor({ tpl, initial: defaultMeta(tpl.name, { description: tpl.description ?? '', category: (tpl.category as PresetCategory) ?? 'simples', icon: tpl.icon ?? 'layout-template', color: tpl.color ?? '#5e3feb' }) }) },
+          { label: t('mk.duplicate'), icon: <Copy size={15} />, onClick: async () => { await saveTemplate(templateDesign(tpl), `${tpl.name} (${t('mk.copy')})`, tpl.html, undefined, { description: tpl.description ?? '', category: (tpl.category as PresetCategory) ?? 'simples', icon: tpl.icon ?? 'layout-template', color: tpl.color ?? '#5e3feb' }); } },
+          { label: t('mk.exportHtml'), icon: <Download size={15} />, onClick: () => downloadHtml(tpl.name, tpl.html) },
+          { divider: true, label: '' },
+          { label: t('common.delete'), icon: <Trash2 size={15} />, danger: true, onClick: async () => { if (confirm(t('mk.confirmDelete', { name: tpl.name }))) { await api.remove('templates', tpl.id); await reload(); } } },
+        ]} />
+      </div>
+    </article>
+  );
 
   return (
     <div className="mk-page">
       <div className="mk-page-head">
         <div>
           <h1 className="mk-h1"><LayoutTemplate size={24} className="accent-text" /> {t('mk.templates')}</h1>
-          <p className="muted">{t('mk.templatesSub')}</p>
+          <p className="muted">{t('mk.templatesSub')} · {t('mk.templatesCount', { n: PRESETS.length })}</p>
         </div>
         <div className="row wrap">
           <Button icon={<FileUp size={16} />} onClick={() => importRef.current?.click()}>{t('mk.importHtml')}</Button>
-          <Button variant="primary" icon={<Plus size={16} />} onClick={() => setEditing({ name: t('mk.newTemplate'), design: PRESETS.find((p) => p.id === 'em-branco')!.design() })}>{t('mk.newTemplate')}</Button>
+          <Button variant="primary" icon={<Plus size={16} />} onClick={() => setEditing({ name: t('mk.newTemplate'), design: { version: 1, settings: PRESETS.find((p) => p.id === 'em-branco')!.design().settings, rows: [] } })}>{t('mk.newTemplate')}</Button>
         </div>
         <input ref={importRef} type="file" accept=".html,.htm,text/html" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importHtml(f); e.target.value = ''; }} />
       </div>
@@ -105,35 +191,13 @@ export default function TemplatesView() {
         </div>
       </div>
 
-      {own.length > 0 && (
-        <>
-          <h2 className="mk-h2">{t('mk.cat.mine')}</h2>
-          <div className="mk-grid">
-            {own.map((tpl) => (
-              <article key={tpl.id} className="mk-card">
-                <button type="button" className="mk-card-preview" onClick={() => setEditing({ id: tpl.id, name: tpl.name, design: templateDesign(tpl) })} aria-label={t('common.edit')}>
-                  <Thumb html={tpl.html} />
-                </button>
-                <div className="mk-card-body">
-                  <div className="grow">
-                    <strong className="ellipsis">{tpl.name}</strong>
-                    <span className="mk-card-meta">{tpl.kind === 'email' ? t('mk.kindEmail') : t('mk.kindCampaign')} · {new Date(tpl.updatedAt).toLocaleDateString(currentLocale())}</span>
-                  </div>
-                  <Menu align="right" width={230} trigger={(open) => <IconButton label={t('mk.more')} icon={<MoreHorizontal size={18} />} onClick={open} />} items={[
-                    { label: t('mk.useInCampaign'), icon: <Megaphone size={15} />, onClick: () => useInCampaign(templateDesign(tpl), tpl.name) },
-                    { label: t('mk.useInEmail'), icon: <Mail size={15} />, onClick: () => useInEmail(tpl.html) },
-                    { label: t('common.edit'), icon: <Pencil size={15} />, onClick: () => setEditing({ id: tpl.id, name: tpl.name, design: templateDesign(tpl) }) },
-                    { label: t('mk.duplicate'), icon: <Copy size={15} />, onClick: async () => { await saveTemplate(templateDesign(tpl), `${tpl.name} (${t('mk.copy')})`, tpl.html); } },
-                    { label: t('mk.exportHtml'), icon: <Download size={15} />, onClick: () => downloadHtml(tpl.name, tpl.html) },
-                    { divider: true, label: '' },
-                    { label: t('common.delete'), icon: <Trash2 size={15} />, danger: true, onClick: async () => { if (confirm(t('mk.confirmDelete', { name: tpl.name }))) { await api.remove('templates', tpl.id); await reload(); } } },
-                  ]} />
-                </div>
-              </article>
-            ))}
-          </div>
-        </>
-      )}
+      {own.length > 0 && ownGroups.map((g) => (
+        <div key={g.c ?? 'mine'}>
+          <h2 className="mk-h2">{g.c ? <><LIcon name="folder" size={15} /> {t(`mk.cat.${g.c}`)}</> : t('mk.cat.mine')}</h2>
+          <div className="mk-grid">{g.items.map(ownCard)}</div>
+        </div>
+      ))}
+      {filter === 'mine' && !own.length && <Empty icon={<LayoutTemplate size={26} />} title={t('mk.noMine')} text={t('mk.noMineHint')} />}
 
       {filter !== 'mine' && (
         <>
@@ -142,20 +206,22 @@ export default function TemplatesView() {
           <div className="mk-grid">
             {presets.map((p) => (
               <article key={p.id} className="mk-card">
-                <button type="button" className="mk-card-preview" onClick={() => setEditing({ name: p.name, design: p.design() })} aria-label={t('mk.customize')}>
+                <button type="button" className="mk-card-preview" onClick={() => setEditing({ name: p.name, design: p.design(), meta: { category: p.category, icon: p.icon, color: p.color, description: p.description } })} aria-label={t('mk.customize')}>
                   <Thumb html={presetHtml[p.id]} />
+                  <span className="mk-card-cat">{t(`mk.cat.${p.category}`)}</span>
                   <span className="mk-card-overlay"><Pencil size={15} /> {t('mk.customize')}</span>
                 </button>
                 <div className="mk-card-body">
+                  <Badge icon={p.icon} color={p.color} />
                   <div className="grow">
                     <strong className="ellipsis">{p.name}</strong>
                     <span className="mk-card-meta">{p.description}</span>
                   </div>
-                  <Menu align="right" width={230} trigger={(open) => <IconButton label={t('mk.more')} icon={<MoreHorizontal size={18} />} onClick={open} />} items={[
+                  <Menu align="right" width={240} trigger={(open) => <IconButton label={t('mk.more')} icon={<MoreHorizontal size={18} />} onClick={open} />} items={[
                     { label: t('mk.useInCampaign'), icon: <Megaphone size={15} />, onClick: () => useInCampaign(p.design(), p.name) },
                     { label: t('mk.useInEmail'), icon: <Mail size={15} />, onClick: () => useInEmail(presetHtml[p.id]) },
-                    { label: t('mk.customize'), icon: <Pencil size={15} />, onClick: () => setEditing({ name: p.name, design: p.design() }) },
-                    { label: t('mk.saveCopy'), icon: <Copy size={15} />, onClick: async () => { await saveTemplate(p.design(), p.name, presetHtml[p.id]); toast(t('mk.saved'), 'success'); } },
+                    { label: t('mk.customize'), icon: <Pencil size={15} />, onClick: () => setEditing({ name: p.name, design: p.design(), meta: { category: p.category, icon: p.icon, color: p.color, description: p.description } }) },
+                    { label: t('mk.saveCopy'), icon: <Copy size={15} />, onClick: () => setMetaFor({ pending: { design: p.design(), name: p.name, html: presetHtml[p.id], openAfter: false }, initial: defaultMeta(p.name, { category: p.category, icon: p.icon, color: p.color, description: p.description }) }) },
                     { label: t('mk.exportHtml'), icon: <Download size={15} />, onClick: () => downloadHtml(p.name, presetHtml[p.id]) },
                   ]} />
                 </div>
@@ -164,6 +230,7 @@ export default function TemplatesView() {
           </div>
         </>
       )}
+      {metaDialog}
     </div>
   );
 }

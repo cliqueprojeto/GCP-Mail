@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import {
-  Bot, CloudDownload, DatabaseBackup, Filter, Inbox, KeyRound, Palette, PenLine, Settings2, ShieldCheck, Tags, Users,
+  Bot, CloudDownload, Link2, DatabaseBackup, Filter, Inbox, KeyRound, Palette, PenLine, Settings2, ShieldCheck, Tags, Users,
 } from 'lucide-react';
 import '../../i18n/settings';
 import { useT } from '../../i18n';
@@ -11,11 +11,12 @@ import { AccountsSection } from './sections/Accounts';
 import { CategoriesSection, RulesSection, TagsSection } from './sections/Organize';
 import { AiSection } from './sections/Ai';
 import { BackupSection, SecuritySection, UpdatesSection } from './sections/System';
+import { ConnectionsSection } from './sections/Connections';
 import './settings.css';
 
 const SignaturesPanel = lazy(() => import('../compose/SignaturesPanel').then((m) => ({ default: m.SignaturesPanel })));
 
-type Section = 'general' | 'appearance' | 'accounts' | 'signatures' | 'boxes' | 'rules' | 'tags' | 'ai' | 'backup' | 'security' | 'updates';
+type Section = 'connections' | 'general' | 'appearance' | 'accounts' | 'signatures' | 'boxes' | 'rules' | 'tags' | 'ai' | 'backup' | 'security' | 'updates';
 
 export default function SettingsView() {
   const t = useT();
@@ -26,6 +27,7 @@ export default function SettingsView() {
     { id: 'general', icon: <Settings2 size={18} />, label: t('set.general') },
     { id: 'appearance', icon: <Palette size={18} />, label: t('set.appearance') },
     { id: 'accounts', icon: <Users size={18} />, label: t('set.accounts') },
+    { id: 'connections', icon: <Link2 size={18} />, label: t('set.connections') },
     { id: 'signatures', icon: <PenLine size={18} />, label: t('set.signatures') },
     { id: 'boxes', icon: <Inbox size={18} />, label: t('set.boxes') },
     { id: 'rules', icon: <Filter size={18} />, label: t('set.rules') },
@@ -50,6 +52,7 @@ export default function SettingsView() {
         {section === 'general' && <GeneralSection />}
         {section === 'appearance' && <Card icon={<Palette size={20} />} title={t('theme.title')} subtitle={t('theme.subtitle')}><ThemePicker /></Card>}
         {section === 'accounts' && <AccountsSection />}
+        {section === 'connections' && <ConnectionsSection />}
         {section === 'signatures' && (
           <Suspense fallback={<Spinner />}><SignaturesPanel /></Suspense>
         )}

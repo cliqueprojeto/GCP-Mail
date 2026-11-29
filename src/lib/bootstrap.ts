@@ -96,6 +96,7 @@ function startBackgroundServices() {
   void import('../views/campaigns/sender').then((m) => m.startCampaignScheduler()).catch(() => {});
   void import('../views/mail/actions').then((m) => m.startSnoozeWatcher()).catch(() => {});
   void import('../views/tasks/TasksPanel').then((m) => m.startTaskReminders()).catch(() => {});
+  void import('./sync/engine').then((m) => m.startRemoteSync()).catch(() => {});
 }
 
 let lastNotified = Date.now() - 5 * 60_000;

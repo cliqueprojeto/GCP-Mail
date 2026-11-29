@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { Button, IconButton, Modal, Select, Spinner, Toggle } from '../../ui';
 import { useApp } from '../../store/app';
 import { aiRun } from '../../lib/ai';
-import { placeholderImage, type Align, type Block, type IconItem, type SocialNetwork } from '../../lib/blocks/model';
+import { placeholderImage, type Align, type Block, type IconItem, type MenuItem, type PlanItem, type ProductItem, type SocialNetwork } from '../../lib/blocks/model';
 import { SOCIAL, youtubeId } from '../../lib/blocks/render';
 import { IconBank, type IconPick } from '../../ui/IconBank';
 import { AlignField, ColorField, FontField, ImageField, LinesField, Prop, RangeField, RichField, TextField } from './fields';
@@ -281,7 +281,7 @@ export function BlockProps({ block: b, onPatch, t }: { block: Block; onPatch: (p
       {common}
     </>);
     case 'menu': return (<>
-      <ItemList t={t} items={b.items} onChange={(v) => p({ items: v })} addLabel={t('mk.addLink')} title={(it) => it.label || '—'}
+      <ItemList<MenuItem> t={t} items={b.items} onChange={(v) => p({ items: v })} addLabel={t('mk.addLink')} title={(it) => it.label || '—'}
         make={() => ({ label: t('mk.newLink'), url: 'https://' })}
         render={(it, set) => (<><TextField label={t('mk.label')} value={it.label} onChange={(v) => set({ label: v })} /><TextField label={t('mk.linkUrl')} value={it.url} onChange={(v) => set({ url: v })} /></>)} />
       <TextField label={t('mk.separator')} value={b.separator} onChange={(v) => p({ separator: v })} />
@@ -306,7 +306,7 @@ export function BlockProps({ block: b, onPatch, t }: { block: Block; onPatch: (p
     case 'table': return (<><TableEditor b={b} p={p} t={t} />{fontField}{common}</>);
     case 'products': return (<>
       <Seg label={t('mk.perRow')} value={b.perRow} onChange={(v) => p({ perRow: v })} options={[{ value: 1, label: '1' }, { value: 2, label: '2' }, { value: 3, label: '3' }]} />
-      <ItemList t={t} items={b.items} onChange={(v) => p({ items: v })} addLabel={t('mk.addProduct')} title={(it) => `${it.name} · ${it.price}`}
+      <ItemList<ProductItem> t={t} items={b.items} onChange={(v) => p({ items: v })} addLabel={t('mk.addProduct')} title={(it) => `${it.name} · ${it.price}`}
         make={() => ({ image: placeholderImage(600, 420, 'Produto'), name: t('mk.newProduct'), price: 'R$ 0,00', buttonLabel: t('mk.buy'), url: 'https://' })}
         render={(it, set) => (<>
           <ImageField label={t('mk.image')} value={it.image} onChange={(v) => set({ image: v })} />
@@ -323,7 +323,7 @@ export function BlockProps({ block: b, onPatch, t }: { block: Block; onPatch: (p
       {common}
     </>);
     case 'plans': return (<>
-      <ItemList t={t} items={b.items} onChange={(v) => p({ items: v })} addLabel={t('mk.addPlan')} title={(it) => `${it.highlight ? '★ ' : ''}${it.name} · ${it.price}`}
+      <ItemList<PlanItem> t={t} items={b.items} onChange={(v) => p({ items: v })} addLabel={t('mk.addPlan')} title={(it) => `${it.highlight ? '★ ' : ''}${it.name} · ${it.price}`}
         make={() => ({ name: t('mk.newPlan'), price: 'R$ 0', period: '/mês', audience: '', pain: '', features: [t('mk.feature')], buttonLabel: t('mk.choose'), url: 'https://' })}
         render={(it, set) => (<>
           <TextField label={t('common.name')} value={it.name} onChange={(v) => set({ name: v })} />
@@ -364,7 +364,7 @@ export function BlockProps({ block: b, onPatch, t }: { block: Block; onPatch: (p
     case 'icons': return (<>
       <Seg label={t('mk.layoutStyle')} value={b.layout} onChange={(v) => p({ layout: v })} options={[{ value: 'grid', label: t('mk.grid') }, { value: 'list', label: t('mk.list') }]} />
       {b.layout === 'grid' && <Seg label={t('mk.perRow')} value={b.perRow} onChange={(v) => p({ perRow: v })} options={[1, 2, 3, 4].map((n) => ({ value: n as 1 | 2 | 3 | 4, label: String(n) }))} />}
-      <ItemList t={t} items={b.items} onChange={(v) => p({ items: v })} addLabel={t('mk.addIcon')} title={(it) => `${it.kind === 'emoji' ? it.value : '◆'} ${it.title || '—'}`}
+      <ItemList<IconItem> t={t} items={b.items} onChange={(v) => p({ items: v })} addLabel={t('mk.addIcon')} title={(it) => `${it.kind === 'emoji' ? it.value : '◆'} ${it.title || '—'}`}
         make={() => ({ kind: 'emoji', value: '⭐', title: t('mk.newItem'), text: '' })}
         render={(it, set, i) => (<>
           <Prop label={t('mk.glyph')}>

@@ -341,5 +341,8 @@ export interface EmailTemplate extends Doc {
   design?: unknown; // estrutura do construtor de blocos (kind = campaign)
   thumbnail?: string;
   category?: string;
+  description?: string;
+  icon?: string; // nome lucide
+  color?: string;
   updatedAt: string;
 }

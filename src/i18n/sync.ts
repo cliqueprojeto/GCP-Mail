@@ -1,0 +1,31 @@
+import { defineBundle } from './define';
+import { registerBundle } from './index';
+
+registerBundle(defineBundle({
+  'sync.title': ['Conexões Google e Microsoft', 'Google & Microsoft connections', 'Conexiones Google y Microsoft'],
+  'sync.subtitle': ['Entre com sua conta para sincronizar Agenda, Tarefas e Contatos nos dois sentidos — sem configurar nada.', 'Sign in to sync Calendar, Tasks and Contacts both ways — no setup needed.', 'Inicia sesión para sincronizar Calendario, Tareas y Contactos en ambos sentidos, sin configurar nada.'],
+  'sync.google': ['Entrar com Google', 'Sign in with Google', 'Iniciar sesión con Google'],
+  'sync.microsoft': ['Entrar com Microsoft', 'Sign in with Microsoft', 'Iniciar sesión con Microsoft'],
+  'sync.waiting': ['Conclua o login no navegador que foi aberto…', 'Finish signing in in the browser that opened…', 'Completa el inicio de sesión en el navegador que se abrió…'],
+  'sync.notConfigured': ['Login com {p} ainda não está disponível nesta versão do app.', 'Sign-in with {p} is not available in this app build yet.', 'El inicio de sesión con {p} aún no está disponible en esta versión.'],
+  'sync.notConfiguredDev': ['O desenvolvedor precisa registrar o aplicativo (veja docs/oauth-setup.md).', 'The developer must register the app (see docs/oauth-setup.md).', 'El desarrollador debe registrar la app (ver docs/oauth-setup.md).'],
+  'sync.connected': ['Conectado', 'Connected', 'Conectado'],
+  'sync.calendar': ['Agenda', 'Calendar', 'Calendario'],
+  'sync.tasks': ['Tarefas', 'Tasks', 'Tareas'],
+  'sync.contacts': ['Contatos', 'Contacts', 'Contactos'],
+  'sync.mail': ['E-mail', 'Email', 'Correo'],
+  'sync.mailHintGoogle': ['O e-mail do Gmail continua pela senha de app (mais simples e sem custos de verificação do Google).', 'Gmail mail keeps using an app password (simpler and free of Google verification costs).', 'El correo de Gmail sigue con contraseña de aplicación.'],
+  'sync.addMail': ['Adicionar a caixa de e-mail', 'Add the mailbox', 'Añadir el buzón'],
+  'sync.now': ['Sincronizar agora', 'Sync now', 'Sincronizar ahora'],
+  'sync.last': ['Última sincronização: {d}', 'Last sync: {d}', 'Última sincronización: {d}'],
+  'sync.never': ['ainda não sincronizado', 'not synced yet', 'aún no sincronizado'],
+  'sync.done': ['Sincronizado: {e} eventos, {t} tarefas, {c} contatos', 'Synced: {e} events, {t} tasks, {c} contacts', 'Sincronizado: {e} eventos, {t} tareas, {c} contactos'],
+  'sync.disconnect': ['Desconectar', 'Disconnect', 'Desconectar'],
+  'sync.disconnected': ['Conta desconectada. Nada foi apagado no servidor.', 'Account disconnected. Nothing was deleted on the server.', 'Cuenta desconectada. No se borró nada en el servidor.'],
+  'sync.auto': ['Sincroniza ao abrir o app e a cada 10 minutos. Lembretes criados no GCP-Mail aparecem no Google Agenda/Outlook.', 'Syncs when the app opens and every 10 minutes. Reminders created in GCP-Mail show up in Google Calendar/Outlook.', 'Sincroniza al abrir la app y cada 10 minutos. Los recordatorios creados en GCP-Mail aparecen en Google Calendar/Outlook.'],
+  'sync.privacy': ['O acesso é concedido pelo próprio Google/Microsoft e fica guardado só neste computador. Você pode revogar a qualquer momento na sua conta.', 'Access is granted by Google/Microsoft and stored only on this computer. You can revoke it anytime in your account.', 'El acceso lo concede Google/Microsoft y se guarda solo en este equipo. Puedes revocarlo cuando quieras.'],
+  'sync.syncTo': ['Salvar também em', 'Also save to', 'Guardar también en'],
+  'sync.syncToHint': ['O contato será criado/atualizado nas contas marcadas.', 'The contact will be created/updated in the selected accounts.', 'El contacto se creará/actualizará en las cuentas marcadas.'],
+  'sync.signInFailed': ['Não foi possível entrar: {e}', 'Could not sign in: {e}', 'No se pudo iniciar sesión: {e}'],
+  'sync.or': ['ou use uma senha de app', 'or use an app password', 'o usa una contraseña de aplicación'],
+}));

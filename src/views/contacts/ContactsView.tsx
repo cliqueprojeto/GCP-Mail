@@ -16,6 +16,9 @@ import { openEventEditor } from '../calendar/calStore';
 import { EventEditorHost } from '../calendar/EventEditor';
 import { collectFromMail, contactsFromCsv, contactsFromVcf, contactsToCsv, contactsToVcf, isEmail, mergeDuplicates, newContactId, upsertContacts } from './contactsIO';
 import { SegmentsPanel } from './SegmentsPanel';
+import '../../i18n/sync';
+import '../settings/sections/connections.css';
+import { GoogleG, MicrosoftLogo } from '../../lib/sync/BrandIcons';
 
 type Sort = 'name' | 'recent' | 'frequent';
 
@@ -136,8 +139,10 @@ function ContactsPanel({ contacts, setContacts, segments, reloadSegments }: { co
     toast(t('ct.merged', { n }), 'success');
   };
 
-  const save = async (c: Contact) => {
+  const save = async (c: Contact, syncTargets?: { provider: 'google' | 'microsoft'; email: string }[]) => {
     await api.put('contacts', c);
+    // [OAuth] envia o contato às contas Google/Microsoft escolhidas (e atualiza as já vinculadas)
+    void import('../../lib/sync/engine').then((m) => m.queueRemoteChange('contact', c as unknown as Record<string, unknown> & { id: string }, syncTargets)).catch(() => {});
     const exists = contacts.some((x) => x.id === c.id);
     setContacts(exists ? contacts.map((x) => (x.id === c.id ? c : x)) : [...contacts, c]);
     setSelectedId(c.id);
@@ -280,7 +285,7 @@ function ContactsPanel({ contacts, setContacts, segments, reloadSegments }: { co
           : <Empty icon={<BookUser size={28} />} title={t('ct.pick')} text={t('ct.pickText')} />}
       </section>
 
-      {editing && <ContactEditor c={editing} contacts={contacts} onClose={() => setEditing(null)} onSave={(c) => { void save(c); setEditing(null); }} />}
+      {editing && <ContactEditor c={editing} contacts={contacts} onClose={() => setEditing(null)} onSave={(c, targets) => { void save(c, targets); setEditing(null); }} />}
       {help && (
         <Modal open onClose={() => setHelp(false)} title={t('ct.syncInfo')} icon={<HelpCircle size={20} />} width={520}
           footer={<Button variant="primary" onClick={() => setHelp(false)}>{t('common.close')}</Button>}>
@@ -425,8 +430,12 @@ function ContactDetail({ c, onBack, onEdit, onSave, onDelete, segments, reloadSe
   );
 }
 
-function ContactEditor({ c, contacts, onClose, onSave }: { c: Contact; contacts: Contact[]; onClose: () => void; onSave: (c: Contact) => void }) {
+function ContactEditor({ c, contacts, onClose, onSave }: { c: Contact; contacts: Contact[]; onClose: () => void; onSave: (c: Contact, targets?: { provider: 'google' | 'microsoft'; email: string }[]) => void }) {
   const t = useT();
+  // [OAuth] contas Google/Microsoft conectadas que podem receber o contato
+  const [syncAccounts, setSyncAccounts] = useState<{ provider: 'google' | 'microsoft'; email: string }[]>([]);
+  const [targets, setTargets] = useState<Set<string>>(() => new Set((c.remoteRefs ?? []).map((r) => `${r.provider}:${r.accountEmail}`)));
+  useEffect(() => { void import('../../lib/sync/engine').then((m) => m.getConfig()).then((cfg) => setSyncAccounts(cfg.accounts.filter((a) => a.contacts).map((a) => ({ provider: a.provider, email: a.email })))).catch(() => {}); }, []);
   const isNew = !contacts.some((x) => x.id === c.id);
   const [d, setD] = useState<Contact>(c);
   const [emails, setEmails] = useState(((c.emails as string[] | undefined) ?? []).join(', '));
@@ -437,7 +446,8 @@ function ContactEditor({ c, contacts, onClose, onSave }: { c: Contact; contacts:
     if (!isEmail(email)) { setErr(t('ct.invalidEmail')); return; }
     if (contacts.some((x) => x.id !== d.id && x.email.toLowerCase() === email)) { setErr(t('ct.duplicate')); return; }
     const extra = emails.split(/[,;\s]+/).map((e) => e.trim().toLowerCase()).filter((e) => isEmail(e) && e !== email);
-    onSave({ ...d, email, name: d.name.trim() || email.split('@')[0], emails: extra.length ? extra : undefined, tags: [...new Set(tags.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean))] });
+    onSave({ ...d, email, name: d.name.trim() || email.split('@')[0], emails: extra.length ? extra : undefined, tags: [...new Set(tags.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean))] },
+      syncAccounts.filter((a) => targets.has(`${a.provider}:${a.email}`)));
   };
   return (
     <Modal open onClose={onClose} width={560} title={isNew ? t('ct.new') : t('ct.edit')} icon={<UserPlus size={20} />}
@@ -453,6 +463,23 @@ function ContactEditor({ c, contacts, onClose, onSave }: { c: Contact; contacts:
         <Input label={t('ct.tags')} icon={<TagIcon size={16} />} value={tags} onChange={(e) => setTags(e.target.value)} hint="patrocinador, imprensa, edital-2027" />
         <Textarea label={t('ct.notes')} rows={3} value={d.notes ?? ''} onChange={(e) => setD({ ...d, notes: e.target.value || undefined })} />
         <Toggle checked={!!d.unsubscribed} onChange={(v) => setD({ ...d, unsubscribed: v || undefined })} label={t('ct.unsub')} description={t('ct.unsubDesc')} />
+        {syncAccounts.length > 0 && (
+          <div className="field">
+            <span className="field-label">{t('sync.syncTo')}</span>
+            <div className="ct-sync-targets">
+              {syncAccounts.map((a) => {
+                const k = `${a.provider}:${a.email}`;
+                return (
+                  <label key={k} className="ct-sync-target">
+                    <input type="checkbox" checked={targets.has(k)} onChange={(e) => { const n = new Set(targets); if (e.target.checked) n.add(k); else n.delete(k); setTargets(n); }} />
+                    {a.provider === 'google' ? <GoogleG size={16} /> : <MicrosoftLogo size={14} />} {a.email}
+                  </label>
+                );
+              })}
+            </div>
+            <span className="field-hint">{t('sync.syncToHint')}</span>
+          </div>
+        )}
         <button type="submit" hidden />
       </form>
     </Modal>

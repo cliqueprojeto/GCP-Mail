@@ -153,3 +153,5 @@ registerBundle(defineBundle({
   'set.avatarPhotosDesc': ['Usa o Gravatar e o logotipo do domínio da empresa. O endereço é enviado de forma anônima (hash) a esses serviços.', 'Uses Gravatar and the company domain logo. The address is sent anonymously (hashed) to these services.', 'Usa Gravatar y el logotipo del dominio. La dirección se envía de forma anónima (hash).'],
   'set.privacyDesc': ['Mostra "Conta 1, Conta 2…" no lugar dos endereços — útil para gravar a tela ou trabalhar em público.', 'Shows "Account 1, Account 2…" instead of addresses — handy for screen recording or working in public.', 'Muestra "Cuenta 1, Cuenta 2…" en lugar de direcciones — útil al grabar la pantalla.'],
 }));
+
+registerBundle(defineBundle({ 'set.connections': ['Google e Microsoft', 'Google & Microsoft', 'Google y Microsoft'] }));

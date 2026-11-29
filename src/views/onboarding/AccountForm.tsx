@@ -13,6 +13,12 @@ import { ProviderIcon } from '../../ui/ProviderIcon';
 import { reloadAccounts, syncAll } from '../../lib/bootstrap';
 import { useApp } from '../../store/app';
 import './accounts.css';
+// [OAuth] login com Google/Microsoft
+import '../../i18n/sync';
+import { GoogleG, MicrosoftLogo } from '../../lib/sync/BrandIcons';
+import { useOAuthStatus } from '../../lib/sync/useOAuth';
+import { addOAuthMailAccount, signInWith } from '../settings/sections/Connections';
+import '../settings/sections/connections.css';
 
 const STEP_ORDER: ConnectionStep['step'][] = ['dns', 'connect', 'tls', 'login', 'list', 'smtp'];
 
@@ -91,6 +97,30 @@ export function AccountForm({ preset, initialEmail, onBack, onDone }: { preset: 
   const [usernameTouched, setUsernameTouched] = useState(false);
   const oauth = cfg.auth === 'oauth2';
   const appPw = cfg.auth === 'app-password';
+  // [OAuth] botão "Entrar com Google/Microsoft" quando o app tem cliente OAuth configurado
+  const { status: oauthStatus } = useOAuthStatus();
+  const oauthProvider: 'google' | 'microsoft' | null = preset.id === 'gmail' ? 'google' : preset.id === 'outlook' || preset.id === 'office365' ? 'microsoft' : null;
+  const oauthReady = oauthProvider === 'microsoft' ? !!oauthStatus?.microsoftConfigured : oauthProvider === 'google' ? !!(oauthStatus?.googleConfigured && oauthStatus.googleMail) : false;
+  const [oauthBusy, setOauthBusy] = useState(false);
+  const oauthConnect = async () => {
+    if (!oauthProvider) return;
+    setOauthBusy(true);
+    try {
+      const id = await signInWith(oauthProvider, 'mail', t, cfg.email || undefined);
+      if (id) { await addOAuthMailAccount(oauthProvider, id); setCfg((c) => ({ ...c, email: id.email })); setDone(true); }
+    } catch (e) {
+      setReport({ ok: false, steps: [], errorCode: 'unknown', errorDetail: e instanceof Error ? e.message : String(e) });
+    } finally { setOauthBusy(false); }
+  };
+  const oauthButton = oauthReady && oauthProvider ? (
+    <div className="oauth-cta">
+      <button type="button" className={`cx-signin cx-${oauthProvider}`} disabled={oauthBusy} onClick={() => void oauthConnect()}>
+        {oauthProvider === 'google' ? <GoogleG size={20} /> : <MicrosoftLogo size={18} />}
+        <span>{oauthBusy ? t('sync.waiting') : t(oauthProvider === 'google' ? 'sync.google' : 'sync.microsoft')}</span>
+      </button>
+      {!oauth && <span className="oauth-or">{t('sync.or')}</span>}
+    </div>
+  ) : null;
   const help = preset.id === 'gmail' || preset.id === 'yahoo' || preset.id === 'icloud' ? t(`acc.help.${preset.id}`) : t('acc.help.generic');
 
   const set = (p: Partial<AccountConfig>) => { setCfg((c) => ({ ...c, ...p })); setReport(null); setFormError(''); };
@@ -180,7 +210,8 @@ export function AccountForm({ preset, initialEmail, onBack, onDone }: { preset: 
         </div>
       </div>
 
-      {oauth && (
+      {oauthButton}
+      {oauth && !oauthReady && (
         <div className="notice notice-warning">
           <AlertTriangle size={18} />
           <div>
@@ -268,7 +299,8 @@ export function AccountForm({ preset, initialEmail, onBack, onDone }: { preset: 
           </div>
         </>
       )}
-      {oauth && <div className="acc-foot"><span /><Button variant="secondary" type="button" onClick={onBack}>{t('common.back')}</Button></div>}
+      {oauth && report && !report.ok && <div className="notice notice-danger" role="alert"><div className="grow"><strong>{t('acc.err.title')}</strong><p>{report.errorDetail}</p></div></div>}
+      {oauth && <div className="acc-foot"><span />{oauthReady && <Button variant="ghost" type="button" icon={<KeyRound size={15} />} onClick={() => set({ auth: 'password' })}>{t('acc.tryPassword')}</Button>}<Button variant="secondary" type="button" onClick={onBack}>{t('common.back')}</Button></div>}
     </form>
   );
 }
