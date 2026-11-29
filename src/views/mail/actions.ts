@@ -5,6 +5,10 @@ import { shortDateTime } from '../../lib/format';
 import type { MessageSummary } from '../../lib/types';
 
 const t = (k: string, v?: Record<string, string | number>) => translate(useApp.getState().lang, k, v);
+/** Atualiza a lista na tela imediatamente (o servidor confirma em segundo plano). */
+function patchList(msgs: MessageSummary[], patch: Partial<MessageSummary>) {
+  window.dispatchEvent(new CustomEvent('gcp-msg-patch', { detail: { ids: msgs.map((m) => m.id), patch } }));
+}
 const done = () => { const s = useApp.getState(); s.refresh(); };
 
 async function guard(fn: () => Promise<void>) {
@@ -33,8 +37,8 @@ export const mailActions = {
     done();
     useApp.getState().toast(t('mail.spammed'), 'success');
   }),
-  read: (msgs: MessageSummary[], seen: boolean) => guard(async () => { await api.setFlags(msgs.map((m) => m.id), { seen }); done(); }),
-  star: (msgs: MessageSummary[], flagged: boolean) => guard(async () => { await api.setFlags(msgs.map((m) => m.id), { flagged }); done(); }),
+  read: (msgs: MessageSummary[], seen: boolean) => guard(async () => { patchList(msgs, { seen }); await api.setFlags(msgs.map((m) => m.id), { seen }); done(); }),
+  star: (msgs: MessageSummary[], flagged: boolean) => guard(async () => { patchList(msgs, { flagged }); await api.setFlags(msgs.map((m) => m.id), { flagged }); done(); }),
   snooze: (msgs: MessageSummary[], until: Date | null) => guard(async () => {
     await api.updateLocal(msgs.map((m) => m.id), { snoozedUntil: until ? until.toISOString() : null });
     if (until) {

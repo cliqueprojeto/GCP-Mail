@@ -5,6 +5,8 @@ import { NeuroIcon } from '../../ui/NeuroIcon';
 import { api } from '../../lib/api';
 import { snoozePresets } from '../../lib/format';
 import { categoryLabel } from './menus';
+import { FileTypeIcon } from '../../ui/FileTypeIcon';
+import { kindOfFile } from './AttachmentFilters';
 import { useT } from '../../i18n';
 import { useApp } from '../../store/app';
 import { formatListDate } from '../../lib/format';
@@ -76,6 +78,12 @@ const Row = memo(function Row({ item, active, checked, onOpen, onCheck, showAcco
           {item.members.some((x) => x.hasAttachments) && <Paperclip size={14} className="muted" />}
           {m.snoozedUntil && new Date(m.snoozedUntil) > new Date() && <Clock size={14} className="accent-text" />}
         </div>
+        {(m.attachmentNames?.length ?? 0) > 0 && m.attachmentNames![0] !== 'anexo' && (
+          <div className="mrow-files">
+            {m.attachmentNames!.slice(0, 3).map((n, k) => <span key={k} className="mrow-file" title={n}><FileTypeIcon kind={kindOfFile(n)} size={16} /><span>{n}</span></span>)}
+            {m.attachmentNames!.length > 3 && <span className="mrow-file">+{m.attachmentNames!.length - 3}</span>}
+          </div>
+        )}
       </div>
       <div className="mrow-hover" onClick={(e) => e.stopPropagation()}>
         <button aria-label={t('mail.archive')} title={t('mail.archive')} onClick={() => void mailActions.archive(item.members)}><Archive size={16} /></button>

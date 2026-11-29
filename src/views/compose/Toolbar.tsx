@@ -3,7 +3,7 @@ import { useEditorState } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import {
   AlignJustify, SeparatorHorizontal, Table2, AlignCenter, AlignLeft, AlignRight, Bold, Ellipsis, Highlighter, Image as ImageIcon, Italic, LayoutTemplate, Link as LinkIcon, List, ListChecks,
-  ListOrdered, Paperclip, Palette, Quote, Redo2, RemoveFormatting, Signature, Slash, Sparkles, Strikethrough, Underline as UnderlineIcon, Undo2,
+  ListOrdered, Paperclip, Palette, Quote, Redo2, RemoveFormatting, Signature, Slash, Bot, Strikethrough, Underline as UnderlineIcon, Undo2, Mic, Video, SquarePlay, Plug, ChartColumn, BookmarkPlus, Shapes,
 } from 'lucide-react';
 import { useT } from '../../i18n';
 import { Menu, type MenuItem } from '../../ui';
@@ -19,7 +19,8 @@ export const AI_ACTIONS = [
 ];
 export const aiActionLabelKey = (a: string) => (a.startsWith('tone:') ? `ai.tone.${a.slice(5)}` : a.startsWith('translate:') ? `ai.translate.${a.slice(10)}` : `ai.${a}`);
 
-export type ToolAction = 'link' | 'image' | 'attach' | 'emoji' | 'signature' | 'template' | 'slash' | 'divider' | 'table';
+export type ToolAction = 'link' | 'image' | 'attach' | 'emoji' | 'signature' | 'template' | 'slash' | 'divider' | 'table'
+  | 'iconBank' | 'recordAudio' | 'recordVideo' | 'youtube' | 'embed' | 'chart' | 'saveTemplate';
 
 function Btn({ active, label, onClick, children, className = '' }: { active?: boolean; label: string; onClick: () => void; children: React.ReactNode; className?: string }) {
   return (
@@ -62,7 +63,7 @@ export function Toolbar({ editor, onTool, onAi, variant = 'full' }: { editor: Ed
     }),
   });
   const c = () => editor.chain().focus();
-  const aiItems: MenuItem[] = AI_ACTIONS.map((a) => ({ label: t(aiActionLabelKey(a)), icon: <Sparkles size={15} />, onClick: () => onAi?.(a) }));
+  const aiItems: MenuItem[] = AI_ACTIONS.map((a) => ({ label: t(aiActionLabelKey(a)), icon: <Bot size={15} />, onClick: () => onAi?.(a) }));
   const moreItems: MenuItem[] = [
     { label: t('editor.tb.strike'), icon: <Strikethrough size={15} />, onClick: () => c().toggleStrike().run() },
     { label: t('editor.tb.quote'), icon: <Quote size={15} />, onClick: () => c().toggleBlockquote().run() },
@@ -77,11 +78,17 @@ export function Toolbar({ editor, onTool, onAi, variant = 'full' }: { editor: Ed
     { label: t('editor.tb.commands'), icon: <Slash size={15} />, onClick: () => onTool('slash') },
     { label: t('editor.tb.image'), icon: <ImageIcon size={15} />, onClick: () => onTool('image') },
     { label: t('editor.tb.attach'), icon: <Paperclip size={15} />, onClick: () => onTool('attach') },
-    { label: t('editor.tb.emoji'), icon: <FaceSlightlySmiling size={15} />, onClick: () => onTool('emoji') },
+    { label: t('editor.tb.iconBank'), icon: <Shapes size={15} />, onClick: () => onTool('iconBank') },
+    { label: t('editor.tb.recordAudio'), icon: <Mic size={15} />, onClick: () => onTool('recordAudio') },
+    { label: t('editor.tb.recordVideo'), icon: <Video size={15} />, onClick: () => onTool('recordVideo') },
+    { label: t('editor.tb.youtube'), icon: <SquarePlay size={15} />, onClick: () => onTool('youtube') },
+    { label: t('editor.tb.embed'), icon: <Plug size={15} />, onClick: () => onTool('embed') },
+    { label: t('editor.tb.chart'), icon: <ChartColumn size={15} />, onClick: () => onTool('chart') },
+    { label: t('tpl.save'), icon: <BookmarkPlus size={15} />, onClick: () => onTool('saveTemplate') },
     { label: t('editor.tb.signature'), icon: <Signature size={15} />, onClick: () => onTool('signature') },
     { label: t('editor.tb.template'), icon: <LayoutTemplate size={15} />, onClick: () => onTool('template') },
     { label: t('editor.tb.clear'), icon: <RemoveFormatting size={15} />, onClick: () => c().unsetAllMarks().clearNodes().run() },
-  ].filter((it) => !sig || !['editor.tb.commands', 'editor.tb.attach', 'editor.tb.signature', 'editor.tb.template', 'editor.tb.task', 'editor.tb.quote'].some((k) => it.label === t(k)));
+  ].filter((it) => !sig || !['editor.tb.commands', 'editor.tb.attach', 'editor.tb.signature', 'editor.tb.template', 'editor.tb.task', 'editor.tb.quote', 'editor.tb.recordAudio', 'editor.tb.recordVideo', 'editor.tb.youtube', 'editor.tb.embed', 'editor.tb.chart', 'tpl.save'].some((k) => it.label === t(k)));
   return (
     <div className={`cmp-toolbar ${sig ? 'is-sig' : ''}`} role="toolbar">
       <Btn label={t('editor.tb.undo')} onClick={() => c().undo().run()} className={st.canUndo ? '' : 'is-disabled'}><Undo2 size={16} /></Btn>
@@ -110,7 +117,10 @@ export function Toolbar({ editor, onTool, onAi, variant = 'full' }: { editor: Ed
       <Btn label={t('editor.tb.link')} active={st.link} onClick={() => onTool('link')}><LinkIcon size={16} /></Btn>
       <Btn label={t('editor.tb.image')} onClick={() => onTool('image')} className="tb-narrow"><ImageIcon size={16} /></Btn>
       {!sig && <Btn label={t('editor.tb.attach')} onClick={() => onTool('attach')} className="tb-narrow"><Paperclip size={16} /></Btn>}
-      <Btn label={t('editor.tb.emoji')} onClick={() => onTool('emoji')} className="tb-secondary"><FaceSlightlySmiling size={16} /></Btn>
+      <Btn label={t('editor.tb.iconBank')} onClick={() => onTool('iconBank')} className="tb-secondary"><FaceSlightlySmiling size={16} /></Btn>
+      {!sig && <Btn label={t('editor.tb.recordAudio')} onClick={() => onTool('recordAudio')} className="tb-tertiary"><Mic size={16} /></Btn>}
+      {!sig && <Btn label={t('editor.tb.recordVideo')} onClick={() => onTool('recordVideo')} className="tb-tertiary"><Video size={16} /></Btn>}
+      {!sig && <Btn label={t('editor.tb.youtube')} onClick={() => onTool('youtube')} className="tb-tertiary"><SquarePlay size={16} /></Btn>}
       <Btn label={t('editor.tb.divider')} onClick={() => onTool('divider')} className="tb-tertiary"><SeparatorHorizontal size={16} /></Btn>
       <Btn label={t('editor.tb.table')} onClick={() => onTool('table')} className="tb-tertiary"><Table2 size={16} /></Btn>
       {!sig && <Btn label={t('editor.tb.signature')} onClick={() => onTool('signature')} className="tb-tertiary"><Signature size={16} /></Btn>}
@@ -119,7 +129,7 @@ export function Toolbar({ editor, onTool, onAi, variant = 'full' }: { editor: Ed
       <span className="grow" />
       {!sig && onAi && (
         <Menu align="right" width={230} items={aiItems} trigger={(open) => (
-          <button type="button" className="tb-ai" onMouseDown={(e) => e.preventDefault()} onClick={open} title={t('editor.adjustAi')}><Sparkles size={15} /><span>{t('editor.tb.ai')}</span></button>
+          <button type="button" className="tb-ai" onMouseDown={(e) => e.preventDefault()} onClick={open} title={t('editor.adjustAi')}><Bot size={15} /><span>{t('editor.tb.ai')}</span></button>
         )} />
       )}
       <span className="tb-more">
@@ -153,8 +163,8 @@ export function SelectionBubble({ editor, onTool, onAi }: { editor: Editor; onTo
       <Btn label={t('editor.tb.highlight')} active={st.highlight} onClick={() => c().toggleHighlight({ color: '#fff1a8' }).run()}><Highlighter size={15} /></Btn>
       <ColorMenu editor={editor} kind="color" />
       <span className="tb-sep" />
-      <Menu width={230} items={AI_ACTIONS.map((a) => ({ label: t(aiActionLabelKey(a)), icon: <Sparkles size={15} />, onClick: () => onAi(a) }))} trigger={(open) => (
-        <button type="button" className="tb-ai" onMouseDown={(e) => e.preventDefault()} onClick={open}><Sparkles size={14} /><span>{t('editor.adjustAi')}</span></button>
+      <Menu width={230} items={AI_ACTIONS.map((a) => ({ label: t(aiActionLabelKey(a)), icon: <Bot size={15} />, onClick: () => onAi(a) }))} trigger={(open) => (
+        <button type="button" className="tb-ai" onMouseDown={(e) => e.preventDefault()} onClick={open}><Bot size={14} /><span>{t('editor.adjustAi')}</span></button>
       )} />
     </BubbleMenu>
   );

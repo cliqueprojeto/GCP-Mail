@@ -9,13 +9,19 @@ export interface WebAppsConfig {
   custom: WebApp[];
   showDock: boolean;
   dockSide: 'left' | 'right';
+  /** como abrir ao clicar na barra: painel integrado ao lado da barra ou janela separada */
+  openMode?: 'panel' | 'window';
+  panelWidths?: Record<string, number>;
 }
 
-const defaults: WebAppsConfig = { id: 'config', enabled: DEFAULT_ENABLED, pinned: DEFAULT_PINNED, custom: [], showDock: false, dockSide: 'left' };
+const defaults: WebAppsConfig = { id: 'config', enabled: DEFAULT_ENABLED, pinned: DEFAULT_PINNED, custom: [], showDock: true, dockSide: 'right', openMode: 'panel', panelWidths: {} };
 
 interface State {
   loaded: boolean;
   cfg: WebAppsConfig;
+  /** WebApp aberto no painel integrado (null = fechado) */
+  panel: string | null;
+  setPanel: (id: string | null) => void;
   load: () => Promise<void>;
   save: (p: Partial<WebAppsConfig>) => Promise<void>;
 }
@@ -23,6 +29,8 @@ interface State {
 export const useWebApps = create<State>((set, get) => ({
   loaded: false,
   cfg: defaults,
+  panel: null,
+  setPanel: (panel) => set({ panel }),
   load: async () => {
     if (get().loaded) return;
     const doc = await api.get<WebAppsConfig>('webapps', 'config').catch(() => null);
@@ -81,4 +89,12 @@ export async function openWebApp(app: WebApp): Promise<void> {
 
 export function openInBrowser(app: WebApp) {
   void api.openUrl(app.url);
+}
+
+/** Clique na barra: abre no painel integrado (padrão) ou em janela separada. */
+export function activateWebApp(app: WebApp) {
+  const st = useWebApps.getState();
+  if ((st.cfg.openMode ?? 'panel') === 'window') return openWebApp(app);
+  st.setPanel(st.panel === app.id ? null : app.id);
+  return Promise.resolve();
 }

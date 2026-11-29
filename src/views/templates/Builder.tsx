@@ -96,7 +96,6 @@ export function Builder({ initial, name: initialName, onSave, onClose, saveLabel
   const [hand, setHand] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { loadPreviewFonts(); }, []);
   // Ao abrir, ajusta o zoom se a largura de visualização não couber na tela.
   useEffect(() => {
     const el = scrollRef.current;

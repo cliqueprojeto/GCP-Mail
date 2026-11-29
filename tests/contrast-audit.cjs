@@ -8,6 +8,8 @@ const VIEWS = [
   ['Caixa de entrada', null],
   ['Neuro Mails', null],
   ['Calendário', null],
+  ['Tarefas', null],
+  ['WebApps', null],
   ['Contatos', null],
   ['Mail marketing', null],
   ['Modelos', null],

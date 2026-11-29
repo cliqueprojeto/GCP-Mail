@@ -185,6 +185,70 @@ impl Core {
         self.db.delete_account(id)
     }
 
+    /// Descobre os nomes dos anexos de mensagens antigas (somente a estrutura, sem baixar arquivos).
+    pub async fn backfill_attachment_names(&self, acc: &Account) -> Result<(), String> {
+        let missing = self.db.missing_attachment_names(&acc.id, 400);
+        if missing.is_empty() {
+            return Ok(());
+        }
+        let mut by_folder: std::collections::BTreeMap<String, Vec<u32>> = Default::default();
+        for (f, u) in missing {
+            by_folder.entry(f).or_default().push(u);
+        }
+        let mut g = self.session(acc).await.map_err(|e| e.detail)?;
+        let s = g.as_mut().ok_or("sem sessão")?;
+        for (folder, uids) in by_folder {
+            if imap::examine(s, &folder).await.is_err() {
+                continue;
+            }
+            for chunk in uids.chunks(100) {
+                if let Ok(list) = imap::fetch_structure(s, chunk).await {
+                    for (uid, names) in list {
+                        let names = if names.is_empty() { vec!["anexo".to_string()] } else { names };
+                        let _ = self.db.set_attachment_names(&format!("{}:{}:{}", acc.id, folder, uid), &names);
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Reaplica categorias e regras do usuário aos e-mails já baixados (marcadores, categoria, favorito, lido).
+    /// Só altera a cópia local; não mexe no servidor. Retorna quantas mensagens mudaram.
+    pub fn reapply_rules(&self) -> Result<u32, String> {
+        let ctx = self.classify_ctx();
+        let all = self.db.query(&MessageQuery { folder_role: Some("all".into()), limit: Some(5000), ..Default::default() })?;
+        let inbox = self.db.query(&MessageQuery { limit: Some(5000), ..Default::default() })?;
+        let mut seen = std::collections::HashSet::new();
+        let mut changed = 0u32;
+        for m in all.into_iter().chain(inbox) {
+            if !seen.insert(m.id.clone()) {
+                continue;
+            }
+            let to_text = m.to.iter().map(|a| a.email.clone()).collect::<Vec<_>>().join(" ");
+            let from = format!("{} {}", m.from.name.clone().unwrap_or_default(), m.from.email);
+            let ci = ClassifyInput { from: &from, to: &to_text, subject: &m.subject, body: &m.snippet, list_unsubscribe: m.list_unsubscribe.as_deref(), list_id: None, precedence: None };
+            let o = parse::apply_user_rules(&ci, &ctx.0, &ctx.1);
+            let new_tags: Vec<String> = o.tags.iter().filter(|t| !m.tags.contains(t)).cloned().collect();
+            let new_cat = o.category.clone().filter(|c| *c != m.category);
+            if new_tags.is_empty() && new_cat.is_none() && !(o.star && !m.flagged) && !(o.read && !m.seen) && !(o.archive && !m.archived) {
+                continue;
+            }
+            let patch = LocalPatch {
+                add_tags: if new_tags.is_empty() { None } else { Some(new_tags) },
+                category: new_cat,
+                archived: if o.archive && !m.archived { Some(true) } else { None },
+                ..Default::default()
+            };
+            self.db.update_local(&[m.id.clone()], &patch)?;
+            if (o.star && !m.flagged) || (o.read && !m.seen) {
+                self.db.update_flags_local(&[m.id.clone()], if o.read { Some(true) } else { None }, if o.star { Some(true) } else { None })?;
+            }
+            changed += 1;
+        }
+        Ok(changed)
+    }
+
     // ---------------- sincronização ----------------
     fn classify_ctx(&self) -> (Vec<Value>, Vec<Value>) {
         (self.db.doc_list("categories").unwrap_or_default(), self.db.doc_list("rules").unwrap_or_default())
@@ -225,9 +289,13 @@ impl Core {
             list_unsubscribe: p.list_unsubscribe.clone(),
             in_reply_to: p.in_reply_to.clone(),
             references: p.references.clone(),
+            attachment_names: p.attachments.iter().filter(|a| !a.inline && !a.filename.starts_with("anexo-")).map(|a| a.filename.clone()).collect(),
         };
         let body_text = parse::make_snippet(&p.snippet, 2000);
         let new = self.db.insert_message(&m, &body_text, pop_uidl)?;
+        if new {
+            let _ = self.db.set_attachment_names(&m.id, &m.attachment_names);
+        }
         Ok((new, new && outcome.star && !flags.1, new && outcome.read && !flags.0))
     }
 
@@ -250,6 +318,9 @@ impl Core {
                 let _ = self.db.save_account(&acc2);
                 if inbox_new > 0 {
                     self.emit("mail-new", json!({"accountId": account_id, "count": inbox_new}));
+                }
+                if acc2.config.incoming_protocol == IncomingProtocol::Imap {
+                    let _ = self.backfill_attachment_names(&acc2).await;
                 }
                 self.emit("sync-progress", json!({"accountId": account_id, "stage": "done", "done": 1, "total": 1}));
                 SyncReport { account_id: account_id.into(), ok: true, new_messages: new_msgs, folders, error_code: None, error_detail: None }
@@ -342,6 +413,7 @@ impl Core {
                 let (new, star, read) = self
                     .store_parsed(acc, &f.path, fx.uid, &fx.partial, (fx.seen, fx.flagged, fx.answered), fx.size, fx.internal_date.clone(), fx.bs_attachment, &ctx, None)
                     .map_err(|e| MailError::new("unknown", e))?;
+                let _ = self.db.set_attachment_names(&format!("{}:{}:{}", acc.id, f.path, fx.uid), &fx.attachment_names);
                 if new {
                     new_total += 1;
                     if f.role == "inbox" && max_uid > 0 && !fx.seen {
@@ -458,6 +530,11 @@ impl Core {
 
     pub async fn set_flags(&self, ids: &[String], seen: Option<bool>, flagged: Option<bool>) -> Result<(), String> {
         self.db.update_flags_local(ids, seen, flagged)?;
+        self.push_flags_server(ids, seen, flagged).await
+    }
+
+    /// Envia as marcações ao servidor IMAP (a cópia local já foi atualizada).
+    pub async fn push_flags_server(&self, ids: &[String], seen: Option<bool>, flagged: Option<bool>) -> Result<(), String> {
         let mut errors = vec![];
         for ((acc_id, folder), items) in self.group(ids) {
             let Ok(acc) = self.db.account(&acc_id) else { continue };
@@ -580,6 +657,7 @@ impl Core {
                 let fetched = imap::fetch_uids(s, chunk).await.map_err(|e| e.detail)?;
                 for fx in fetched {
                     let _ = self.store_parsed(&acc, &f, fx.uid, &fx.partial, (fx.seen, fx.flagged, fx.answered), fx.size, fx.internal_date.clone(), fx.bs_attachment, &ctx, None);
+                    let _ = self.db.set_attachment_names(&format!("{}:{}:{}", acc.id, f, fx.uid), &fx.attachment_names);
                 }
             }
         }

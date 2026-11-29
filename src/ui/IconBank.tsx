@@ -3,7 +3,7 @@ import { memo, useMemo, useState } from 'react';
 import { Search, Smile, Shapes, Loader2 } from 'lucide-react';
 import { defineBundle } from '../i18n/define';
 import { registerBundle, useT } from '../i18n';
-import { EMOJI_CATEGORIES, iconComponent, iconToPng, searchEmojis, searchIcons } from '../lib/iconBank';
+import { EMOJI_CATEGORIES, SKIN_TONES, iconComponent, iconToPng, searchEmojis, searchIcons, supportsSkinTone, withSkinTone } from '../lib/iconBank';
 import './icon-bank.css';
 
 registerBundle(defineBundle({
@@ -16,6 +16,8 @@ registerBundle(defineBundle({
   'ib.more': ['Mostrar mais', 'Show more', 'Mostrar más'],
   'ib.count': ['{n} resultados', '{n} results', '{n} resultados'],
   'ib.none': ['Nada encontrado. Tente outra palavra em português ou inglês.', 'Nothing found. Try another word in English or Portuguese.', 'Nada encontrado. Prueba otra palabra en portugués o inglés.'],
+  'ib.tone': ['Tom de pele', 'Skin tone', 'Tono de piel'],
+  'ib.toneDefault': ['Padrão', 'Default', 'Predeterminado'],
   'ib.iconHint': ['Ícones viram imagem PNG na cor escolhida, compatível com Gmail, Outlook e celulares.', 'Icons become PNG images in the chosen color, compatible with Gmail, Outlook and phones.', 'Los iconos se convierten en PNG del color elegido, compatibles con Gmail, Outlook y móviles.'],
 }));
 
@@ -51,6 +53,8 @@ export function IconBank({ onPick, mode = 'both', initialColor = '#5e3feb', init
   const [size, setSize] = useState(48);
   const [limit, setLimit] = useState(PAGE);
   const [busy, setBusy] = useState<string | null>(null);
+  const [tone, setToneState] = useState<string>(() => { try { return localStorage.getItem('gcp-emoji-tone') ?? ''; } catch { return ''; } });
+  const setTone = (v: string) => { setToneState(v); try { localStorage.setItem('gcp-emoji-tone', v); } catch { /* sem armazenamento */ } };
 
   const emojis = useMemo(() => searchEmojis(q, q ? undefined : cat), [q, cat]);
   const icons = useMemo(() => searchIcons(q), [q]);
@@ -92,10 +96,19 @@ export function IconBank({ onPick, mode = 'both', initialColor = '#5e3feb', init
           </select>
         </div>
       )}
+      {tab === 'emoji' && (
+        <div className="ib-tones" role="radiogroup" aria-label={t('ib.tone')}>
+          <span className="ib-label">{t('ib.tone')}</span>
+          {SKIN_TONES.map((tn) => (
+            <button key={tn || 'default'} type="button" role="radio" aria-checked={tone === tn} className={`ib-tone ${tone === tn ? 'is-active' : ''}`}
+              title={tn ? withSkinTone('👋', tn) : t('ib.toneDefault')} onClick={() => setTone(tn)}>{withSkinTone('👋', tn)}</button>
+          ))}
+        </div>
+      )}
       <div className="ib-count muted">{t('ib.count', { n: tab === 'emoji' ? emojis.length : icons.length })}</div>
       <div className={`ib-grid ${tab} ${preview}`}>
         {tab === 'emoji' && emojis.slice(0, limit).map((e) => (
-          <button key={e.char + e.keys.slice(0, 6)} type="button" className="ib-cell ib-emoji" title={e.keys} aria-label={e.keys.split(' ')[0]} onClick={() => onPick({ kind: 'emoji', value: e.char })}>{e.char}</button>
+          <button key={e.char + e.keys.slice(0, 6)} type="button" className={`ib-cell ib-emoji ${tone && supportsSkinTone(e.char) ? 'has-tone' : ''}`} title={e.keys} aria-label={e.keys.split(' ')[0]} onClick={() => onPick({ kind: 'emoji', value: withSkinTone(e.char, tone) })}>{withSkinTone(e.char, tone)}</button>
         ))}
         {tab === 'icon' && icons.slice(0, limit).map((ic) => busy === ic.name
           ? <span key={ic.name} className="ib-cell"><Loader2 size={18} className="spin" /></span>

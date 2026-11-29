@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, Filter, Inbox, Pencil, Plus, Tags, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Filter, Inbox, Pencil, Play, Plus, Tags, Trash2, X } from 'lucide-react';
 import { useT } from '../../../i18n';
 import { useApp } from '../../../store/app';
 import { api } from '../../../lib/api';
@@ -83,6 +83,13 @@ export function RulesSection() {
   const [edit, setEdit] = useState<Rule | null>(null);
   const load = async () => setRules(await api.list<Rule>('rules'));
   useEffect(() => { void load(); }, []);
+  const [applying, setApplying] = useState(false);
+  const reapply = async () => {
+    setApplying(true);
+    try { const n = await api.rulesReapply(); s.toast(t('set.rule.applied', { n }), 'success'); s.refresh(); }
+    catch (e) { s.toast(String(e), 'error'); }
+    finally { setApplying(false); }
+  };
   const describe = (r: Rule) => `${r.conditions.map((c) => `${t(`set.field.${c.field}`)} “${c.value}”`).join(r.matchAll ? ' + ' : ' / ')} → ${r.actions.map((a) => t(`set.act.${a.type}`) + (a.value ? `: ${a.type === 'tag' ? s.tags.find((x) => x.id === a.value)?.name ?? a.value : categoryLabel(a.value, s.categories.find((x) => x.id === a.value)?.name ?? a.value, true, s.lang)}` : '')).join(', ')}`;
   return (
     <Card icon={<Filter size={20} />} title={t('set.rules')} subtitle={t('set.rules.sub')}
@@ -102,7 +109,11 @@ export function RulesSection() {
           ))}
         </div>
       )}
-      {edit && <RuleDialog rule={edit} onClose={() => setEdit(null)} onSave={async (r) => { await api.put('rules', r); await load(); setEdit(null); }} />}
+      <div className="row wrap" style={{ marginTop: 14 }}>
+        <Button icon={<Play size={15} />} loading={applying} onClick={() => void reapply()}>{t('set.rule.applyExisting')}</Button>
+        <span className="muted" style={{ fontSize: 12.5 }}>{t('set.rule.applyHint')}</span>
+      </div>
+      {edit && <RuleDialog rule={edit} onClose={() => setEdit(null)} onSave={async (r) => { await api.put('rules', r); await load(); setEdit(null); void reapply(); }} />}
     </Card>
   );
 }

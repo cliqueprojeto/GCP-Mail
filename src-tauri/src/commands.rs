@@ -87,8 +87,17 @@ pub async fn message_get(state: State<'_, AppState>, id: String) -> R<MessageFul
 }
 
 #[tauri::command]
-pub async fn message_set_flags(state: State<'_, AppState>, ids: Vec<String>, seen: Option<bool>, flagged: Option<bool>) -> R<()> {
-    state.core.set_flags(&ids, seen, flagged).await
+pub async fn message_set_flags(app: AppHandle, state: State<'_, AppState>, ids: Vec<String>, seen: Option<bool>, flagged: Option<bool>) -> R<()> {
+    // Resposta imediata: grava localmente e conversa com o servidor em segundo plano.
+    state.core.db.update_flags_local(&ids, seen, flagged)?;
+    let core = state.core.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(e) = core.push_flags_server(&ids, seen, flagged).await {
+            use tauri::Emitter;
+            let _ = app.emit("server-warning", e);
+        }
+    });
+    Ok(())
 }
 
 #[tauri::command]
@@ -339,4 +348,28 @@ pub async fn oauth_fetch(state: State<'_, AppState>, provider: String, email: St
     }
     let (status, text) = http::request(&method, &url, &headers, body).await?;
     Ok(FetchResult { status, body: text })
+}
+
+/// Reaplica categorias e regras aos e-mails já existentes.
+#[tauri::command]
+pub fn rules_reapply(state: State<'_, AppState>) -> R<u32> {
+    state.core.reapply_rules()
+}
+
+/// Marca como lidas todas as mensagens da consulta (local imediato; servidor em segundo plano, em lotes).
+#[tauri::command]
+pub async fn messages_mark_all_read(app: AppHandle, state: State<'_, AppState>, q: MessageQuery) -> R<u32> {
+    let ids = state.core.db.mark_all_read(&q)?;
+    let n = ids.len() as u32;
+    let core = state.core.clone();
+    tauri::async_runtime::spawn(async move {
+        for chunk in ids.chunks(500) {
+            if let Err(e) = core.push_flags_server(chunk, Some(true), None).await {
+                use tauri::Emitter;
+                let _ = app.emit("server-warning", e);
+                break;
+            }
+        }
+    });
+    Ok(n)
 }

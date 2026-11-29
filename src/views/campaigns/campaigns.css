@@ -84,12 +84,21 @@
 .mk-pick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 440px; overflow: auto; }
 .mk-pick { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 9px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); cursor: pointer; font-size: 13px; text-align: left; }
 .mk-pick:hover { border-color: var(--accent-text); color: var(--accent-text); }
-.mk-review-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.mk-review-grid { display: grid; grid-template-columns: minmax(260px, 360px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.mk-review-side { display: flex; flex-direction: column; gap: 12px; }
+.mk-check-summary { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--radius-sm); font-weight: 700; font-size: 13.5px; }
+.mk-check-summary.ok { background: var(--success-soft); color: var(--success); }
+.mk-check-summary.bad { background: var(--danger-soft); color: var(--danger); }
+.mk-check-tag { flex: none; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; text-transform: uppercase; letter-spacing: .04em; }
+.mk-check-tag.bad { background: var(--danger-soft); color: var(--danger); }
+.mk-check-tag.warn { background: var(--warning-soft); color: var(--warning); }
 .mk-checks { list-style: none; padding: 0; margin: 0 0 16px; display: flex; flex-direction: column; gap: 8px; }
 .mk-checks li { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .mk-checks li.ok svg { color: var(--success); }
 .mk-checks li.warn svg { color: var(--warning); }
 .mk-checks li.bad { color: var(--danger); }
+.mk-checks li.bad svg { color: var(--danger); }
+.mk-checks li.warn { color: var(--text); }
 .mk-when { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .mk-when .segmented button { display: inline-flex; gap: 6px; }
 .mk-inbox-preview { display: flex; flex-direction: column; gap: 8px; min-width: 0; }

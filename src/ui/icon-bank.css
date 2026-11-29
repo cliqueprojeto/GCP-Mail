@@ -27,3 +27,7 @@
 .ib-emoji:hover { background: var(--hover); border-color: var(--border); }
 .ib-more { align-self: center; }
 .ib-none, .ib-hint { font-size: 12px; margin: 0; }
+.ib-tones { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.ib-tone { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font-size: 18px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+.ib-tone:hover { border-color: var(--border-strong); }
+.ib-tone.is-active { border-color: var(--accent-text); box-shadow: 0 0 0 2px var(--accent-soft); background: var(--accent-soft); }

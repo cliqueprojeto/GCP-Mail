@@ -9,7 +9,7 @@ import { Button, IconButton, Input, Menu, Modal, Segmented, Toggle, type MenuIte
 import { LIcon } from '../../ui/LIcon';
 import { useContextMenu, type ContextItem } from '../../ui/ContextMenu';
 import { CATEGORIES, CATALOG, domainOf, type WebApp } from './catalog';
-import { allApps, appById, openInBrowser, openWebApp, useWebApps } from './store';
+import { activateWebApp, allApps, appById, openInBrowser, openWebApp, useWebApps } from './store';
 import { WebAppIcon } from './WebAppIcon';
 import './webapps.css';
 
@@ -22,7 +22,7 @@ export function useWebAppActions() {
   const t = useT();
   const { cfg, save } = useWebApps();
   const toast = useApp((s) => s.toast);
-  const open = (a: WebApp) => void openWebApp(a).catch((e) => toast(t('wa.openError', { e: String(e instanceof Error ? e.message : e) }), 'error'));
+  const open = (a: WebApp) => void activateWebApp(a).catch((e) => toast(t('wa.openError', { e: String(e instanceof Error ? e.message : e) }), 'error'));
   const togglePin = (a: WebApp) => void save({ pinned: cfg.pinned.includes(a.id) ? cfg.pinned.filter((x) => x !== a.id) : [...cfg.pinned, a.id], enabled: cfg.enabled.includes(a.id) ? cfg.enabled : [...cfg.enabled, a.id] });
   const toggleEnabled = (a: WebApp) => {
     const on = cfg.enabled.includes(a.id);
@@ -42,6 +42,7 @@ export function useWebAppActions() {
     const idx = cfg.pinned.indexOf(a.id);
     return [
       { label: t('wa.open'), icon: <AppWindow size={15} />, shortcut: 'Enter', onClick: () => open(a) },
+      { label: t('wa.openWindow'), icon: <AppWindow size={15} />, onClick: () => void openWebApp(a) },
       { label: t('wa.openBrowser'), icon: <ExternalLink size={15} />, onClick: () => openInBrowser(a) },
       { divider: true },
       { label: pinned ? t('wa.unpin') : t('wa.pin'), icon: pinned ? <PinOff size={15} /> : <Pin size={15} />, onClick: () => togglePin(a) },
@@ -103,7 +104,7 @@ export default function WebAppsView() {
           <h1>{t('wa.title')}</h1>
           <p className="muted">{t('wa.subtitle')}</p>
         </div>
-        <Button variant="primary" icon={<Plus size={16} />} onClick={() => setEdit({ id: '', name: '', url: 'https://', category: 'custom', color: COLORS[0], custom: true })}>{t('wa.add')}</Button>
+        <Button variant="primary" className="wa-btn-new" icon={<Plus size={16} />} onClick={() => setEdit({ id: '', name: '', url: 'https://', category: 'custom', color: COLORS[0], custom: true })}>{t('wa.add')}</Button>
       </header>
 
       <div className="wa-dock-cfg">
@@ -112,6 +113,12 @@ export default function WebAppsView() {
           <div className="row">
             <span className="field-label">{t('wa.side')}</span>
             <Segmented size="sm" value={cfg.dockSide} onChange={(v) => void save({ dockSide: v })} options={[{ value: 'left', label: t('wa.left') }, { value: 'right', label: t('wa.right') }]} />
+          </div>
+        )}
+        {cfg.showDock && (
+          <div className="row">
+            <span className="field-label">{t('wa.openMode')}</span>
+            <Segmented size="sm" value={cfg.openMode ?? 'panel'} onChange={(v) => void save({ openMode: v })} options={[{ value: 'panel', label: t('wa.mode.panel') }, { value: 'window', label: t('wa.mode.window') }]} />
           </div>
         )}
       </div>

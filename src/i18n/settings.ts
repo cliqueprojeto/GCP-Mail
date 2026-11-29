@@ -155,3 +155,9 @@ registerBundle(defineBundle({
 }));
 
 registerBundle(defineBundle({ 'set.connections': ['Google e Microsoft', 'Google & Microsoft', 'Google y Microsoft'] }));
+
+registerBundle(defineBundle({
+  'set.rule.applyExisting': ['Aplicar regras aos e-mails existentes', 'Apply rules to existing emails', 'Aplicar reglas a correos existentes'],
+  'set.rule.applyHint': ['Novas mensagens já recebem as regras automaticamente.', 'New messages get the rules automatically.', 'Los mensajes nuevos reciben las reglas automáticamente.'],
+  'set.rule.applied': ['Regras aplicadas: {n} e-mail(s) atualizado(s)', 'Rules applied: {n} email(s) updated', 'Reglas aplicadas: {n} correo(s) actualizado(s)'],
+}));

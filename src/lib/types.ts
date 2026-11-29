@@ -104,6 +104,8 @@ export interface MessageSummary {
   listUnsubscribe?: string;
   inReplyTo?: string;
   references?: string[];
+  /** nomes dos arquivos anexados (sem baixar o conteúdo) */
+  attachmentNames?: string[];
 }
 
 export interface Attachment {
@@ -136,6 +138,15 @@ export interface MessageQuery {
   text?: string; // busca: suporta from:, to:, subject:, tag:, has:attachment, is:unread
   limit?: number;
   offset?: number;
+  hasAttachments?: boolean;
+  attachmentExts?: string[];
+  attachmentName?: string;
+  largerThan?: number;
+  smallerThan?: number;
+  after?: string;
+  before?: string;
+  exclude?: string;
+  sort?: 'newest' | 'oldest' | 'sender' | 'subject' | 'size';
 }
 
 export interface LocalPatch {

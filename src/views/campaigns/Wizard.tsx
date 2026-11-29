@@ -18,6 +18,7 @@ import { PRESETS } from '../../lib/blocks/presets';
 import { Builder, TestSendModal } from '../templates/Builder';
 import { Thumb, templateDesign } from '../templates/TemplatesView';
 import { resolveAudience, type Campaign } from './model';
+import { DevicePreview } from './preview/DevicePreview';
 import { runCampaign, saveCampaign } from './sender';
 
 const STEPS = [
@@ -59,21 +60,29 @@ export function Wizard({ initial, onClose }: { initial: Campaign; onClose: () =>
   const html = useMemo(() => renderEmail({ ...c.design, settings: { ...c.design.settings, preheader: c.preheader || c.design.settings.preheader } }), [c.design, c.preheader]);
   const account = accounts.find((a) => a.id === c.accountId);
 
+  // Cada item tem um nível: 'ok', 'warn' (recomendado) ou 'bad' (obrigatório, impede o envio).
   const checks = useMemo(() => {
     const blocks = allBlocks(c.design);
     const imgs = blocks.filter((b) => b.type === 'image' || b.type === 'logo') as { alt: string }[];
+    const subj = c.subject.trim();
+    type Check = { level: 'ok' | 'warn' | 'bad'; required: boolean; label: string };
+    const req = (ok: boolean, label: string): Check => ({ level: ok ? 'ok' : 'bad', required: true, label });
+    const rec = (ok: boolean, label: string): Check => ({ level: ok ? 'ok' : 'warn', required: false, label });
     return [
-      { ok: !!c.name.trim(), label: t('mk.check.name') },
-      { ok: audience.length > 0, label: t('mk.check.audience', { n: audience.length }) },
-      { ok: !!account, label: t('mk.check.sender') },
-      { ok: c.subject.trim().length > 0 && c.subject.length <= 70, warn: c.subject.length > 50, label: t('mk.check.subject', { n: c.subject.length }) },
-      { ok: html.includes('{{unsubscribe}}') || /unsubscribe|descadastr/i.test(html), label: t('mk.check.unsubscribe') },
-      { ok: imgs.every((i) => i.alt?.trim()), label: t('mk.check.alt') },
-      { ok: !!(c.preheader || c.design.settings.preheader), warn: true, label: t('mk.check.preheader') },
-      { ok: blocks.length > 0, label: t('mk.check.content') },
+      req(!!c.name.trim(), t('mk.check.name')),
+      req(audience.length > 0, t('mk.check.audience', { n: audience.length })),
+      req(!!account, t('mk.check.sender')),
+      subj.length === 0 || subj.length > 70
+        ? req(false, t('mk.check.subject', { n: c.subject.length }))
+        : subj.length > 50 ? { level: 'warn', required: false, label: t('pv.subjectLong', { n: subj.length }) } as Check : req(true, t('mk.check.subject', { n: c.subject.length })),
+      req(html.includes('{{unsubscribe}}') || /unsubscribe|descadastr/i.test(html), t('mk.check.unsubscribe')),
+      rec(imgs.every((i) => i.alt?.trim()), t('mk.check.alt')),
+      rec(!!(c.preheader || c.design.settings.preheader), t('mk.check.preheader')),
+      req(blocks.length > 0, t('mk.check.content')),
     ];
   }, [c, audience.length, account, html, t]);
-  const blocking = checks.filter((x) => !x.ok && !x.warn);
+  const blocking = checks.filter((x) => x.level === 'bad');
+  const okCount = checks.filter((x) => x.level === 'ok').length;
 
   const persist = async (extra: Partial<Campaign> = {}) => {
     const doc = await saveCampaign({ ...c, ...extra, html, subjectB: ab ? c.subjectB : undefined });
@@ -192,11 +201,17 @@ export function Wizard({ initial, onClose }: { initial: Campaign; onClose: () =>
       case 'review': return (
         <div className="mk-step mk-review">
           <div className="mk-review-grid">
-            <div>
+            <div className="mk-review-side">
+              <div className={`mk-check-summary ${blocking.length ? 'bad' : 'ok'}`}>
+                {blocking.length ? <XCircle size={17} /> : <CheckCircle2 size={17} />}
+                <span>{t('pv.summary', { ok: okCount, n: checks.length })}</span>
+              </div>
               <ul className="mk-checks">
                 {checks.map((x) => (
-                  <li key={x.label} className={x.ok ? 'ok' : x.warn ? 'warn' : 'bad'}>
-                    {x.ok ? <CheckCircle2 size={17} /> : x.warn ? <AlertTriangle size={17} /> : <XCircle size={17} />} {x.label}
+                  <li key={x.label} className={x.level}>
+                    {x.level === 'ok' ? <CheckCircle2 size={17} /> : x.level === 'warn' ? <AlertTriangle size={17} /> : <XCircle size={17} />}
+                    <span className="grow">{x.label}</span>
+                    {x.level !== 'ok' && <span className={`mk-check-tag ${x.level}`}>{x.required ? t('pv.required') : t('pv.recommended')}</span>}
                   </li>
                 ))}
               </ul>
@@ -211,12 +226,14 @@ export function Wizard({ initial, onClose }: { initial: Campaign; onClose: () =>
               </div>
             </div>
             <div className="mk-inbox-preview">
-              <div className="mk-prop-label">{t('mk.inboxPreview')}</div>
-              <div className="mk-inbox-item">
-                <strong>{account?.name ?? '—'}</strong>
-                <span className="ellipsis"><b>{c.subject ? applyMerge(c.subject, { nome: 'Ana Lima', email: 'ana@exemplo.com' }) : t('mk.noSubject')}</b> — <span className="muted">{c.preheader || c.design.settings.preheader}</span></span>
-              </div>
-              <Thumb html={html} height={300} />
+              <div className="mk-prop-label">{t('pv.previewTitle')}</div>
+              <DevicePreview
+                html={applyMerge(html, { nome: 'Ana Lima', primeiro_nome: 'Ana', email: 'ana@exemplo.com', empresa: 'Exemplo Cultural', unsubscribe: '#' })}
+                fromName={account?.name || account?.email || '—'}
+                fromEmail={account?.email ?? ''}
+                subject={c.subject ? applyMerge(c.subject, { nome: 'Ana Lima', primeiro_nome: 'Ana', email: 'ana@exemplo.com' }) : ''}
+                preheader={c.preheader || c.design.settings.preheader || ''}
+              />
             </div>
           </div>
         </div>

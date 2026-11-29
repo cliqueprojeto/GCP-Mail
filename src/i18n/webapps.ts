@@ -44,3 +44,16 @@ registerBundle(defineBundle({
   'wa.manage': ['Gerenciar WebApps', 'Manage WebApps', 'Gestionar WebApps'],
   'wa.saved': ['WebApp salvo', 'WebApp saved', 'WebApp guardado'],
 }));
+
+registerBundle(defineBundle({
+  'wa.openPanel': ['Abrir no painel lateral', 'Open in side panel', 'Abrir en el panel lateral'],
+  'wa.openWindow': ['Abrir em janela separada', 'Open in separate window', 'Abrir en ventana aparte'],
+  'wa.back': ['Voltar', 'Back', 'Atrás'],
+  'wa.forward': ['Avançar', 'Forward', 'Adelante'],
+  'wa.reload': ['Recarregar', 'Reload', 'Recargar'],
+  'wa.panelResize': ['Arraste para redimensionar · duplo clique restaura', 'Drag to resize · double-click resets', 'Arrastra para redimensionar · doble clic restaura'],
+  'wa.iframeNote': ['No modo demonstração, alguns sites não abrem embutidos. No app instalado eles abrem normalmente.', 'In demo mode some sites refuse to embed. In the installed app they open normally.', 'En modo demo algunos sitios no se incrustan. En la app instalada abren normalmente.'],
+  'wa.openMode': ['Ao clicar na barra', 'When clicking the bar', 'Al hacer clic en la barra'],
+  'wa.mode.panel': ['Painel integrado', 'Integrated panel', 'Panel integrado'],
+  'wa.mode.window': ['Janela separada', 'Separate window', 'Ventana aparte'],
+}));

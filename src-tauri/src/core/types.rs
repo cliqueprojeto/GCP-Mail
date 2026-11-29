@@ -157,6 +157,9 @@ pub struct MessageSummary {
     pub in_reply_to: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub references: Vec<String>,
+    /// Nomes dos anexos (lidos da estrutura do e-mail na sincronização).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attachment_names: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -201,6 +204,21 @@ pub struct MessageQuery {
     pub text: Option<String>,
     pub limit: Option<u32>,
     pub offset: Option<u32>,
+    /// Somente com anexos.
+    pub has_attachments: Option<bool>,
+    /// Extensões aceitas nos anexos (ex.: ["pdf","docx"]).
+    pub attachment_exts: Option<Vec<String>>,
+    /// Trecho do nome do arquivo anexado.
+    pub attachment_name: Option<String>,
+    pub larger_than: Option<u64>,
+    pub smaller_than: Option<u64>,
+    /// Datas ISO (inclusive).
+    pub after: Option<String>,
+    pub before: Option<String>,
+    /// Palavras que não podem aparecer.
+    pub exclude: Option<String>,
+    /// newest | oldest | sender | subject | size
+    pub sort: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

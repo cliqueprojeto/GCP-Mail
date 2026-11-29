@@ -34,6 +34,7 @@ export interface Settings {
   /** foco de notificações: só Principal, todas as categorias ou desligado */
   notifyFocus: 'principal' | 'all' | 'off';
   avatarPhotos: boolean;
+  mailSort: 'newest' | 'oldest' | 'sender' | 'subject' | 'size';
   lang?: Lang;
 }
 
@@ -59,6 +60,7 @@ export const defaultSettings: Settings = {
   listHeight: 380,
   notifyFocus: 'principal',
   avatarPhotos: true,
+  mailSort: 'newest',
 };
 
 export interface Mailbox {
@@ -68,7 +70,7 @@ export interface Mailbox {
   folder?: string; // caminho exato de pasta (opcional)
   category?: string; // aba de categoria (só na caixa de entrada)
   tag?: string;
-  special?: 'snoozed' | 'starred' | 'archived';
+  special?: 'snoozed' | 'starred' | 'archived' | 'attachments';
 }
 
 export interface ComposerInit {

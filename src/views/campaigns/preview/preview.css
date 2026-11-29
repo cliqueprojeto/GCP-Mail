@@ -1,0 +1,69 @@
+/* Prévia por dispositivo. A moldura simula um cliente de e-mail (cores próprias, claras ou escuras);
+   os controles seguem o tema do app. */
+.ef-box { width: 100%; min-width: 0; }
+.ef-stage { overflow: hidden; margin: 0 auto; }
+
+.pv { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.pv-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pv-dark-toggle { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 600; font-size: 13px; cursor: pointer; }
+.pv-dark-toggle.is-on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 700; }
+.pv-note { margin: 0; font-size: 12px; color: var(--muted); }
+
+/* Cores do cliente simulado */
+.pv-inbox, .pv-desktop, .pv-tablet-screen, .pv-phone { --pv-bg: #ffffff; --pv-text: #1f1f1f; --pv-dim: #5f6368; --pv-line: #e3e3e3; --pv-soft: #f2f6fc; --pv-unread: #f8fafd; --pv-accent: #0b57d0; }
+.pv-inbox.is-dark, .pv-desktop.is-dark, .pv-tablet.is-dark .pv-tablet-screen, .pv-phone.is-dark { --pv-bg: #1f1f1f; --pv-text: #e8eaed; --pv-dim: #b3b6bb; --pv-line: #3c4043; --pv-soft: #2d2f31; --pv-unread: #28292a; --pv-accent: #a8c7fa; }
+.pv-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pv-dim { color: var(--pv-dim); font-size: 12.5px; }
+.pv-avatar { width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center; background: #6d4aff; color: #ffffff; font-weight: 700; font-size: 13px; }
+.pv-avatar.ghost { background: var(--pv-line); }
+
+.pv-inbox { background: var(--pv-bg); color: var(--pv-text); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; font-family: Roboto, 'Segoe UI', Arial, sans-serif; }
+.pv-inbox-title { display: flex; align-items: center; gap: 6px; padding: 8px 14px; font-size: 12px; font-weight: 700; color: var(--pv-dim); border-bottom: 1px solid var(--pv-line); text-transform: uppercase; letter-spacing: .06em; }
+.pv-row { display: flex; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--pv-line); align-items: flex-start; }
+.pv-row:last-child { border-bottom: 0; }
+.pv-row.is-unread { background: var(--pv-unread); }
+.pv-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 13.5px; }
+.pv-row-top { display: flex; align-items: center; gap: 8px; }
+.pv-row-top strong { flex: 1; }
+.pv-time { font-size: 12px; color: var(--pv-dim); flex: none; }
+.pv-row.is-unread .pv-time { color: var(--pv-text); font-weight: 700; }
+.pv-snippet { color: var(--pv-dim); }
+.pv-row-ghost .pv-row-main i { display: block; height: 8px; border-radius: 4px; background: var(--pv-line); margin: 4px 0; }
+.pv-row-ghost .pv-row-main i:nth-child(1) { width: 30%; }
+.pv-row-ghost .pv-row-main i:nth-child(2) { width: 70%; }
+.pv-row-ghost .pv-row-main i:nth-child(3) { width: 55%; }
+
+.pv-msg-head { padding: 14px 18px 10px; color: var(--pv-text); font-family: Roboto, 'Segoe UI', Arial, sans-serif; }
+.pv-subject { font-size: 20px; line-height: 1.3; margin-bottom: 12px; }
+.pv-msg-head.compact .pv-subject { font-size: 17px; }
+.pv-sender { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pv-sender-text { flex: 1; min-width: 0; font-size: 13.5px; }
+.pv-actions { display: inline-flex; gap: 12px; color: var(--pv-dim); }
+.pv-mail { padding: 0 12px 14px; }
+
+/* Computador */
+.pv-desktop { background: var(--pv-bg); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow-sm); }
+.pv-browser-bar { display: flex; align-items: center; gap: 6px; padding: 9px 12px; background: var(--pv-soft); border-bottom: 1px solid var(--pv-line); }
+.pv-browser-bar > i { width: 10px; height: 10px; border-radius: 50%; background: #ff5f57; }
+.pv-browser-bar > i:nth-child(2) { background: #febc2e; }
+.pv-browser-bar > i:nth-child(3) { background: #28c840; }
+.pv-url { margin-left: 10px; display: inline-flex; align-items: center; gap: 6px; flex: 1; max-width: 340px; height: 24px; padding: 0 10px; border-radius: 99px; background: var(--pv-bg); color: var(--pv-dim); font-size: 12px; }
+.pv-desktop-tools { display: flex; gap: 18px; padding: 10px 18px 0; color: var(--pv-dim); }
+
+/* Tablet */
+.pv-tablet { align-self: center; width: 100%; max-width: 640px; padding: 14px; border-radius: 28px; background: #1b1b1f; box-shadow: var(--shadow); }
+.pv-tablet-screen { background: var(--pv-bg); border-radius: 14px; overflow: hidden; }
+
+/* Celular */
+.pv-phone-wrap { display: flex; justify-content: center; }
+.pv-phone { position: relative; width: 375px; max-width: 100%; border-radius: 44px; border: 10px solid #111114; background: var(--pv-bg); color: var(--pv-text); box-shadow: 0 20px 50px rgba(0,0,0,.25); overflow: hidden; }
+.pv-notch { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: 110px; height: 26px; border-radius: 20px; background: #111114; z-index: 2; }
+.pv-status { display: flex; justify-content: space-between; align-items: center; padding: 12px 26px 4px; font-size: 13px; font-weight: 700; font-family: -apple-system, 'Segoe UI', Roboto, sans-serif; }
+.pv-status-icons { display: inline-flex; gap: 5px; align-items: center; }
+.pv-app-bar { display: flex; align-items: center; gap: 18px; padding: 8px 16px; color: var(--pv-text); }
+.pv-phone-scroll { max-height: 640px; overflow-y: auto; overflow-x: hidden; }
+
+@media (max-width: 700px) {
+  .pv-phone { width: 100%; border-width: 6px; border-radius: 30px; }
+  .pv-tablet { padding: 8px; border-radius: 18px; }
+}

@@ -76,6 +76,44 @@ export function meetingHtml(m: MeetingData): string {
     + '</td></tr></table>';
 }
 
+export interface MediaData { kind: 'audio' | 'video'; filename: string; duration: string; poster?: string; wave?: string; label: string; hint: string }
+/** Cartão de áudio/vídeo gravado: clientes de e-mail não tocam mídia, então o arquivo vai como anexo. */
+export function mediaHtml(m: MediaData): string {
+  const icon = m.kind === 'video' ? '🎬' : '🎙️';
+  const visual = m.kind === 'video' && m.poster
+    ? `<img src="${m.poster}" width="240" alt="" style="display:block;width:240px;max-width:100%;height:auto;border:0;border-radius:10px">`
+    : m.wave ? `<img src="${m.wave}" width="240" alt="" style="display:block;width:240px;max-width:100%;height:auto;border:0;border-radius:10px">` : '';
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:16px 0;border:1px solid #e2def5;border-radius:12px;background:#faf9ff"><tr>`
+    + (visual ? `<td class="gcp-col" width="250" style="padding:14px 0 14px 14px;vertical-align:middle">${visual}</td>` : '')
+    + `<td style="padding:14px 16px;vertical-align:middle;font-family:${FONT}"><p style="margin:0 0 4px;font-size:15px;font-weight:700;color:${TEXT}">${icon} ${esc(m.label)} · ${esc(m.duration)}</p>`
+    + `<p style="margin:0 0 10px;font-size:13px;color:${MUTED}">${esc(m.hint)}</p>`
+    + `<span style="display:inline-block;padding:8px 14px;border-radius:999px;background:#5e3feb;color:#ffffff;font-size:13px;font-weight:700">▶ ${esc(m.filename)}</span></td></tr></table>`;
+}
+
+export interface YouTubeData { url: string; id: string; title: string; poster?: string; cta: string }
+export function youtubeHtml(y: YouTubeData): string {
+  const thumb = y.poster || `https://img.youtube.com/vi/${y.id}/hqdefault.jpg`;
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:16px 0;max-width:560px"><tr><td>`
+    + `<a href="${esc(y.url)}" target="_blank" style="text-decoration:none;border:0"><img src="${thumb}" width="560" alt="${esc(y.title || 'YouTube')}" style="display:block;width:100%;max-width:560px;height:auto;border:0;border-radius:12px"></a>`
+    + (y.title ? `<p style="margin:10px 0 0;font-family:${FONT};font-size:15px;font-weight:700;color:${TEXT}"><a href="${esc(y.url)}" target="_blank" style="color:${TEXT};text-decoration:none">${esc(y.title)}</a></p>` : '')
+    + buttonHtml(`▶ ${y.cta}`, y.url, '#e00000')
+    + '</td></tr></table>';
+}
+
+export interface EmbedData { url: string; title: string; desc: string; cta: string }
+export function embedHtml(e: EmbedData): string {
+  let host = '';
+  try { host = new URL(e.url).hostname.replace(/^www\./, ''); } catch { /* url inválida */ }
+  const fav = host ? `https://www.google.com/s2/favicons?domain=${host}&sz=64` : '';
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:16px 0;max-width:560px;border:1px solid #e3e1ea;border-radius:12px;background:#ffffff"><tr>`
+    + (fav ? `<td width="56" style="padding:14px 0 14px 14px;vertical-align:top"><img src="${fav}" width="32" height="32" alt="" style="display:block;width:32px;height:32px;border:0;border-radius:8px"></td>` : '')
+    + `<td style="padding:14px 16px;vertical-align:top;font-family:${FONT}"><p style="margin:0 0 2px;font-size:12px;color:${MUTED}">${esc(host)}</p>`
+    + `<p style="margin:0 0 4px;font-size:15px;font-weight:700;color:${TEXT}">${esc(e.title || host || e.url)}</p>`
+    + (e.desc ? `<p style="margin:0 0 4px;font-size:13px;line-height:1.5;color:${MUTED}">${esc(e.desc)}</p>` : '')
+    + buttonHtml(e.cta, e.url, '#5e3feb').replace('margin:16px 0', 'margin:8px 0 0')
+    + '</td></tr></table>';
+}
+
 const STYLE: Record<string, string> = {
   p: `margin:0 0 12px;font-family:${FONT};font-size:15px;line-height:1.6;color:${TEXT}`,
   h1: `margin:20px 0 10px;font-family:${FONT};font-size:26px;line-height:1.25;font-weight:700;color:${TEXT}`,
@@ -95,14 +133,52 @@ const STYLE: Record<string, string> = {
   mark: 'background:#fff1a8;color:inherit',
 };
 
+function addStyleAfter(el: HTMLElement, style: string) {
+  const prev = el.getAttribute('style');
+  el.setAttribute('style', prev ? `${prev};${style}` : style);
+}
+
+function rgbToHex(rgb: string): string {
+  const m = rgb.match(/\d+/g);
+  if (!m || m.length < 3) return rgb;
+  return '#' + m.slice(0, 3).map((n) => Number(n).toString(16).padStart(2, '0')).join('');
+}
+
 function addStyle(el: HTMLElement, style: string) {
   const prev = el.getAttribute('style');
   el.setAttribute('style', prev ? `${style};${prev}` : style);
 }
 
+export interface BaseStyle {
+  font?: string; // pilha de fontes
+  fontSize?: number;
+  lineHeight?: number;
+  color?: string;
+}
+
 export interface BuildOptions {
   /** true = mantém imagens como data: (prévia). false = converte para cid: (envio). */
   preview?: boolean;
+  /** Fonte/tamanho/cor padrão escolhidos em Configurações → Aparência. */
+  base?: BaseStyle;
+}
+
+/** Estilos por tag com a fonte padrão do usuário aplicada ao texto corrido. */
+function styleFor(base?: BaseStyle): Record<string, string> {
+  if (!base) return STYLE;
+  const f = base.font || FONT;
+  const fs = base.fontSize ?? 15;
+  const lh = base.lineHeight ?? 1.6;
+  const c = base.color || TEXT;
+  const out = { ...STYLE };
+  out.p = `margin:0 0 12px;font-family:${f};font-size:${fs}px;line-height:${lh};color:${c}`;
+  out.ul = `margin:0 0 12px;padding-left:24px;font-family:${f};font-size:${fs}px;line-height:${lh};color:${c}`;
+  out.ol = out.ul;
+  out.h1 = STYLE.h1.replace(FONT, f);
+  out.h2 = STYLE.h2.replace(FONT, f);
+  out.h3 = STYLE.h3.replace(FONT, f);
+  out.table = `width:100%;border-collapse:collapse;margin:0 0 12px;font-family:${f};font-size:${Math.max(12, fs - 1)}px;color:${c}`;
+  return out;
 }
 
 export interface BuiltEmail {
@@ -173,6 +249,19 @@ export function buildEmail(editorHtml: string, opts: BuildOptions = {}): BuiltEm
     el.replaceWith(...Array.from(t.childNodes));
   });
 
+  const swapJson = <T,>(sel: string, attr: string, render: (d: T) => string) => {
+    root.querySelectorAll<HTMLElement>(sel).forEach((el) => {
+      let d: T;
+      try { d = JSON.parse(dec(el.getAttribute(attr))); } catch { el.remove(); return; }
+      const t = doc.createElement('div');
+      t.innerHTML = render(d);
+      el.replaceWith(...Array.from(t.childNodes));
+    });
+  };
+  swapJson<MediaData>('[data-media]', 'data-media', mediaHtml);
+  swapJson<YouTubeData>('[data-youtube]', 'data-youtube', youtubeHtml);
+  swapJson<EmbedData>('[data-embed]', 'data-embed', embedHtml);
+
   // Destaques → tabela colorida
   root.querySelectorAll<HTMLElement>('div[data-callout]').forEach((el) => {
     const c = CALLOUTS[el.getAttribute('data-callout') || 'info'] ?? CALLOUTS.info;
@@ -232,8 +321,29 @@ export function buildEmail(editorHtml: string, opts: BuildOptions = {}): BuiltEm
     ul.removeAttribute('data-type');
   });
 
+  // Imagens com link (data-href) → <a><img></a>; alinhamento vira margem automática
+  root.querySelectorAll<HTMLImageElement>('img[data-href]').forEach((img) => {
+    const href = img.getAttribute('data-href') || '';
+    img.removeAttribute('data-href');
+    if (!/^(https?:|mailto:)/i.test(href)) return;
+    const a = doc.createElement('a');
+    a.setAttribute('href', href);
+    a.setAttribute('target', '_blank');
+    a.setAttribute('style', 'text-decoration:none;border:0');
+    img.replaceWith(a);
+    a.appendChild(img);
+  });
+  // Células de tabela: largura de coluna (data-colwidth) e cores para clientes antigos (bgcolor)
+  root.querySelectorAll<HTMLElement>('td, th').forEach((cell) => {
+    const cw = cell.getAttribute('data-colwidth');
+    if (cw) { const w = parseInt(cw, 10); if (w > 0) { cell.setAttribute('width', String(w)); addStyleAfter(cell, `width:${w}px`); } cell.removeAttribute('data-colwidth'); }
+    const bg = cell.style?.backgroundColor;
+    if (bg) cell.setAttribute('bgcolor', bg.startsWith('rgb') ? rgbToHex(bg) : bg);
+  });
+  root.querySelectorAll('colgroup').forEach((cg) => cg.remove());
+
   // Estilos inline por tag (sem sobrescrever os já definidos acima)
-  for (const [tag, style] of Object.entries(STYLE)) {
+  for (const [tag, style] of Object.entries(styleFor(opts.base))) {
     root.querySelectorAll<HTMLElement>(tag).forEach((el) => {
       if (tag === 'code' && el.parentElement?.tagName === 'PRE') return;
       if (tag === 'table' && el.getAttribute('role') === 'presentation') return;
@@ -255,6 +365,7 @@ export function buildEmail(editorHtml: string, opts: BuildOptions = {}): BuiltEm
   root.querySelectorAll<HTMLImageElement>('img').forEach((img) => {
     const src = img.getAttribute('src') || '';
     if (!img.getAttribute('style')) img.setAttribute('style', 'max-width:100%;height:auto;border:0;display:block;margin:0 0 12px');
+    else if (!/border\s*:/.test(img.getAttribute('style') || '')) addStyleAfter(img, 'border:0');
     if (!opts.preview && src.startsWith('data:')) {
       const m = src.match(/^data:([^;,]+);base64,(.*)$/);
       if (!m) return;
@@ -282,7 +393,7 @@ export function buildEmail(editorHtml: string, opts: BuildOptions = {}): BuiltEm
   const body = headerLogo + root.innerHTML;
   const fontsLink = googleFontsLink(webFontsIn(body));
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light">${fontsLink}<style>@media (max-width:600px){.gcp-col{display:block!important;width:100%!important;padding:0 0 12px 0!important}}${extraCss}</style></head>`
-    + `<body style="margin:0;padding:0;background:#ffffff"><div style="max-width:640px;padding:8px 4px;font-family:${FONT};font-size:15px;line-height:1.6;color:${TEXT}">${body}</div></body></html>`;
+    + `<body style="margin:0;padding:0;background:#ffffff"><div style="max-width:640px;padding:8px 4px;font-family:${opts.base?.font || FONT};font-size:${opts.base?.fontSize ?? 15}px;line-height:${opts.base?.lineHeight ?? 1.6};color:${opts.base?.color || TEXT}">${body}</div></body></html>`;
   const text = htmlToText(body.replace(/<img[^>]*>/g, ''));
   return { html, text, attachments };
 }

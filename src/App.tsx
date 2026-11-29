@@ -23,7 +23,7 @@ const Composer = lazy(() => import('./views/compose/Composer'));
 const AssistantPanel = lazy(() => import('./shell/AssistantPanel'));
 const WebAppsView = lazy(() => import('./views/webapps/WebAppsView'));
 const WebAppsDock = lazy(() => import('./views/webapps/WebAppsView').then((m) => ({ default: m.WebAppsDock })));
-const TasksPanel = lazy(() => import('./views/tasks/TasksPanel').then((m) => ({ default: m.TasksPanel })));
+const TasksView = lazy(() => import('./views/tasks/TasksView'));
 const EventEditorHost = lazy(() => import('./views/calendar/EventEditor').then((m) => ({ default: m.EventEditorHost })));
 
 export default function App() {
@@ -74,7 +74,7 @@ export default function App() {
             {view === 'campaigns' && <CampaignsView />}
             {view === 'templates' && <TemplatesView />}
             {view === 'webapps' && <WebAppsView />}
-            {view === 'tasks' && <div className="tasks-view"><TasksPanel onClose={() => useApp.getState().go('mail')} /></div>}
+            {view === 'tasks' && <TasksView />}
             {view === 'settings' && <SettingsView />}
             {view === 'support' && <SupportView />}
             {view === 'about' && <AboutView />}

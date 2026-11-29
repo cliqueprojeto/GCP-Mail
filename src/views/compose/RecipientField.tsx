@@ -5,6 +5,8 @@ import { Avatar } from '../../ui';
 
 export interface Recipient { name?: string; email: string; invalid?: boolean }
 
+const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
 const EMAIL_RE = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]{2,}$/;
 
 /** Divide "Nome <a@b>, c@d; e@f" em destinatários (inválidos ficam marcados). */
@@ -23,13 +25,18 @@ export function tokenize(input: string): Recipient[] {
   return out;
 }
 
-export function RecipientField({ label, value, onChange, suggestions, extra, autoFocus }: {
+export function RecipientField({ label, value, onChange, suggestions, extra, autoFocus, quick, quickAlways }: {
   label: string;
   value: Recipient[];
   onChange: (v: Recipient[]) => void;
+  /** lista já ordenada por relevância (frequência/recência) */
   suggestions: Recipient[];
   extra?: ReactNode;
   autoFocus?: boolean;
+  /** sugestões rápidas (círculos com nome e domínio) quando o campo está vazio */
+  quick?: Recipient[];
+  /** mostra as sugestões rápidas mesmo sem foco */
+  quickAlways?: boolean;
 }) {
   const t = useT();
   const [text, setText] = useState('');
@@ -38,11 +45,26 @@ export function RecipientField({ label, value, onChange, suggestions, extra, aut
   const inputRef = useRef<HTMLInputElement>(null);
 
   const matches = useMemo(() => {
-    const q = text.trim().toLowerCase();
+    const q = norm(text.trim());
     if (!q) return [];
     const taken = new Set(value.map((v) => v.email.toLowerCase()));
-    return suggestions.filter((s) => !taken.has(s.email.toLowerCase()) && `${s.name ?? ''} ${s.email}`.toLowerCase().includes(q)).slice(0, 7);
+    const starts: Recipient[] = [];
+    const contains: Recipient[] = [];
+    for (const s of suggestions) {
+      if (taken.has(s.email.toLowerCase())) continue;
+      const name = norm(s.name ?? '');
+      const email = s.email.toLowerCase();
+      if (name.startsWith(q) || email.startsWith(q) || name.split(/\s+/).some((w) => w.startsWith(q))) starts.push(s);
+      else if (`${name} ${email}`.includes(q)) contains.push(s);
+      if (starts.length >= 8) break;
+    }
+    return [...starts, ...contains].slice(0, 8);
   }, [text, suggestions, value]);
+  const quickList = useMemo(() => {
+    const taken = new Set(value.map((v) => v.email.toLowerCase()));
+    return (quick ?? []).filter((r) => !taken.has(r.email.toLowerCase())).slice(0, 8);
+  }, [quick, value]);
+  const showQuick = quickList.length > 0 && !text.trim() && (quickAlways ? value.length === 0 : focused);
 
   const add = (list: Recipient[]) => {
     if (!list.length) return;
@@ -89,6 +111,20 @@ export function RecipientField({ label, value, onChange, suggestions, extra, aut
         />
       </div>
       {extra}
+      {showQuick && (
+        <div className="rcpt-quick" onMouseDown={(e) => e.preventDefault()}>
+          <span className="rcpt-quick-label">{t('editor.suggestions')}</span>
+          <div className="rcpt-quick-row">
+            {quickList.map((r) => (
+              <button key={r.email} type="button" className="rcpt-quick-item" title={r.email} onClick={(e) => { e.stopPropagation(); add([r]); }}>
+                <Avatar name={r.name} email={r.email} size={34} />
+                <span className="rcpt-quick-name ellipsis">{(r.name || r.email.split('@')[0]).split(' ')[0]}</span>
+                <span className="rcpt-quick-domain ellipsis">{r.email.split('@')[1]}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {focused && matches.length > 0 && (
         <div className="rcpt-suggest" onMouseDown={(e) => e.preventDefault()}>
           {matches.map((m, i) => (

@@ -1,4 +1,4 @@
-// Catálogo de WebApps prontos. Logos vêm de serviços de favicon, com alternativa em letra colorida.
+// Catálogo de WebApps prontos. Os presets usam ícones locais (brandIcons.tsx); favicon só para apps personalizados.
 export type WebAppCategory = 'comunicacao' | 'produtividade' | 'ia' | 'entretenimento' | 'custom';
 
 export interface WebApp {
@@ -26,14 +26,26 @@ export const CATALOG: WebApp[] = [
   A('slack', 'Slack', 'https://app.slack.com/client', 'comunicacao', '#4a154b'),
   A('messenger', 'Messenger', 'https://www.messenger.com', 'comunicacao', '#0084ff'),
   A('linkedin', 'LinkedIn', 'https://www.linkedin.com/feed/', 'comunicacao', '#0a66c2'),
+  A('facebook', 'Facebook', 'https://www.facebook.com', 'comunicacao', '#0866ff'),
+  A('x', 'X (Twitter)', 'https://x.com', 'comunicacao', '#000000'),
+  A('tiktok', 'TikTok', 'https://www.tiktok.com', 'comunicacao', '#000000'),
   // Produtividade
+  A('google', 'Google', 'https://www.google.com', 'produtividade', '#4285f4'),
+  A('gmail', 'Gmail', 'https://mail.google.com', 'produtividade', '#ea4335'),
   A('gcalendar', 'Google Agenda', 'https://calendar.google.com', 'produtividade', '#1a73e8'),
   A('gkeep', 'Google Keep', 'https://keep.google.com', 'produtividade', '#fbbc04'),
   A('gdrive', 'Google Drive', 'https://drive.google.com', 'produtividade', '#1fa463'),
   A('gdocs', 'Google Docs', 'https://docs.google.com', 'produtividade', '#4285f4'),
+  A('gsheets', 'Google Planilhas', 'https://sheets.google.com', 'produtividade', '#0f9d58'),
+  A('gslides', 'Google Apresentações', 'https://slides.google.com', 'produtividade', '#f4b400'),
+  A('gphotos', 'Google Fotos', 'https://photos.google.com', 'produtividade', '#fbbc04'),
   A('gtasks', 'Google Tarefas', 'https://tasks.google.com', 'produtividade', '#1a73e8'),
   A('notion', 'Notion', 'https://www.notion.so', 'produtividade', '#191919'),
   A('trello', 'Trello', 'https://trello.com', 'produtividade', '#0079bf'),
+  A('asana', 'Asana', 'https://app.asana.com', 'produtividade', '#f06a6a'),
+  A('clickup', 'ClickUp', 'https://app.clickup.com', 'produtividade', '#7b68ee'),
+  A('affine', 'AFFiNE', 'https://app.affine.pro', 'produtividade', '#1e96eb'),
+  A('obsidian', 'Obsidian (Publish)', 'https://obsidian.md', 'produtividade', '#7c3aed'),
   A('gtranslate', 'Google Tradutor', 'https://translate.google.com', 'produtividade', '#4285f4'),
   A('gmaps', 'Google Maps', 'https://maps.google.com', 'produtividade', '#34a853'),
   A('gcloud', 'Google Cloud Console', 'https://console.cloud.google.com', 'produtividade', '#4285f4'),
@@ -61,14 +73,14 @@ export const CATALOG: WebApp[] = [
 ];
 
 /** Apps já ativados e fixados na primeira execução. */
-export const DEFAULT_ENABLED = ['whatsapp', 'telegram', 'instagram', 'gcalendar', 'gkeep', 'gdrive', 'gtranslate', 'gemini', 'chatgpt', 'claude', 'youtube', 'spotify'];
-export const DEFAULT_PINNED = ['whatsapp', 'telegram', 'gcalendar', 'gkeep', 'chatgpt', 'claude', 'spotify'];
+export const DEFAULT_PINNED = ['google', 'gcalendar', 'gkeep', 'gdrive', 'whatsapp', 'chatgpt', 'gemini', 'gtranslate', 'netflix', 'youtube', 'gmaps', 'spotify', 'instagram', 'facebook', 'primevideo', 'discord', 'x', 'tiktok'];
+export const DEFAULT_ENABLED = [...DEFAULT_PINNED, 'gmail', 'telegram', 'claude', 'meet', 'gdocs', 'gsheets'];
 
 export const CATEGORIES: { id: WebAppCategory; icon: string }[] = [
   { id: 'comunicacao', icon: 'messages-square' },
   { id: 'produtividade', icon: 'briefcase' },
-  { id: 'ia', icon: 'sparkles' },
-  { id: 'entretenimento', icon: 'music' },
+  { id: 'ia', icon: 'bot' },
+  { id: 'entretenimento', icon: 'clapperboard' },
   { id: 'custom', icon: 'plus' },
 ];
 

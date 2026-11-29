@@ -456,3 +456,22 @@ registerBundle(defineBundle({
   'mk.cat.pesquisa': ['Pesquisas', 'Surveys', 'Encuestas'],
   'mk.cat.academico': ['Acadêmico', 'Academic', 'Académico'],
 }));
+
+// Prévia por dispositivo na revisão da campanha
+registerBundle(defineBundle({
+  'pv.device': ['Dispositivo', 'Device', 'Dispositivo'],
+  'pv.desktop': ['Computador', 'Desktop', 'Ordenador'],
+  'pv.tablet': ['Tablet', 'Tablet', 'Tableta'],
+  'pv.phone': ['Celular', 'Phone', 'Móvil'],
+  'pv.dark': ['Modo escuro', 'Dark mode', 'Modo oscuro'],
+  'pv.darkHint': ['Simula clientes que escurecem o e-mail (Gmail, Outlook e Apple Mail no modo escuro)', 'Simulates clients that darken emails (Gmail, Outlook and Apple Mail in dark mode)', 'Simula clientes que oscurecen el correo (Gmail, Outlook y Apple Mail en modo oscuro)'],
+  'pv.darkNote': ['Simulação aproximada: cada aplicativo escurece cores de um jeito. Prefira fundos claros com texto escuro e logos com fundo transparente.', 'Approximate simulation: each app darkens colors differently. Prefer light backgrounds with dark text and logos with transparent background.', 'Simulación aproximada: cada app oscurece los colores de forma distinta. Prefiere fondos claros con texto oscuro y logos con fondo transparente.'],
+  'pv.inbox': ['Caixa de entrada', 'Inbox', 'Bandeja de entrada'],
+  'pv.toMe': ['para mim', 'to me', 'para mí'],
+  'pv.noPreheader': ['(sem pré-cabeçalho: o cliente mostrará o começo do texto)', '(no preheader: the client will show the start of the text)', '(sin preencabezado: el cliente mostrará el inicio del texto)'],
+  'pv.previewTitle': ['Prévia realista', 'Realistic preview', 'Vista previa realista'],
+  'pv.summary': ['{ok} de {n} itens prontos', '{ok} of {n} items ready', '{ok} de {n} elementos listos'],
+  'pv.required': ['obrigatório', 'required', 'obligatorio'],
+  'pv.recommended': ['recomendado', 'recommended', 'recomendado'],
+  'pv.subjectLong': ['Assunto longo ({n}/70): pode ser cortado no celular', 'Long subject ({n}/70): may be cut on phones', 'Asunto largo ({n}/70): puede cortarse en el móvil'],
+}));

@@ -80,6 +80,7 @@ const messages: MessageFull[] = seeds.map((s, i) => {
     html: body,
     text: snippet,
     attachments: opts.hasAttachments ? [{ index: 0, filename: subject.toLowerCase().includes('nota') ? 'NF-4821.pdf' : 'documento.pdf', mime: 'application/pdf', size: 184_320, inline: false }] : [],
+    attachmentNames: opts.hasAttachments ? [subject.toLowerCase().includes('nota') ? 'NF-4821.pdf' : i % 3 === 0 ? 'orcamento-cenografia.xlsx' : i % 3 === 1 ? 'fotos-oficina.zip' : 'documento.pdf'] : [],
   };
 });
 
@@ -121,6 +122,12 @@ function matches(m: MessageSummary, q: MessageQuery): boolean {
   if (q.category && m.category !== q.category) return false;
   if (q.tag && !m.tags.includes(q.tag)) return false;
   if (q.starred && !m.flagged) return false;
+  if ((q.hasAttachments || q.attachmentExts?.length || q.attachmentName) && !m.hasAttachments) return false;
+  if (q.attachmentExts?.length && !(m.attachmentNames ?? []).some((n) => q.attachmentExts!.some((e) => n.toLowerCase().endsWith(`.${e}`)))) return false;
+  if (q.attachmentName && !(m.attachmentNames ?? []).some((n) => n.toLowerCase().includes(q.attachmentName!.toLowerCase()))) return false;
+  if (q.after && m.date < q.after) return false;
+  if (q.before && m.date > q.before) return false;
+  if (q.exclude && q.exclude.toLowerCase().split(/\s+/).filter(Boolean).some((w) => `${m.subject} ${m.snippet} ${m.from.email}`.toLowerCase().includes(w))) return false;
   if (q.unread && m.seen) return false;
   if (q.text) {
     for (const raw of q.text.toLowerCase().split(/\s+/).filter(Boolean)) {
@@ -197,7 +204,13 @@ export async function mockInvoke<T>(cmd: string, args: Record<string, any> = {})
     }
     case 'messages_query': {
       const q = args.q as MessageQuery;
-      const list = messages.filter((m) => accounts.some((a) => a.id === m.accountId) && matches(m, q)).sort((a, b) => (q.threadId ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)));
+      const cmp: Record<string, (a: MessageFull, b: MessageFull) => number> = {
+        oldest: (a, b) => a.date.localeCompare(b.date),
+        sender: (a, b) => (a.from.name || a.from.email).localeCompare(b.from.name || b.from.email),
+        subject: (a, b) => a.subject.localeCompare(b.subject),
+        size: (a, b) => (b.size ?? 0) - (a.size ?? 0),
+      };
+      const list = messages.filter((m) => accounts.some((a) => a.id === m.accountId) && matches(m, q)).sort(q.threadId ? cmp.oldest : cmp[q.sort ?? ''] ?? ((a, b) => b.date.localeCompare(a.date)));
       return r(list.slice(q.offset ?? 0, (q.offset ?? 0) + (q.limit ?? 100)).map(summary));
     }
     case 'messages_count': return r(messages.filter((m) => accounts.some((a) => a.id === m.accountId) && matches(m, args.q)).length);
@@ -231,6 +244,8 @@ export async function mockInvoke<T>(cmd: string, args: Record<string, any> = {})
       return r(undefined);
     }
     case 'server_search': return r(0);
+    case 'messages_mark_all_read': { let n = 0; for (const m of messages) if (accounts.some((a) => a.id === m.accountId) && matches(m, { ...args.q, unread: true })) { m.seen = true; n++; } return r(n); }
+    case 'rules_reapply': return r(0);
     case 'send_mail': {
       await delay(600);
       const mail = args.mail as OutgoingMail;

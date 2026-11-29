@@ -21,19 +21,43 @@ type Filter = 'all' | 'mine' | PresetCategory;
 const CATEGORIES: PresetCategory[] = ['newsletter', 'evento', 'convite', 'edital', 'relacionamento', 'vendas', 'negocios', 'pesquisa', 'academico', 'simples'];
 const CATS: Filter[] = ['all', 'mine', ...CATEGORIES];
 
-export function Thumb({ html, height = 240 }: { html: string; height?: number }) {
+/**
+ * Miniatura leve do e-mail: sem iframe (o WebKit do Linux pesa muito com dezenas deles).
+ * O HTML vai para um Shadow DOM isolado, só é montado quando o cartão aparece na tela,
+ * e recursos externos (fontes, scripts) são removidos da miniatura.
+ */
+export function Thumb({ html, height = 240 }: { html: string | (() => string); height?: number }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(0.4);
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => { if (el.clientWidth > 0) setScale(el.clientWidth / 660); });
-    ro.observe(el);
-    return () => ro.disconnect();
+    const io = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) { setVisible(true); io.disconnect(); } }, { rootMargin: '200px' });
+    io.observe(el);
+    return () => io.disconnect();
   }, []);
+  useEffect(() => {
+    const host = hostRef.current;
+    const box = ref.current;
+    if (!visible || !host || !box) return;
+    const raw = typeof html === 'function' ? html() : html;
+    const doc = new DOMParser().parseFromString(raw, 'text/html');
+    doc.querySelectorAll('script, link, meta, title, iframe, object, embed').forEach((n) => n.remove());
+    doc.querySelectorAll('img').forEach((img) => { img.setAttribute('loading', 'lazy'); img.setAttribute('decoding', 'async'); img.setAttribute('referrerpolicy', 'no-referrer'); });
+    const styles = [...doc.querySelectorAll('style')].map((st) => st.textContent ?? '').join('\n').replace(/@import[^;]+;/g, '').replace(/@media[^{]+\{([^{}]*\{[^}]*\})*[^}]*\}/g, '');
+    const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
+    const bodyStyle = doc.body.getAttribute('style') ?? '';
+    root.innerHTML = `<style>:host{all:initial;display:block}.mk-email{width:660px;font-family:Arial,Helvetica,sans-serif;background:#fff;${bodyStyle}}${styles}</style><div class="mk-email">${doc.body.innerHTML}</div>`;
+    const fit = () => { if (box.clientWidth > 0) host.style.transform = `scale(${box.clientWidth / 660})`; };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [visible, html]);
   return (
     <div className="mk-thumb" ref={ref} style={{ height }}>
-      <iframe title="preview" srcDoc={html} loading="lazy" tabIndex={-1} sandbox="" style={{ width: 660, height: height / scale, transform: `scale(${scale})` }} />
+      <div ref={hostRef} className="mk-thumb-host" aria-hidden />
     </div>
   );
 }
@@ -82,7 +106,11 @@ export default function TemplatesView() {
   const reload = async () => setMine((await api.list<EmailTemplate>('templates')).sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')));
   useEffect(() => { void reload(); }, []);
 
-  const presetHtml = useMemo(() => Object.fromEntries(PRESETS.map((p) => [p.id, renderEmail(p.design())])), []);
+  // Renderiza cada modelo pronto só quando a miniatura aparece (e guarda em cache).
+  const presetHtml = useMemo(() => {
+    const cache = new Map<string, string>();
+    return Object.fromEntries(PRESETS.map((p) => [p.id, () => { if (!cache.has(p.id)) cache.set(p.id, renderEmail(p.design())); return cache.get(p.id)!; }]));
+  }, []);
 
   const saveTemplate = async (design: EmailDesign, name: string, html: string, id?: string, meta?: Partial<Meta>) => {
     const prev = id ? mine.find((m) => m.id === id) : undefined;
@@ -219,10 +247,10 @@ export default function TemplatesView() {
                   </div>
                   <Menu align="right" width={240} trigger={(open) => <IconButton label={t('mk.more')} icon={<MoreHorizontal size={18} />} onClick={open} />} items={[
                     { label: t('mk.useInCampaign'), icon: <Megaphone size={15} />, onClick: () => useInCampaign(p.design(), p.name) },
-                    { label: t('mk.useInEmail'), icon: <Mail size={15} />, onClick: () => useInEmail(presetHtml[p.id]) },
+                    { label: t('mk.useInEmail'), icon: <Mail size={15} />, onClick: () => useInEmail(presetHtml[p.id]()) },
                     { label: t('mk.customize'), icon: <Pencil size={15} />, onClick: () => setEditing({ name: p.name, design: p.design(), meta: { category: p.category, icon: p.icon, color: p.color, description: p.description } }) },
-                    { label: t('mk.saveCopy'), icon: <Copy size={15} />, onClick: () => setMetaFor({ pending: { design: p.design(), name: p.name, html: presetHtml[p.id], openAfter: false }, initial: defaultMeta(p.name, { category: p.category, icon: p.icon, color: p.color, description: p.description }) }) },
-                    { label: t('mk.exportHtml'), icon: <Download size={15} />, onClick: () => downloadHtml(p.name, presetHtml[p.id]) },
+                    { label: t('mk.saveCopy'), icon: <Copy size={15} />, onClick: () => setMetaFor({ pending: { design: p.design(), name: p.name, html: presetHtml[p.id](), openAfter: false }, initial: defaultMeta(p.name, { category: p.category, icon: p.icon, color: p.color, description: p.description }) }) },
+                    { label: t('mk.exportHtml'), icon: <Download size={15} />, onClick: () => downloadHtml(p.name, presetHtml[p.id]()) },
                   ]} />
                 </div>
               </article>

@@ -5,7 +5,9 @@ import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from '@
 import { PluginKey } from '@tiptap/pm/state';
 import { useApp } from '../../store/app';
 import { translate } from '../../i18n';
-import { dec, enc, meetingHtml, pollHtml, sanitize, buttonHtml, CALLOUTS } from '../../lib/emailHtml';
+import { dec, enc, meetingHtml, pollHtml, sanitize, buttonHtml, CALLOUTS, mediaHtml, youtubeHtml, embedHtml, type YouTubeData } from '../../lib/emailHtml';
+import Image from '@tiptap/extension-image';
+import { TableCell, TableHeader } from '@tiptap/extension-table';
 
 const tr = (k: string, v?: Record<string, string | number>) => translate(useApp.getState().lang, k, v);
 
@@ -310,3 +312,132 @@ export const MentionCommand = Extension.create({
     })];
   },
 });
+
+// ---------------------------------------------------------------- mídia, YouTube e incorporações
+export const MediaCard = atom('mediaCard', { data: 'data-media' }, 'data-media-block', (dom, a, editor, getPos) => {
+  const host = document.createElement('div');
+  try { shadowPaper(host, mediaHtml(JSON.parse(a.data))); } catch { host.textContent = '—'; }
+  dom.append(host, removeButton(editor, getPos, tr('editor.removeBlock')));
+}, 'ed-atom-paper');
+
+export const YouTubeCard = atom('youtube', { data: 'data-youtube' }, 'data-youtube-block', (dom, a, editor, getPos) => {
+  const host = document.createElement('div');
+  try {
+    const y = JSON.parse(a.data) as YouTubeData;
+    // no editor mostra a miniatura remota com o botão de play desenhado por cima
+    shadowPaper(host, youtubeHtml({ ...y, poster: y.poster || `https://img.youtube.com/vi/${y.id}/hqdefault.jpg` }).replace('<img ', '<img data-yt '));
+    const root = host.shadowRoot;
+    if (root && !y.poster) {
+      const st = document.createElement('style');
+      st.textContent = 'a{position:relative;display:inline-block}a:has(img[data-yt])::after{content:"▶";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:68px;height:48px;border-radius:14px;background:#e00000;color:#fff;font:700 22px/48px sans-serif;text-align:center}';
+      root.appendChild(st);
+    }
+  } catch { host.textContent = '—'; }
+  dom.append(host, removeButton(editor, getPos, tr('editor.removeBlock')));
+}, 'ed-atom-paper');
+
+export const EmbedCard = atom('embed', { data: 'data-embed' }, 'data-embed-block', (dom, a, editor, getPos) => {
+  const host = document.createElement('div');
+  try { shadowPaper(host, embedHtml(JSON.parse(a.data))); } catch { host.textContent = '—'; }
+  dom.append(host, removeButton(editor, getPos, tr('editor.removeBlock')));
+}, 'ed-atom-paper');
+
+// ---------------------------------------------------------------- imagem com tamanho, alinhamento e link
+export const EmailImage = Image.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      width: {
+        default: null,
+        parseHTML: (el: HTMLElement) => { const w = el.getAttribute('width') || el.style.width; const n = parseInt(String(w ?? ''), 10); return Number.isFinite(n) && n > 0 ? n : null; },
+        renderHTML: () => ({}),
+      },
+      align: { default: 'left', parseHTML: (el: HTMLElement) => el.getAttribute('data-align') || 'left', renderHTML: () => ({}) },
+      href: { default: '', parseHTML: (el: HTMLElement) => el.getAttribute('data-href') || '', renderHTML: () => ({}) },
+    };
+  },
+  renderHTML({ HTMLAttributes, node }) {
+    const w = node.attrs.width as number | null;
+    const align = (node.attrs.align as string) || 'left';
+    const margin = align === 'center' ? '0 auto 12px' : align === 'right' ? '0 0 12px auto' : '0 0 12px';
+    const style = `display:block;${w ? `width:${w}px;` : ''}max-width:100%;height:auto;border:0;margin:${margin}`;
+    return ['img', mergeAttributes(HTMLAttributes, {
+      ...(w ? { width: String(w) } : {}),
+      style,
+      'data-align': align,
+      ...(node.attrs.href ? { 'data-href': node.attrs.href } : {}),
+    })];
+  },
+  addNodeView() {
+    return ({ node, editor, getPos }) => {
+      let cur = node;
+      const dom = document.createElement('div');
+      dom.className = 'ed-img';
+      const img = document.createElement('img');
+      const paint = () => {
+        img.src = cur.attrs.src;
+        img.alt = cur.attrs.alt ?? '';
+        img.style.width = cur.attrs.width ? `${cur.attrs.width}px` : '';
+        dom.dataset.align = cur.attrs.align || 'left';
+        dom.classList.toggle('has-link', !!cur.attrs.href);
+      };
+      paint();
+      dom.append(img);
+      for (const corner of ['nw', 'ne', 'sw', 'se']) {
+        const h = document.createElement('span');
+        h.className = `ed-img-handle ${corner}`;
+        h.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const startX = e.clientX;
+          const startW = img.getBoundingClientRect().width;
+          const max = (dom.parentElement?.clientWidth ?? 900) - 4;
+          const sign = corner.includes('w') ? -1 : 1;
+          let w = startW;
+          const move = (ev: PointerEvent) => { w = Math.round(Math.max(32, Math.min(max, startW + sign * (ev.clientX - startX)))); img.style.width = `${w}px`; label.textContent = `${w}px`; };
+          const up = () => {
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+            dom.classList.remove('is-resizing');
+            const pos = (getPos as () => number | undefined)();
+            if (typeof pos === 'number') editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...cur.attrs, width: w }));
+          };
+          dom.classList.add('is-resizing');
+          window.addEventListener('pointermove', move);
+          window.addEventListener('pointerup', up);
+        });
+        dom.append(h);
+      }
+      const label = document.createElement('span');
+      label.className = 'ed-img-size';
+      dom.append(label);
+      return {
+        dom,
+        update: (n) => { if (n.type.name !== cur.type.name) return false; cur = n; paint(); return true; },
+        selectNode: () => { dom.classList.add('is-selected'); label.textContent = `${Math.round(img.getBoundingClientRect().width)}px`; },
+        deselectNode: () => dom.classList.remove('is-selected'),
+      };
+    };
+  },
+});
+
+// ---------------------------------------------------------------- células com cor de fundo, cor do texto e alinhamento
+const cellAttrs = {
+  backgroundColor: {
+    default: null,
+    parseHTML: (el: HTMLElement) => el.style.backgroundColor || el.getAttribute('bgcolor') || null,
+    renderHTML: (a: Record<string, unknown>) => (a.backgroundColor ? { style: `background-color:${a.backgroundColor}` } : {}),
+  },
+  textColor: {
+    default: null,
+    parseHTML: (el: HTMLElement) => el.style.color || null,
+    renderHTML: (a: Record<string, unknown>) => (a.textColor ? { style: `color:${a.textColor}` } : {}),
+  },
+  cellAlign: {
+    default: null,
+    parseHTML: (el: HTMLElement) => el.style.textAlign || null,
+    renderHTML: (a: Record<string, unknown>) => (a.cellAlign ? { style: `text-align:${a.cellAlign}` } : {}),
+  },
+};
+export const StyledCell = TableCell.extend({ addAttributes() { return { ...this.parent?.(), ...cellAttrs }; } });
+export const StyledHeader = TableHeader.extend({ addAttributes() { return { ...this.parent?.(), ...cellAttrs }; } });

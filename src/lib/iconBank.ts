@@ -587,3 +587,32 @@ export async function emojiToPng(char: string, size = 48): Promise<string> {
   ctx.fillText(char, size, size * 1.08);
   return c.toDataURL('image/png');
 }
+
+// ---------------------------------------------------------------- tons de pele
+/** Modificadores Fitzpatrick (claro → escuro). '' = amarelo padrão. */
+export const SKIN_TONES = ['', '\u{1F3FB}', '\u{1F3FC}', '\u{1F3FD}', '\u{1F3FE}', '\u{1F3FF}'];
+
+// Faixas de emojis que aceitam modificador de tom (Emoji_Modifier_Base, Unicode 15).
+const MODIFIER_BASE: [number, number][] = [
+  [0x261d, 0x261d], [0x26f9, 0x26f9], [0x270a, 0x270d], [0x1f385, 0x1f385], [0x1f3c2, 0x1f3c4], [0x1f3c7, 0x1f3c7], [0x1f3ca, 0x1f3cc],
+  [0x1f442, 0x1f443], [0x1f446, 0x1f450], [0x1f466, 0x1f478], [0x1f47c, 0x1f47c], [0x1f481, 0x1f483], [0x1f485, 0x1f487], [0x1f48f, 0x1f48f],
+  [0x1f491, 0x1f491], [0x1f4aa, 0x1f4aa], [0x1f574, 0x1f575], [0x1f57a, 0x1f57a], [0x1f590, 0x1f590], [0x1f595, 0x1f596], [0x1f645, 0x1f647],
+  [0x1f64b, 0x1f64f], [0x1f6a3, 0x1f6a3], [0x1f6b4, 0x1f6b6], [0x1f6c0, 0x1f6c0], [0x1f6cc, 0x1f6cc], [0x1f90c, 0x1f90c], [0x1f90f, 0x1f90f],
+  [0x1f918, 0x1f91f], [0x1f926, 0x1f926], [0x1f930, 0x1f939], [0x1f93c, 0x1f93e], [0x1f977, 0x1f977], [0x1f9b5, 0x1f9b6], [0x1f9b8, 0x1f9b9],
+  [0x1f9bb, 0x1f9bb], [0x1f9cd, 0x1f9cf], [0x1f9d1, 0x1f9dd], [0x1fac3, 0x1fac5], [0x1faf0, 0x1faf8],
+];
+
+export function supportsSkinTone(char: string): boolean {
+  const cp = char.codePointAt(0) ?? 0;
+  return MODIFIER_BASE.some(([a, b]) => cp >= a && cp <= b);
+}
+
+/** Aplica o tom ao primeiro caractere-base (remove o seletor de variação FE0F logo depois dele). */
+export function withSkinTone(char: string, tone: string): string {
+  if (!tone || !supportsSkinTone(char)) return char;
+  const first = String.fromCodePoint(char.codePointAt(0)!);
+  let rest = char.slice(first.length);
+  if (rest.startsWith('\u{FE0F}')) rest = rest.slice(1);
+  if (/^[\u{1F3FB}-\u{1F3FF}]/u.test(rest)) rest = rest.replace(/^[\u{1F3FB}-\u{1F3FF}]/u, '');
+  return first + tone + rest;
+}

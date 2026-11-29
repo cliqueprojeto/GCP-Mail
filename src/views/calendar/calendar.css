@@ -180,3 +180,36 @@
   .ev-reminder { grid-template-columns: 22px 1fr 28px; }
   .ev-reminder > :nth-child(3) { grid-column: 2; grid-row: 2; }
 }
+
+/* Videochamada e convite desenhado */
+.ev-vp-icon { display: block; border-radius: 4px; flex: none; }
+.ev-view .ev-vp-icon { display: inline-block; }
+.ev-jitsi { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; border: 1px dashed var(--border-strong); background: var(--surface); color: var(--accent-text); font-weight: 600; font-size: 12.5px; padding: 5px 10px; border-radius: 99px; cursor: pointer; }
+.ev-jitsi:hover { background: var(--hover); }
+.ev-jitsi img { border-radius: 4px; }
+.ev-jitsi .muted { font-weight: 500; }
+.ev-invite { gap: 12px; }
+.ev-inv-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.ev-inv-preset { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.ev-inv-preset:hover { border-color: var(--border-strong); }
+.ev-inv-preset.is-on { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); font-weight: 700; }
+.ev-inv-swatch { width: 64px; height: 38px; border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; gap: 3px; padding: 4px; background: #f3f1fb; border: 1px solid rgba(0,0,0,.08); }
+.ev-inv-swatch i { display: block; height: 7px; border-radius: 2px; background: #e2def0; }
+.ev-inv-swatch i:first-child { height: 12px; background: var(--acc); }
+.p-classic .ev-inv-swatch { border-top: 4px solid var(--acc); }
+.p-classic .ev-inv-swatch i:first-child { background: #d6d1ea; }
+.p-dark .ev-inv-swatch { background: #17142a; }
+.p-dark .ev-inv-swatch i { background: #2d2948; }
+.p-dark .ev-inv-swatch i:first-child { background: var(--acc); }
+.p-cultural .ev-inv-swatch { background: #fff3e6; }
+.p-cultural .ev-inv-swatch i:first-child { border-bottom: 3px solid #111; }
+.p-minimal .ev-inv-swatch { background: #ffffff; }
+.p-minimal .ev-inv-swatch i:first-child { background: #111111; height: 5px; }
+.ev-colors input[type='color'] { width: 28px; height: 28px; padding: 2px; border-radius: 50%; }
+.ev-inv-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ev-inv-preview { border: 1px solid var(--border); border-radius: var(--radius-sm); background: #ffffff; max-height: 520px; overflow-y: auto; overflow-x: hidden; }
+.ev-inv-preview.mobile { max-width: 375px; margin: 0 auto; width: 100%; }
+.ev-inv-custom { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent-soft-text); }
+.ev-inv-custom p { margin: 2px 0 0; font-size: 12.5px; color: var(--text); }
+.ev-designer-overlay { position: fixed; inset: 0; z-index: 400; background: var(--bg); display: flex; }
+.ev-designer-overlay > * { flex: 1; min-width: 0; }

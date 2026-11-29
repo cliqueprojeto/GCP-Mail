@@ -5,6 +5,7 @@ import { useT } from '../../i18n';
 import { useContextMenu } from '../../ui/ContextMenu';
 import { appById, useWebApps } from './store';
 import { WebAppIcon } from './WebAppIcon';
+import { WebAppPanel } from './WebAppPanel';
 import './webapps.css';
 
 /**
@@ -13,17 +14,19 @@ import './webapps.css';
  */
 export function WebAppsDock({ onManage }: { onManage?: () => void }) {
   const t = useT();
-  const { cfg, loaded, load } = useWebApps();
+  const { cfg, loaded, load, panel } = useWebApps();
   const ctx = useContextMenu();
   useEffect(() => { void load(); }, [load]);
   // Ações compartilhadas com a tela de WebApps (import tardio evita ciclo)
-  if (!loaded || !cfg.showDock) return null;
+  if (!loaded) return null;
+  if (!cfg.showDock) return <WebAppPanel />;
   const apps = cfg.pinned.map((id) => appById(cfg, id)).filter((a): a is NonNullable<typeof a> => !!a);
   return (
+    <>
     <nav className={`wa-dock wa-dock-${cfg.dockSide}`} aria-label={t('wa.title')}>
       {apps.map((a) => (
-        <button key={a.id} className="wa-dock-btn" title={a.name} aria-label={a.name}
-          onClick={() => void import('./store').then((m) => m.openWebApp(a))}
+        <button key={a.id} className={`wa-dock-btn ${panel === a.id ? 'is-active' : ''}`} title={a.name} aria-label={a.name} aria-pressed={panel === a.id}
+          onClick={() => void import('./store').then((m) => m.activateWebApp(a))}
           onContextMenu={(e) => ctx.open(e, dockItems(a))}>
           <WebAppIcon app={a} size={30} />
         </button>
@@ -32,6 +35,8 @@ export function WebAppsDock({ onManage }: { onManage?: () => void }) {
       {onManage && <button className="wa-dock-btn wa-dock-manage" title={t('wa.manage')} aria-label={t('wa.manage')} onClick={onManage}><LayoutGrid size={18} /></button>}
       {ctx.element}
     </nav>
+    <WebAppPanel />
+    </>
   );
 
   function dockItems(a: NonNullable<ReturnType<typeof appById>>) {
@@ -40,7 +45,8 @@ export function WebAppsDock({ onManage }: { onManage?: () => void }) {
     const save = useWebApps.getState().save;
     const move = (d: number) => { const l = [...pinned]; const j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; void save({ pinned: l }); };
     return [
-      { label: t('wa.open'), onClick: () => void import('./store').then((m) => m.openWebApp(a)) },
+      { label: t('wa.openPanel'), onClick: () => useWebApps.getState().setPanel(a.id) },
+      { label: t('wa.openWindow'), onClick: () => void import('./store').then((m) => m.openWebApp(a)) },
       { label: t('wa.openBrowser'), onClick: () => void import('./store').then((m) => m.openInBrowser(a)) },
       { divider: true },
       { label: t('wa.moveUp'), disabled: i <= 0, onClick: () => move(-1) },

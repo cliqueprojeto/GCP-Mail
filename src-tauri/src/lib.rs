@@ -1,6 +1,7 @@
 //! GCP-Mail — núcleo nativo.
 pub mod commands;
 pub mod core;
+pub mod webpanel;
 
 use std::sync::Arc;
 
@@ -60,6 +61,10 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            webpanel::webapp_panel_open,
+            webpanel::webapp_panel_set_bounds,
+            webpanel::webapp_panel_action,
+            webpanel::webapp_panel_hide_all,
             commands::app_info,
             commands::providers_list,
             commands::provider_autoconfig,
@@ -96,6 +101,8 @@ pub fn run() {
             commands::lock_enabled,
             commands::lock_verify,
             commands::open_url,
+            commands::rules_reapply,
+            commands::messages_mark_all_read,
             commands::oauth_status,
             commands::oauth_sign_in,
             commands::oauth_sign_out,

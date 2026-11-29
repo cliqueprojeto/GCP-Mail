@@ -4,7 +4,9 @@ import type { MessageSummary } from '../../lib/types';
 import { useApp } from '../../store/app';
 import { translate } from '../../i18n';
 
-export interface TaskList { id: string; kind: 'list'; name: string; order: number }
+export interface TaskList { id: string; kind: 'list'; name: string; order: number; hidden?: boolean; sort?: 'manual' | 'due'; color?: string; remote?: unknown }
+export type TaskStatus = 'todo' | 'doing' | 'done';
+export interface TaskRepeat { freq: 'daily' | 'weekly' | 'monthly' | 'yearly'; interval: number }
 export interface Task {
   id: string;
   kind: 'task';
@@ -17,6 +19,9 @@ export interface Task {
   starred?: boolean;
   done?: boolean;
   doneAt?: string | null;
+  status?: TaskStatus;
+  repeat?: TaskRepeat | null;
+  remoteId?: string;
   parentId?: string | null;
   order: number;
   createdAt: string;
@@ -42,6 +47,23 @@ interface State {
   remove: (ids: string[]) => Promise<Task[]>;
   restore: (tasks: Task[]) => Promise<void>;
   reorder: (listId: string, orderedIds: string[]) => Promise<void>;
+  /** Conclui/reabre respeitando repetição (cria a próxima ocorrência) */
+  toggleDone: (id: string, done?: boolean) => Promise<void>;
+  setStatus: (id: string, status: TaskStatus) => Promise<void>;
+  /** Move para outra lista e/ou posição */
+  move: (id: string, listId: string, beforeId?: string | null) => Promise<void>;
+  updateList: (id: string, p: Partial<TaskList>) => Promise<void>;
+  clearCompleted: (listId: string) => Promise<Task[]>;
+}
+
+export function nextDue(due: string, r: TaskRepeat): string {
+  const d = new Date(due);
+  const n = Math.max(1, r.interval || 1);
+  if (r.freq === 'daily') d.setDate(d.getDate() + n);
+  else if (r.freq === 'weekly') d.setDate(d.getDate() + 7 * n);
+  else if (r.freq === 'monthly') d.setMonth(d.getMonth() + n);
+  else d.setFullYear(d.getFullYear() + n);
+  return d.toISOString();
 }
 
 export const useTasks = create<State>((set, get) => ({
@@ -54,7 +76,8 @@ export const useTasks = create<State>((set, get) => ({
     const docs = (await api.list<{ id: string; kind?: string }>('tasks').catch(() => [])) as unknown as (Task | TaskList)[];
     let lists = (docs.filter((d) => d.kind === 'list') as TaskList[]).sort((a, b) => a.order - b.order);
     if (!lists.length) { lists = [DEFAULT_LIST]; await api.put('tasks', DEFAULT_LIST).catch(() => {}); }
-    const tasks = docs.filter((d) => d.kind === 'task') as Task[];
+    // Migração: status derivado de done para documentos antigos
+    const tasks = (docs.filter((d) => d.kind === 'task') as Task[]).map((t) => ({ ...t, status: t.done ? 'done' as const : (t.status && t.status !== 'done' ? t.status : 'todo' as const) }));
     set({ loaded: true, lists, tasks, listId: lists.some((l) => l.id === get().listId) ? get().listId : lists[0].id });
   },
   setList: (listId) => set({ listId }),
@@ -85,7 +108,10 @@ export const useTasks = create<State>((set, get) => ({
     return task;
   },
   update: async (id, p) => {
-    const tasks = get().tasks.map((t) => (t.id === id ? { ...t, ...p } : t));
+    const patch = { ...p };
+    if (patch.done !== undefined && patch.status === undefined) patch.status = patch.done ? 'done' : 'todo';
+    if (patch.status !== undefined && patch.done === undefined) { patch.done = patch.status === 'done'; patch.doneAt = patch.done ? new Date().toISOString() : null; }
+    const tasks = get().tasks.map((t) => (t.id === id ? { ...t, ...patch } : t));
     const t = tasks.find((x) => x.id === id);
     if (t) await api.put('tasks', t);
     set({ tasks });
@@ -109,7 +135,48 @@ export const useTasks = create<State>((set, get) => ({
     set({ tasks });
     await Promise.all(tasks.filter((t) => pos.has(t.id)).map((t) => api.put('tasks', t)));
   },
+  toggleDone: async (id, done) => {
+    const st = get();
+    const t = st.tasks.find((x) => x.id === id);
+    if (!t) return;
+    const value = done ?? !t.done;
+    await st.update(id, { done: value, status: value ? 'done' : 'todo', doneAt: value ? new Date().toISOString() : null });
+    if (value && t.repeat && t.due) {
+      await st.add({ title: t.title, notes: t.notes, listId: t.listId, due: nextDue(t.due, t.repeat), repeat: t.repeat, remind: t.remind, starred: t.starred, status: 'todo' });
+    }
+  },
+  setStatus: async (id, status) => {
+    const st = get();
+    const t = st.tasks.find((x) => x.id === id);
+    if (!t) return;
+    if (status === 'done' && !t.done) { await st.toggleDone(id, true); return; }
+    await st.update(id, { status, done: status === 'done' });
+  },
+  move: async (id, listId, beforeId) => {
+    const st = get();
+    const t = st.tasks.find((x) => x.id === id);
+    if (!t) return;
+    const siblings = st.tasks.filter((x) => x.listId === listId && !x.parentId && x.id !== id).sort((a, b) => a.order - b.order);
+    const idx = beforeId ? siblings.findIndex((x) => x.id === beforeId) : siblings.length;
+    siblings.splice(idx < 0 ? siblings.length : idx, 0, { ...t, listId });
+    const ids = siblings.map((x) => x.id);
+    if (t.listId !== listId) {
+      // subtarefas acompanham a tarefa
+      for (const sub of st.tasks.filter((x) => x.parentId === id)) await st.update(sub.id, { listId });
+      await st.update(id, { listId });
+    }
+    await get().reorder(listId, ids);
+  },
+  updateList: async (id, p) => {
+    const lists = get().lists.map((l) => (l.id === id ? { ...l, ...p } : l));
+    const l = lists.find((x) => x.id === id);
+    if (l) await api.put('tasks', l);
+    set({ lists });
+  },
+  clearCompleted: async (listId) => get().remove(get().tasks.filter((t) => t.listId === listId && t.done && !t.parentId).map((t) => t.id)),
 }));
+
+
 
 const tr = (k: string, v?: Record<string, string | number>) => translate(useApp.getState().lang, k, v);
 

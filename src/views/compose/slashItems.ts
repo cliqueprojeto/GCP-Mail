@@ -6,7 +6,8 @@ import { locales } from '../../i18n';
 /** Ações que precisam de interface (diálogos, IA) são entregues ao Composer. */
 export type SlashAction =
   | 'image' | 'attach' | 'button' | 'link' | 'emoji' | 'signature' | 'template' | 'poll' | 'meeting'
-  | 'aiContinue' | 'aiWrite' | 'aiSummarize' | 'aiTranslate' | 'aiTone' | 'aiTemplate';
+  | 'aiContinue' | 'aiWrite' | 'aiSummarize' | 'aiTranslate' | 'aiTone' | 'aiTemplate'
+  | 'iconBank' | 'recordAudio' | 'recordVideo' | 'youtube' | 'embed' | 'chart' | 'saveTemplate';
 
 export function buildSlashItems(onAction: (a: SlashAction, editor: Editor) => void): SlashItem[] {
   const chain = (e: Editor, r: Range) => e.chain().focus().deleteRange(r);
@@ -43,7 +44,13 @@ export function buildSlashItems(onAction: (a: SlashAction, editor: Editor) => vo
     ui('poll', 'interactive', 'chart-bar-big', 'enquete pesquisa poll survey votacao encuesta questionario'),
     ui('meeting', 'interactive', 'calendar-plus', 'reuniao meeting agenda evento calendario reunion convite invite'),
     ui('link', 'insert', 'link', 'link url endereco enlace'),
-    ui('emoji', 'insert', 'face-slightly-smiling', 'emoji emoticon carinha'),
+    ui('iconBank', 'insert', 'shapes', 'emoji emoticon carinha icone icon icono simbolo banco tons pele skin'),
+    ui('recordAudio', 'media2', 'mic', 'gravar audio record voz voice microfone microphone grabar mensagem'),
+    ui('recordVideo', 'media2', 'video', 'gravar video record camera webcam grabar camara'),
+    ui('youtube', 'media2', 'square-play', 'youtube video incorporar embed play'),
+    ui('embed', 'media2', 'plug', 'incorporar embed forms typeform calendly figma loom vimeo spotify codigo code iframe'),
+    ui('chart', 'blocks', 'chart-column', 'grafico chart barras pizza linha bi dados data tabela'),
+    ui('saveTemplate', 'insert', 'bookmark-plus', 'salvar modelo save template plantilla guardar'),
     {
       id: 'date', group: 'insert', icon: 'calendar-clock', aliases: 'data hora date time hoje today fecha',
       run: (e, r) => {
@@ -56,8 +63,8 @@ export function buildSlashItems(onAction: (a: SlashAction, editor: Editor) => vo
     { id: 'varEmail', group: 'insert', icon: 'braces', aliases: 'variavel variable email personalizar merge correo', run: (e, r) => chain(e, r).insertContent('{{email}}').run() },
     ui('signature', 'insert', 'signature', 'assinatura signature firma'),
     ui('template', 'insert', 'layout-template', 'modelo template plantilla layout'),
-    ui('aiContinue', 'ai', 'sparkles', 'ia ai continuar continue escrever write seguir'),
-    ui('aiWrite', 'ai', 'wand-sparkles', 'ia ai escrever write gerar generate redactar prompt'),
+    ui('aiContinue', 'ai', 'bot', 'ia ai continuar continue escrever write seguir'),
+    ui('aiWrite', 'ai', 'wand', 'ia ai escrever write gerar generate redactar prompt'),
     ui('aiSummarize', 'ai', 'list-collapse', 'ia ai resumir summarize resumen'),
     ui('aiTranslate', 'ai', 'languages', 'ia ai traduzir translate traducir idioma'),
     ui('aiTone', 'ai', 'mic-vocal', 'ia ai tom tone formal amigavel tono'),
@@ -65,4 +72,4 @@ export function buildSlashItems(onAction: (a: SlashAction, editor: Editor) => vo
   ];
 }
 
-export const SLASH_GROUPS = ['basic', 'lists', 'blocks', 'media', 'interactive', 'insert', 'ai'];
+export const SLASH_GROUPS = ['basic', 'lists', 'blocks', 'media', 'media2', 'interactive', 'insert', 'ai'];

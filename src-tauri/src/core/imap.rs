@@ -178,6 +178,35 @@ fn bs_has_attachment(bs: &BodyStructure) -> bool {
     }
 }
 
+/// Nomes dos arquivos anexados, a partir da BODYSTRUCTURE (sem baixar o conteúdo).
+fn bs_names(bs: &BodyStructure, out: &mut Vec<String>) {
+    match bs {
+        BodyStructure::Multipart { bodies, .. } => bodies.iter().for_each(|b| bs_names(b, out)),
+        BodyStructure::Basic { common, .. } | BodyStructure::Text { common, .. } | BodyStructure::Message { common, .. } => {
+            let from_disp = common.disposition.as_ref().and_then(|d| d.params.as_ref()).and_then(|ps| ps.iter().find(|(k, _)| k.eq_ignore_ascii_case("filename")).map(|(_, v)| v.to_string()));
+            let from_ty = common.ty.params.as_ref().and_then(|ps| ps.iter().find(|(k, _)| k.eq_ignore_ascii_case("name")).map(|(_, v)| v.to_string()));
+            let inline_img = common.ty.ty.eq_ignore_ascii_case("image") && !common.disposition.as_ref().map(|d| d.ty.eq_ignore_ascii_case("attachment")).unwrap_or(false);
+            if let Some(n) = from_disp.or(from_ty) {
+                if !inline_img {
+                    let n = decode_word(&n);
+                    if !n.trim().is_empty() {
+                        out.push(n);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Decodifica nomes no formato RFC 2047 (=?utf-8?B?...?=) usando o próprio mail-parser.
+fn decode_word(n: &str) -> String {
+    if !n.contains("=?") {
+        return n.to_string();
+    }
+    let raw = format!("Subject: {n}\r\n\r\n");
+    mail_parser::MessageParser::default().parse(raw.as_bytes()).and_then(|m| m.subject().map(|s| s.to_string())).unwrap_or_else(|| n.to_string())
+}
+
 /// Dados extraídos de um FETCH de cabeçalho/trecho.
 pub struct Fetched {
     pub uid: u32,
@@ -188,6 +217,7 @@ pub struct Fetched {
     pub internal_date: Option<String>,
     pub partial: Vec<u8>,
     pub bs_attachment: Option<bool>,
+    pub attachment_names: Vec<String>,
 }
 
 fn to_fetched(f: &Fetch) -> Option<Fetched> {
@@ -212,6 +242,7 @@ fn to_fetched(f: &Fetch) -> Option<Fetched> {
         internal_date: f.internal_date().map(|d| d.to_rfc3339()),
         partial: f.body().map(|b| b.to_vec()).unwrap_or_default(),
         bs_attachment: f.bodystructure().map(bs_has_attachment),
+        attachment_names: f.bodystructure().map(|b| { let mut v = vec![]; bs_names(b, &mut v); v }).unwrap_or_default(),
     })
 }
 
@@ -257,6 +288,21 @@ pub async fn fetch_uids(s: &mut Session, uids: &[u32]) -> MResult<Vec<Fetched>> 
     let set = uids.iter().map(|u| u.to_string()).collect::<Vec<_>>().join(",");
     let fetches: Vec<Fetch> = with_timeout("fetch", async { s.uid_fetch(set, FETCH_ITEMS).await?.try_collect::<Vec<_>>().await }).await?.map_err(|e| imap_err(e, "fetch"))?;
     Ok(fetches.iter().filter_map(to_fetched).collect())
+}
+
+/// Somente a estrutura (para descobrir nomes de anexos de mensagens já baixadas).
+pub async fn fetch_structure(s: &mut Session, uids: &[u32]) -> MResult<Vec<(u32, Vec<String>)>> {
+    if uids.is_empty() {
+        return Ok(vec![]);
+    }
+    let set = uids.iter().map(|u| u.to_string()).collect::<Vec<_>>().join(",");
+    let fetches: Vec<Fetch> = with_timeout("fetch", async { s.uid_fetch(set, "(UID BODYSTRUCTURE)").await?.try_collect::<Vec<_>>().await }).await?.map_err(|e| imap_err(e, "fetch"))?;
+    Ok(fetches.iter().filter_map(|f| {
+        let uid = f.uid?;
+        let mut v = vec![];
+        if let Some(b) = f.bodystructure() { bs_names(b, &mut v); }
+        Some((uid, v))
+    }).collect())
 }
 
 /// Flags atuais de um conjunto de UIDs. UIDs ausentes foram removidos do servidor.

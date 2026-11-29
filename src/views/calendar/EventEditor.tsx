@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlarmClock, Bell, CalendarDays, Copy, ExternalLink, Lock, Mail, MapPin, Plus, Repeat, Trash2, Users, Video, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { AlarmClock, Bell, CalendarDays, Copy, ExternalLink, LayoutTemplate, Lock, Mail, MapPin, Monitor, Plus, Repeat, RotateCcw, Smartphone, Trash2, Users, Video, X } from 'lucide-react';
 import '../../i18n/calendar';
 import './calendar.css';
 import { useT, locales } from '../../i18n';
@@ -7,10 +8,14 @@ import { useApp } from '../../store/app';
 import { api } from '../../lib/api';
 import { parseAddressList } from '../../lib/contacts';
 import { exportIcs, freqOf, newUid, rruleFor, type CalEvent, type EventReminder } from '../../lib/ics';
-import { Button, Input, Modal, Select, Textarea, Toggle } from '../../ui';
+import { Button, Input, Modal, Segmented, Select, Textarea, Toggle } from '../../ui';
 import { useCal, type EditorPrefill } from './calStore';
 import { addDays, fromYmdHm, hm, ymd } from './dates';
 import { utf8ToBase64 } from './fileio';
+import { INVITE_ACCENTS, INVITE_PRESETS, detectVideoProvider, inviteDesign, newJitsiLink, renderInviteHtml, renderInviteText, videoIconDataUrl, type InvitePreset } from './invite';
+import { EmailFrame } from '../campaigns/preview/EmailFrame';
+import { inlineDataImages } from '../../lib/blocks/attachments';
+import { Builder } from '../templates/Builder';
 
 const COLORS = ['', '#5e3feb', '#2563eb', '#0891b2', '#16a34a', '#ca8a04', '#ea580c', '#dc2626', '#db2777', '#6b7280'];
 const REMINDER_PRESETS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
@@ -59,6 +64,11 @@ export function EventEditor({ prefill, onClose }: { prefill: EditorPrefill; onCl
   const [sendInvite, setSendInvite] = useState(false);
   const [fromAccount, setFromAccount] = useState(useApp.getState().settings.defaultAccountId ?? accounts[0]?.id ?? '');
   const [saving, setSaving] = useState(false);
+  const [invPreset, setInvPreset] = useState<InvitePreset>(() => (localStorage.getItem('gcp-invite-preset') as InvitePreset) || 'modern');
+  const [invAccent, setInvAccent] = useState<string>('');
+  const [invDevice, setInvDevice] = useState<'desktop' | 'mobile'>('desktop');
+  const [customHtml, setCustomHtml] = useState<string | null>(null);
+  const [designer, setDesigner] = useState(false);
   const [error, setError] = useState('');
   const readOnly = !!ev.readOnly;
   const writable = calendars.filter((c) => c.kind === 'local');
@@ -94,6 +104,7 @@ export function EventEditor({ prefill, onClose }: { prefill: EditorPrefill; onCl
     return `${m} min`;
   };
 
+  const evColorOf = (e: CalEvent) => e.color || calendars.find((c) => c.id === e.calendarId)?.color || '#5e3feb';
   const save = async () => {
     if (new Date(ev.end).getTime() < new Date(ev.start).getTime()) { setError(t('ev.invalidRange')); return; }
     const attendees = parseAddressList(attendeesText).map((a) => a.email);
@@ -106,18 +117,17 @@ export function EventEditor({ prefill, onClose }: { prefill: EditorPrefill; onCl
       if (sendInvite && attendees.length && fromAccount) {
         const acc = accounts.find((a) => a.id === fromAccount);
         const ics = exportIcs([final], { method: 'REQUEST', organizer: acc?.email });
-        const when = final.allDay
-          ? new Date(final.start).toLocaleDateString(locales[lang], { dateStyle: 'full' })
-          : `${new Date(final.start).toLocaleString(locales[lang], { dateStyle: 'full', timeStyle: 'short' })} – ${new Date(final.end).toLocaleTimeString(locales[lang], { timeStyle: 'short' })}`;
-        const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-        const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1d1838"><h2 style="margin:0 0 8px">${esc(final.title)}</h2><p style="margin:0 0 4px"><strong>${esc(when)}</strong></p>${final.location ? `<p style="margin:0 0 4px">${esc(final.location)}</p>` : ''}${final.url ? `<p><a href="${esc(final.url)}">${esc(final.url)}</a></p>` : ''}${final.description ? `<p>${esc(final.description).replace(/\n/g, '<br>')}</p>` : ''}</div>`;
-        const text = `${final.title}\n${when}${final.location ? `\n${final.location}` : ''}${final.url ? `\n${final.url}` : ''}${final.description ? `\n\n${final.description}` : ''}`;
+        const opts = { preset: invPreset, accent: invAccent || evColorOf(final), lang, organizer: { name: acc?.name, email: acc?.email ?? '' } };
+        // Convite desenhado: imagens (ícone do serviço de vídeo, logos) viram anexos inline (cid:).
+        const inlined = await inlineDataImages(customHtml ?? renderInviteHtml(final, opts));
+        const html = inlined.html;
+        const text = renderInviteText(final, opts);
         const res = await api.send({
           accountId: fromAccount,
           to: attendees.map((email) => ({ email })),
           subject: t('ev.inviteSubject', { t: final.title }),
           html, text,
-          attachments: [{ filename: 'invite.ics', mime: 'text/calendar; method=REQUEST', data: utf8ToBase64(ics) }],
+          attachments: [...inlined.attachments, { filename: 'invite.ics', mime: 'text/calendar; method=REQUEST', data: utf8ToBase64(ics) }],
         });
         if (res.ok) toast(t('ev.inviteSent', { n: attendees.length }), 'success');
         else toast(t('ev.inviteFailed', { e: res.errorDetail ?? res.errorCode ?? '' }), 'error');
@@ -142,6 +152,14 @@ export function EventEditor({ prefill, onClose }: { prefill: EditorPrefill; onCl
 
   const cal = calendars.find((c) => c.id === ev.calendarId);
   const evColor = ev.color || cal?.color || '#5e3feb';
+  const provider = detectVideoProvider(ev.url);
+  const inviteAccount = accounts.find((a) => a.id === fromAccount);
+  const inviteHtml = useMemo(() => {
+    if (!sendInvite) return '';
+    if (customHtml) return customHtml;
+    const draft: CalEvent = { ...ev, title: ev.title.trim() || t('ev.titlePh'), attendees: parseAddressList(attendeesText).map((a) => a.email) };
+    return renderInviteHtml(draft, { preset: invPreset, accent: invAccent || evColor, lang, organizer: { name: inviteAccount?.name, email: inviteAccount?.email ?? '' } });
+  }, [sendInvite, customHtml, ev, attendeesText, invPreset, invAccent, evColor, lang, inviteAccount, t]);
 
   const freqOptions = useMemo(() => {
     const o: { value: Freq; label: string }[] = (['none', 'daily', 'weekly', 'monthly', 'yearly'] as Freq[]).map((f) => ({ value: f, label: t(`ev.r.${f}`) }));
@@ -157,7 +175,7 @@ export function EventEditor({ prefill, onClose }: { prefill: EditorPrefill; onCl
           <p className="ev-view-when"><CalendarDays size={16} />{ev.allDay ? start.toLocaleDateString(locales[lang], { dateStyle: 'full' }) : `${start.toLocaleString(locales[lang], { dateStyle: 'full', timeStyle: 'short' })} – ${endRaw.toLocaleTimeString(locales[lang], { timeStyle: 'short' })}`}</p>
           {ev.rrule && <p><Repeat size={16} />{t(`ev.r.${freqOf(ev.rrule)}`)}</p>}
           {ev.location && <p><MapPin size={16} />{ev.location}</p>}
-          {ev.url && <p><Video size={16} /><a href={ev.url} onClick={(e) => { e.preventDefault(); void api.openUrl(ev.url!); }}>{t('ev.join')} <ExternalLink size={12} /></a></p>}
+          {ev.url && <p>{provider ? <img src={videoIconDataUrl(provider.id)} width={16} height={16} alt="" className="ev-vp-icon" /> : <Video size={16} />}<a href={ev.url} onClick={(e) => { e.preventDefault(); void api.openUrl(ev.url!); }}>{t('ev.join')} <ExternalLink size={12} /></a></p>}
           {!!ev.attendees.length && <p><Users size={16} />{ev.attendees.join(', ')}</p>}
           {ev.description && <div className="ev-view-desc">{ev.description}</div>}
           <p className="ev-view-note"><Lock size={14} />{t('ev.readOnlyNote')}</p>
@@ -209,7 +227,16 @@ export function EventEditor({ prefill, onClose }: { prefill: EditorPrefill; onCl
 
         <div className="ev-grid2">
           <Input label={t('ev.location')} icon={<MapPin size={16} />} placeholder={t('ev.locationPh')} value={ev.location ?? ''} onChange={(e) => set({ location: e.target.value || undefined })} />
-          <Input label={t('ev.url')} icon={<Video size={16} />} placeholder="https://meet…" value={ev.url ?? ''} onChange={(e) => set({ url: e.target.value || undefined })} />
+          <div className="field">
+            <Input label={t('ev.url')} icon={provider ? <img src={videoIconDataUrl(provider.id)} width={18} height={18} alt="" className="ev-vp-icon" /> : <Video size={16} />}
+              placeholder="https://meet…" value={ev.url ?? ''} onChange={(e) => set({ url: e.target.value || undefined })}
+              hint={provider ? t('ev.providerDetected', { p: provider.name }) : undefined} />
+            {!ev.url && (
+              <button type="button" className="ev-jitsi" onClick={() => set({ url: newJitsiLink() })} title={t('ev.jitsiHint')}>
+                <img src={videoIconDataUrl('jitsi')} width={16} height={16} alt="" /> {t('ev.jitsi')}
+              </button>
+            )}
+          </div>
         </div>
 
         <Textarea label={t('ev.description')} rows={3} value={ev.description ?? ''} onChange={(e) => set({ description: e.target.value || undefined })} />
@@ -218,7 +245,50 @@ export function EventEditor({ prefill, onClose }: { prefill: EditorPrefill; onCl
         {!!parseAddressList(attendeesText).length && accounts.length > 0 && (
           <div className="ev-invite">
             <Toggle checked={sendInvite} onChange={setSendInvite} label={<span className="row"><Mail size={15} />{t('ev.sendInvite')}</span>} />
-            {sendInvite && <Select label={t('ev.inviteFrom')} value={fromAccount} onChange={setFromAccount} options={accounts.map((a) => ({ value: a.id, label: a.email }))} />}
+            {sendInvite && (
+              <>
+                <Select label={t('ev.inviteFrom')} value={fromAccount} onChange={setFromAccount} options={accounts.map((a) => ({ value: a.id, label: a.email }))} />
+                {customHtml ? (
+                  <div className="ev-inv-custom">
+                    <LayoutTemplate size={16} />
+                    <div className="grow"><strong>{t('inv.custom')}</strong><p className="muted">{t('inv.customHint')}</p></div>
+                    <Button size="sm" icon={<RotateCcw size={14} />} onClick={() => setCustomHtml(null)}>{t('inv.resetLayout')}</Button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="field">
+                      <span className="field-label">{t('inv.layout')}</span>
+                      <div className="ev-inv-presets" role="radiogroup">
+                        {INVITE_PRESETS.map((p) => (
+                          <button key={p} type="button" role="radio" aria-checked={invPreset === p} className={`ev-inv-preset p-${p} ${invPreset === p ? 'is-on' : ''}`}
+                            onClick={() => { setInvPreset(p); try { localStorage.setItem('gcp-invite-preset', p); } catch { /* ignora */ } }}>
+                            <span className="ev-inv-swatch" style={{ ['--acc' as string]: invAccent || evColor }}><i /><i /><i /></span>
+                            {t(`inv.preset.${p}`)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="field">
+                      <span className="field-label">{t('inv.accent')}</span>
+                      <div className="ev-colors">
+                        {INVITE_ACCENTS.map((c) => (
+                          <button key={c} type="button" className={`ev-color ${(invAccent || evColor) === c ? 'is-on' : ''}`} style={{ ['--sw' as string]: c }} aria-label={c} onClick={() => setInvAccent(c)} />
+                        ))}
+                        <input type="color" value={invAccent || evColor} onChange={(e) => setInvAccent(e.target.value)} aria-label={t('inv.accent')} />
+                      </div>
+                    </div>
+                  </>
+                )}
+                <div className="ev-inv-preview-head">
+                  <span className="field-label">{t('inv.preview')}</span>
+                  <Segmented size="sm" value={invDevice} onChange={setInvDevice} options={[{ value: 'desktop', label: t('inv.desktop'), icon: <Monitor size={13} /> }, { value: 'mobile', label: t('inv.mobile'), icon: <Smartphone size={13} /> }]} />
+                </div>
+                <div className={`ev-inv-preview ${invDevice}`}>
+                  <EmailFrame html={inviteHtml} width={invDevice === 'mobile' ? 375 : 640} title={t('inv.preview')} />
+                </div>
+                <Button size="sm" variant="secondary" icon={<LayoutTemplate size={15} />} onClick={() => setDesigner(true)}>{t('inv.designer')}</Button>
+              </>
+            )}
           </div>
         )}
 
@@ -253,6 +323,14 @@ export function EventEditor({ prefill, onClose }: { prefill: EditorPrefill; onCl
           </div>
         </div>
       </div>
+      {designer && createPortal(
+        <div className="ev-designer-overlay">
+          <Builder initial={inviteDesign({ ...ev, title: ev.title.trim() || t('ev.titlePh'), attendees: parseAddressList(attendeesText).map((a) => a.email) }, { preset: invPreset, accent: invAccent || evColor, lang, organizer: { name: inviteAccount?.name, email: inviteAccount?.email ?? '' } })} name={ev.title || t('inv.kicker')} saveLabel={t('inv.useLayout')}
+            onSave={(_design, _name, html) => { setCustomHtml(html); setDesigner(false); }}
+            onClose={() => setDesigner(false)} />
+        </div>,
+        document.body,
+      )}
     </Modal>
   );
 }

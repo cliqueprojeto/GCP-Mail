@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Archive, CheckSquare, PanelBottom, PanelRight, Square, Columns2, Clock, FileText, Inbox, Layers, MailOpen, MailPlus, Network, Paperclip, Search, Server, Star, Trash2, X, Mail,
+  Archive, CheckSquare, SlidersHorizontal, MailCheck, ArrowDownUp, PanelBottom, PanelRight, Square, Columns2, Clock, FileText, Inbox, Layers, MailOpen, MailPlus, Network, Paperclip, Search, Server, Star, Trash2, X, Mail,
 } from 'lucide-react';
 import '../../i18n/mail';
 import { useT } from '../../i18n';
@@ -12,6 +12,8 @@ import { LIcon } from '../../ui/LIcon';
 import { formatListDate } from '../../lib/format';
 import { AccountDialog } from '../onboarding/AccountDialog';
 import { accountLabel } from '../../lib/accountLabel';
+import { AdvancedSearch, EMPTY_CRITERIA, criteriaActive, criteriaToQuery, type AdvancedCriteria } from './AdvancedSearch';
+import { AttachmentFilters, extsFor } from './AttachmentFilters';
 import { bestText } from '../../theme/color';
 import { MessageList, groupThreads, type ListItem } from './MessageList';
 import { Reader } from './Reader';
@@ -21,20 +23,32 @@ import './mail.css';
 
 const PAGE = 150;
 
-function buildQuery(mb: Mailbox, accountsInScope: string[] | undefined, search: string, filters: Set<string>, showCategories: boolean): MessageQuery {
-  const q: MessageQuery = { limit: PAGE, accountIds: accountsInScope };
+function buildQuery(mb: Mailbox, accountsInScope: string[] | undefined, search: string, filters: Set<string>, showCategories: boolean, extra: { adv: AdvancedCriteria; attKinds: string[]; attName: string; sort: MessageQuery['sort'] }): MessageQuery {
+  const q: MessageQuery = { limit: PAGE, accountIds: accountsInScope, sort: extra.sort };
   if (mb.special === 'starred') q.folderRole = 'flagged';
   else if (mb.special === 'snoozed') { q.folderRole = 'all'; q.snoozed = true; }
+  else if (mb.special === 'attachments') { q.folderRole = 'all'; q.hasAttachments = true; }
   else q.folderRole = mb.role;
   if (mb.folder) q.folder = mb.folder;
   if (mb.tag) { q.tag = mb.tag; q.folderRole = 'all'; }
-  if (mb.role === 'inbox' && !mb.folder && !mb.special && !mb.tag && showCategories && mb.category && !search) q.category = mb.category;
-  const parts = [search.trim()];
+  const advOn = criteriaActive(extra.adv);
+  if (mb.role === 'inbox' && !mb.folder && !mb.special && !mb.tag && showCategories && mb.category && !search && !advOn) q.category = mb.category;
   if (filters.has('unread')) q.unread = true;
   if (filters.has('starred')) q.starred = true;
-  if (filters.has('attachments')) parts.push('has:attachment');
+  if (filters.has('attachments')) q.hasAttachments = true;
+  if (mb.special === 'attachments') {
+    if (extra.attKinds.length) q.attachmentExts = extsFor(extra.attKinds);
+    if (extra.attName.trim()) q.attachmentName = extra.attName.trim();
+  }
+  const parts = [search.trim()];
+  if (advOn) {
+    const a = criteriaToQuery(extra.adv);
+    parts.push(a.text);
+    Object.assign(q, a.patch);
+    if (!mb.folder && !mb.special && !mb.tag && a.folderRole) q.folderRole = a.folderRole;
+  }
   const text = parts.filter(Boolean).join(' ');
-  if (text) { q.text = text; if (!mb.folder && mb.role === 'inbox' && !mb.special) q.folderRole = 'all'; }
+  if (text) { q.text = text; if (!mb.folder && mb.role === 'inbox' && !mb.special && !advOn) q.folderRole = 'all'; }
   return q;
 }
 
@@ -52,6 +66,13 @@ export function MailView() {
   const [serverBusy, setServerBusy] = useState(false);
   const [addAccount, setAddAccount] = useState(false);
   const [searchText, setSearchText] = useState(s.search);
+  const [adv, setAdv] = useState<AdvancedCriteria>(EMPTY_CRITERIA);
+  const [advOpen, setAdvOpen] = useState(false);
+  const [attKinds, setAttKinds] = useState<string[]>([]);
+  const [attName, setAttName] = useState('');
+  const [attNameDeb, setAttNameDeb] = useState('');
+  const searchBoxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { const h = setTimeout(() => setAttNameDeb(attName), 250); return () => clearTimeout(h); }, [attName]);
   const lastChecked = useRef<number>(-1);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -66,7 +87,7 @@ export function MailView() {
   useEffect(() => { const h = setTimeout(() => useApp.setState({ search: searchText }), 220); return () => clearTimeout(h); }, [searchText]);
 
   const isDrafts = mb.role === 'drafts' && !mb.folder;
-  const showCats = s.settings.showCategories && mb.role === 'inbox' && !mb.folder && !mb.special && !mb.tag && !s.search;
+  const showCats = s.settings.showCategories && mb.role === 'inbox' && !mb.folder && !mb.special && !mb.tag && !s.search && !criteriaActive(adv);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -74,16 +95,27 @@ export function MailView() {
       if (isDrafts) {
         const d = await api.list<Draft>('drafts');
         setDrafts(d.filter((x) => !scopeIds || !x.accountId || scopeIds.includes(x.accountId)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
-        setList([]);
+        // Rascunhos do servidor (ex.: criados no Gmail web ou no celular)
+        setList(await api.query({ accountIds: scopeIds, folderRole: 'drafts', limit, sort: s.settings.mailSort }).catch(() => []));
       } else {
-        const q = buildQuery(mb, scopeIds, s.search, filters, s.settings.showCategories);
+        const q = buildQuery(mb, scopeIds, s.search, filters, s.settings.showCategories, { adv, attKinds, attName: attNameDeb, sort: s.settings.mailSort });
         q.limit = limit;
         setList(await api.query(q));
       }
     } catch (e) { s.toast(t('common.error', { e: String(e) }), 'error'); }
     finally { setLoading(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mb, scopeIds, s.search, filters, limit, s.refreshTick, s.settings.showCategories, isDrafts]);
+  }, [mb, scopeIds, s.search, filters, limit, s.refreshTick, s.settings.showCategories, isDrafts, adv, attKinds, attNameDeb, s.settings.mailSort]);
+
+  // Atualização instantânea da lista (favoritar, lido) antes da resposta do servidor
+  useEffect(() => {
+    const on = (e: Event) => {
+      const { ids, patch } = (e as CustomEvent<{ ids: string[]; patch: Partial<MessageSummary> }>).detail;
+      setList((l) => l.map((m) => (ids.includes(m.id) ? { ...m, ...patch } : m)));
+    };
+    window.addEventListener('gcp-msg-patch', on);
+    return () => window.removeEventListener('gcp-msg-patch', on);
+  }, []);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { setChecked(new Set()); setLimit(PAGE); }, [mb, s.search]);
@@ -141,11 +173,22 @@ export function MailView() {
     if (mb.tag) return s.tags.find((x) => x.id === mb.tag)?.name ?? t('nav.tags');
     if (mb.special === 'starred') return t('nav.starred');
     if (mb.special === 'snoozed') return t('nav.snoozed');
+    if (mb.special === 'attachments') return t('nav.attachments');
     if (mb.folder) return mb.folder.split('/').pop();
     const roleKey: Record<string, string> = { inbox: 'nav.inbox', sent: 'nav.sent', drafts: 'nav.drafts', archive: 'nav.archive', spam: 'nav.spam', trash: 'nav.trash', all: 'nav.all', flagged: 'nav.starred' };
     return t(roleKey[mb.role] ?? 'nav.inbox');
   })();
   const scopeLabel = mb.scope === 'account' ? accountLabel(s.accounts.find((a) => a.id === mb.id)) : mb.scope === 'space' ? s.spaces.find((x) => x.id === mb.id)?.name : t('nav.unified');
+
+  const markAllRead = async () => {
+    const q = buildQuery(mb, scopeIds, s.search, filters, s.settings.showCategories, { adv, attKinds, attName: attNameDeb, sort: s.settings.mailSort });
+    setList((l) => l.map((m) => ({ ...m, seen: true })));
+    try {
+      const n = await api.markAllRead(q);
+      s.toast(t('mail.markedRead', { n }), 'success');
+    } catch (e) { s.toast(t('common.error', { e: String(e) }), 'error'); }
+    s.refresh();
+  };
 
   const toggleFilter = (f: string) => { const n = new Set(filters); n.has(f) ? n.delete(f) : n.add(f); setFilters(n); };
 
@@ -174,10 +217,11 @@ export function MailView() {
       style={{ ['--list-w' as string]: `${s.settings.listWidth}px`, ['--list-h' as string]: `${s.settings.listHeight}px` }}>
       <section className="mail-list-pane">
         <div className="mail-head">
-          <div className="mail-search">
+          <div className="mail-search" ref={searchBoxRef}>
             <Search size={17} className="mail-search-icon" />
             <input id="global-search" className="input" placeholder={t('nav.searchPlaceholder')} value={searchText} onChange={(e) => setSearchText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { setSearchText(''); (e.target as HTMLInputElement).blur(); } }} />
-            {searchText ? <button className="mail-search-clear" aria-label="Limpar" onClick={() => setSearchText('')}><X size={15} /></button> : <span className="kbd mail-search-kbd">Ctrl K</span>}
+            {searchText && <button className="mail-search-clear" aria-label="Limpar" onClick={() => setSearchText('')}><X size={15} /></button>}
+            <button className={`mail-search-adv ${criteriaActive(adv) ? 'on' : ''}`} aria-label={t('adv.title')} title={t('adv.title')} onClick={() => setAdvOpen(!advOpen)}><SlidersHorizontal size={16} /></button>
           </div>
           <div className="mail-title-row">
             <div className="grow">
@@ -201,6 +245,11 @@ export function MailView() {
                 ]} />
             </div>
           </div>
+          {advOpen && <AdvancedSearch anchor={searchBoxRef.current} value={adv} onApply={(c) => { setAdv(c); setAdvOpen(false); }} onClose={() => setAdvOpen(false)} />}
+          {criteriaActive(adv) && (
+            <div className="adv-active"><SlidersHorizontal size={14} /> {t('adv.active')} <button onClick={() => setAdvOpen(true)}>{t('common.edit')}</button><button onClick={() => setAdv(EMPTY_CRITERIA)}><X size={13} /></button></div>
+          )}
+          {mb.special === 'attachments' && <AttachmentFilters selected={attKinds} onChange={setAttKinds} name={attName} onName={setAttName} />}
           {showCats && (
             <div className="cat-btns" role="tablist">
               {s.categories.filter((c) => c.enabled).map((c) => (
@@ -232,6 +281,10 @@ export function MailView() {
           <div className="list-meta">
             <button className="list-meta-btn" onClick={() => setChecked(new Set(items.map((i) => i.head.id)))}><CheckSquare size={14} /> {t('mail.selectAll')}</button>
             {loading && <Spinner size={14} />}
+            <span className="grow" />
+            <button className="list-meta-btn" onClick={() => void markAllRead()} title={t('mail.markAllReadHint')}><MailCheck size={14} /> {t('mail.markAllRead')}</button>
+            <Menu align="right" width={220} trigger={(o) => <button className="list-meta-btn" onClick={o}><ArrowDownUp size={14} /> {t(`sort.${s.settings.mailSort}`)}</button>}
+              items={(['newest', 'oldest', 'sender', 'subject', 'size'] as const).map((k) => ({ label: t(`sort.${k}`), checked: s.settings.mailSort === k, onClick: () => s.patchSettings({ mailSort: k }) }))} />
           </div>
         )}
 
@@ -240,7 +293,7 @@ export function MailView() {
           if (!loading && list.length >= limit && el.scrollTop + el.clientHeight > el.scrollHeight - 300) setLimit(limit + PAGE);
         }}>
           {isDrafts ? (
-            drafts.length ? (
+            drafts.length || items.length ? (
               <div className="mlist">
                 {drafts.map((d) => (
                   <div key={d.id} className="mrow" onClick={() => s.openComposer({ mode: d.mode, draftId: d.id })}>
@@ -252,6 +305,8 @@ export function MailView() {
                     <button className="mrow-star" aria-label={t('common.delete')} onClick={(e) => { e.stopPropagation(); void api.remove('drafts', d.id).then(load); }}><Trash2 size={16} /></button>
                   </div>
                 ))}
+                {items.length > 0 && <div className="section-label drafts-server-label">{t('mail.serverDrafts')}</div>}
+                {items.length > 0 && <MessageList items={items} selectedId={s.selectedId} checked={checked} onOpen={(m) => void api.message(m.id).then((full) => s.openComposer({ mode: 'new', accountId: full.accountId, to: full.to.map((a) => a.email).join(', '), cc: full.cc?.map((a) => a.email).join(', '), subject: full.subject, html: full.html ?? full.text ?? '' }))} onCheck={onCheck} showAccount={mb.scope !== 'account'} />}
               </div>
             ) : <Empty icon={<FileText size={28} />} title={t('mail.empty.title')} text={t('mail.empty.text')} />
           ) : loading && !list.length ? (

@@ -49,13 +49,53 @@ impl Db {
         }
         let conn = Connection::open(path).map_err(|e| e.to_string())?;
         conn.execute_batch(SCHEMA).map_err(|e| e.to_string())?;
+        Self::migrate(&conn);
         Ok(Self { conn: Arc::new(Mutex::new(conn)), path: Some(path.to_path_buf()) })
     }
 
     pub fn memory() -> Self {
         let conn = Connection::open_in_memory().unwrap();
         conn.execute_batch(SCHEMA).unwrap();
+        Self::migrate(&conn);
         Self { conn: Arc::new(Mutex::new(conn)), path: None }
+    }
+
+    /// Migrações leves de esquema (colunas novas em bancos já existentes).
+    fn migrate(conn: &Connection) {
+        let has = |col: &str| conn.prepare(&format!("SELECT {col} FROM messages LIMIT 0")).is_ok();
+        if !has("attachment_names") {
+            let _ = conn.execute_batch("ALTER TABLE messages ADD COLUMN attachment_names TEXT NOT NULL DEFAULT '[]'");
+        }
+        let _ = conn.execute_batch("CREATE INDEX IF NOT EXISTS idx_msg_seen ON messages(seen, account_id)");
+    }
+
+    /// Mensagens com anexo ainda sem nomes conhecidos: (pasta, uid).
+    pub fn missing_attachment_names(&self, account_id: &str, limit: u32) -> Vec<(String, u32)> {
+        self.with(|c| {
+            let mut st = c.prepare("SELECT folder, uid FROM messages WHERE account_id=? AND has_attachments=1 AND attachment_names='[]' AND pop_uidl IS NULL ORDER BY ts DESC LIMIT ?")?;
+            let rows = st.query_map(params![account_id, limit], |r| Ok((r.get::<_, String>(0)?, r.get::<_, u32>(1)?)))?;
+            Ok(rows.filter_map(|r| r.ok()).collect())
+        })
+        .unwrap_or_default()
+    }
+
+    pub fn set_attachment_names(&self, id: &str, names: &[String]) -> Result<(), String> {
+        if names.is_empty() {
+            return Ok(());
+        }
+        let j = serde_json::to_string(names).unwrap();
+        self.with(|c| c.execute("UPDATE messages SET attachment_names=?, has_attachments=1 WHERE id=?", params![j, id]).map(|_| ()))
+    }
+
+    /// Marca como lidas todas as mensagens que combinam com a consulta. Retorna os ids alterados.
+    pub fn mark_all_read(&self, q: &MessageQuery) -> Result<Vec<String>, String> {
+        let mut q2 = q.clone();
+        q2.unread = Some(true);
+        q2.limit = Some(100_000);
+        q2.offset = None;
+        let ids: Vec<String> = self.query(&q2)?.into_iter().map(|m| m.id).collect();
+        self.update_flags_local(&ids, Some(true), None)?;
+        Ok(ids)
     }
 
     pub fn with<T>(&self, f: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Result<T, String> {
@@ -350,6 +390,7 @@ impl Db {
             list_unsubscribe: r.get("list_unsubscribe")?,
             in_reply_to: r.get("in_reply_to")?,
             references: serde_json::from_str(&refs).unwrap_or_default(),
+            attachment_names: r.get::<_, Option<String>>("attachment_names").ok().flatten().and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default(),
         })
     }
 
@@ -450,9 +491,14 @@ impl Db {
             w.push("m.folder = ?".into());
             p.push(V::Text(folder.clone()));
         } else if let Some(role) = &q.folder_role {
-            if role == "flagged" {
-                w.push("m.flagged = 1".into());
+            if role == "flagged" || role == "all" {
+                // "Todas as pastas": tudo menos lixeira e spam. No Gmail, a mesma mensagem existe na Caixa de entrada
+                // e em "Todos os e-mails" — a cópia de "Todos os e-mails" é ignorada quando há outra.
+                if role == "flagged" {
+                    w.push("m.flagged = 1".into());
+                }
                 w.push("m.folder NOT IN (SELECT path FROM folders f WHERE f.account_id=m.account_id AND f.role IN ('trash','spam'))".into());
+                w.push("NOT (m.folder IN (SELECT path FROM folders f WHERE f.account_id=m.account_id AND f.role='all') AND m.message_id IS NOT NULL AND EXISTS (SELECT 1 FROM messages d WHERE d.account_id=m.account_id AND d.message_id=m.message_id AND d.id<>m.id AND d.folder NOT IN (SELECT path FROM folders f2 WHERE f2.account_id=m.account_id AND f2.role='all')))".into());
             } else {
                 w.push("m.folder IN (SELECT path FROM folders f WHERE f.account_id=m.account_id AND f.role=?)".into());
                 p.push(V::Text(role.clone()));
@@ -485,6 +531,42 @@ impl Db {
         if let Some(s) = q.starred {
             w.push(if s { "m.flagged = 1".into() } else { "m.flagged = 0".into() });
         }
+        if q.has_attachments == Some(true) || q.attachment_exts.as_ref().map(|e| !e.is_empty()).unwrap_or(false) || q.attachment_name.is_some() {
+            w.push("m.has_attachments = 1".into());
+        }
+        if let Some(exts) = q.attachment_exts.as_ref().filter(|e| !e.is_empty()) {
+            let ors: Vec<String> = exts.iter().map(|_| "lower(m.attachment_names) LIKE ?".to_string()).collect();
+            w.push(format!("({})", ors.join(" OR ")));
+            for e in exts {
+                p.push(V::Text(format!("%.{}\"%", e.trim_start_matches('.').to_lowercase().replace('"', ""))));
+            }
+        }
+        if let Some(n) = q.attachment_name.as_ref().filter(|n| !n.trim().is_empty()) {
+            w.push("lower(m.attachment_names) LIKE ?".into());
+            p.push(V::Text(format!("%{}%", n.trim().to_lowercase())));
+        }
+        if let Some(b) = q.larger_than {
+            w.push("COALESCE(m.size,0) > ?".into());
+            p.push(V::Integer(b as i64));
+        }
+        if let Some(b) = q.smaller_than {
+            w.push("COALESCE(m.size,0) < ?".into());
+            p.push(V::Integer(b as i64));
+        }
+        if let Some(d) = q.after.as_ref().and_then(|d| chrono::DateTime::parse_from_rfc3339(d).ok()) {
+            w.push("m.ts >= ?".into());
+            p.push(V::Integer(d.timestamp()));
+        }
+        if let Some(d) = q.before.as_ref().and_then(|d| chrono::DateTime::parse_from_rfc3339(d).ok()) {
+            w.push("m.ts <= ?".into());
+            p.push(V::Integer(d.timestamp()));
+        }
+        if let Some(x) = q.exclude.as_ref() {
+            for word in x.split_whitespace().filter(|w| !w.is_empty()) {
+                w.push("lower(m.subject || ' ' || m.snippet || ' ' || m.from_email || ' ' || COALESCE(m.from_name,'')) NOT LIKE ?".into());
+                p.push(V::Text(format!("%{}%", word.to_lowercase())));
+            }
+        }
         if let Some(u) = q.unread {
             w.push(if u { "m.seen = 0".into() } else { "m.seen = 1".into() });
         }
@@ -495,7 +577,8 @@ impl Db {
                 p.push(V::Text(now));
             }
             Some(false) | None => {
-                if !has_text {
+                // Em marcadores (estilo Gmail) os adiados continuam visíveis.
+                if !has_text && q.tag.is_none() {
                     w.push("(m.snoozed_until IS NULL OR m.snoozed_until <= ?)".into());
                     p.push(V::Text(now));
                 }
@@ -526,7 +609,17 @@ impl Db {
         let offset = q.offset.unwrap_or(0);
         p.push(rusqlite::types::Value::Integer(limit as i64));
         p.push(rusqlite::types::Value::Integer(offset as i64));
-        let order = if q.thread_id.is_some() { "m.ts ASC, m.uid ASC" } else { "m.ts DESC, m.uid DESC" };
+        let order = if q.thread_id.is_some() {
+            "m.ts ASC, m.uid ASC"
+        } else {
+            match q.sort.as_deref() {
+                Some("oldest") => "m.ts ASC, m.uid ASC",
+                Some("sender") => "lower(COALESCE(NULLIF(m.from_name,''), m.from_email)) ASC, m.ts DESC",
+                Some("subject") => "lower(m.subject) ASC, m.ts DESC",
+                Some("size") => "COALESCE(m.size,0) DESC, m.ts DESC",
+                _ => "m.ts DESC, m.uid DESC",
+            }
+        };
         let sql = format!("SELECT m.* FROM messages m WHERE {clause} ORDER BY {order} LIMIT ? OFFSET ?");
         self.with(|c| {
             let mut st = c.prepare(&sql)?;
@@ -617,6 +710,9 @@ mod tests {
         assert_eq!(db.query(&MessageQuery::default()).unwrap().len(), 0, "adiada some da entrada");
         assert_eq!(db.query(&MessageQuery { snoozed: Some(true), ..Default::default() }).unwrap().len(), 1);
         assert_eq!(db.query(&MessageQuery { text: Some("tag:t1".into()), ..Default::default() }).unwrap().len(), 1);
+        // Caixas "todas as pastas" (Adiados, Marcadores) incluem a caixa de entrada
+        assert_eq!(db.query(&MessageQuery { folder_role: Some("all".into()), snoozed: Some(true), ..Default::default() }).unwrap().len(), 1);
+        assert_eq!(db.query(&MessageQuery { folder_role: Some("all".into()), tag: Some("t1".into()), ..Default::default() }).unwrap().len(), 1);
         assert_eq!(db.count(&MessageQuery { folder_role: Some("sent".into()), ..Default::default() }).unwrap(), 1);
         let th = db.query(&MessageQuery { thread_id: Some("t".into()), ..Default::default() }).unwrap();
         assert_eq!(th.len(), 3, "conversa ignora pasta/adiamento");

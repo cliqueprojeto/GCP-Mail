@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  CalendarClock, CalendarPlus, CalendarX, ChartBarBig, Copy, Layers, Link as LinkIcon, MousePointerClick, Plus, RotateCcw, Sparkles, Trash2, X,
+  CalendarClock, CalendarPlus, CalendarX, ChartBarBig, Copy, Layers, Link as LinkIcon, MousePointerClick, Plus, RotateCcw, Bot, Wand, Trash2, X,
 } from 'lucide-react';
 import { useT, locales } from '../../i18n';
 import { useApp } from '../../store/app';
@@ -8,6 +8,7 @@ import { api } from '../../lib/api';
 import type { EmailTemplate } from '../../lib/types';
 import { Badge, Button, Empty, IconButton, Input, Modal, Select, Spinner, Textarea } from '../../ui';
 import { buttonHtml } from '../../lib/emailHtml';
+import { LIcon } from '../../ui/LIcon';
 import { cancelScheduled, listScheduled, type ScheduledItem } from '../../lib/scheduler';
 
 export function LinkDialog({ initial, onClose, onSubmit, onRemove }: { initial: { url: string; text: string; hasText: boolean }; onClose: () => void; onSubmit: (url: string, text: string) => void; onRemove?: () => void }) {
@@ -142,8 +143,8 @@ export function TemplateDialog({ onClose, onPick }: { onClose: () => void; onPic
         <div className="tpl-grid">
           {list.map((tpl) => (
             <button key={tpl.id} type="button" className="tpl-card" onClick={() => onPick(tpl)}>
-              <div className="tpl-thumb">{tpl.thumbnail ? <img src={tpl.thumbnail} alt="" /> : <iframe title={tpl.name} sandbox="" srcDoc={tpl.html} tabIndex={-1} />}</div>
-              <div className="tpl-meta"><strong className="ellipsis">{tpl.name}</strong><Badge tone={tpl.kind === 'campaign' ? 'accent' : 'neutral'}>{t(`dlg.template.kind.${tpl.kind}`)}</Badge></div>
+              <div className="tpl-thumb tpl-thumb-icon" style={{ ['--tpl' as string]: tpl.color || '#5e3feb' }}>{tpl.thumbnail ? <img src={tpl.thumbnail} alt="" /> : <LIcon name={tpl.icon || (tpl.kind === 'campaign' ? 'layout-template' : 'mail')} size={30} />}</div>
+              <div className="tpl-meta"><strong className="ellipsis">{tpl.name}</strong>{tpl.description && <small className="ellipsis muted">{tpl.description}</small>}<Badge tone={tpl.kind === 'campaign' ? 'accent' : 'neutral'}>{t(`dlg.template.kind.${tpl.kind}`)}</Badge></div>
             </button>
           ))}
         </div>
@@ -156,8 +157,8 @@ export function AiPromptDialog({ title, placeholder, onClose, onSubmit }: { titl
   const t = useT();
   const [prompt, setPrompt] = useState('');
   return (
-    <Modal open onClose={onClose} title={title} icon={<Sparkles size={20} />} width={520}
-      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" icon={<Sparkles size={16} />} disabled={!prompt.trim()} onClick={() => onSubmit(prompt.trim())}>{t('dlg.generate')}</Button></>}>
+    <Modal open onClose={onClose} title={title} icon={<Wand size={20} />} width={520}
+      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" icon={<Wand size={16} />} disabled={!prompt.trim()} onClick={() => onSubmit(prompt.trim())}>{t('dlg.generate')}</Button></>}>
       <Textarea label={t('dlg.aiWrite.prompt')} placeholder={placeholder} value={prompt} rows={4} autoFocus onChange={(e) => setPrompt(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && prompt.trim()) onSubmit(prompt.trim()); }} />
     </Modal>
@@ -177,7 +178,7 @@ export function AiResultDialog({ state, actions, onAction, onClose, onReplace, o
 }) {
   const t = useT();
   return (
-    <Modal open onClose={onClose} title={t('dlg.ai.title')} icon={<Sparkles size={20} />} width={760} className="ai-modal"
+    <Modal open onClose={onClose} title={t('dlg.ai.title')} icon={<Bot size={20} />} width={760} className="ai-modal"
       footer={<>
         <Button variant="ghost" icon={<RotateCcw size={15} />} onClick={onRetry} disabled={state.result === null}>{t('dlg.ai.again')}</Button>
         <Button variant="ghost" icon={<Copy size={15} />} disabled={!state.result} onClick={() => { void navigator.clipboard?.writeText(state.result ?? ''); useApp.getState().toast(t('common.copied'), 'success'); }}>{t('common.copy')}</Button>
@@ -194,7 +195,7 @@ export function AiResultDialog({ state, actions, onAction, onClose, onReplace, o
             <div className="ai-text ai-original">{state.original}</div>
           </div>
           <div className="ai-pane">
-            <span className="section-label accent-text"><Sparkles size={12} /> {t('dlg.ai.result')}</span>
+            <span className="section-label accent-text"><Bot size={12} /> {t('dlg.ai.result')}</span>
             <div className="ai-text ai-result">
               {state.error ? <span className="field-error">{state.error}</span> : state.result === null ? <span className="row muted"><Spinner size={16} /> {t('ai.working')}</span> : state.result}
             </div>
