@@ -2,7 +2,7 @@
 
 *Última atualização: novembro de 2026*
 
-O GCP-Mail é um aplicativo de e-mail desenvolvido por Bruno Albertini | Gestão Cultural Pro (gestaoculturalpro.com.br). Esta política explica quais dados o aplicativo acessa e como eles são tratados.
+O GCP-Mail (Gestão Cultural Pro Mail) é um aplicativo de e-mail desenvolvido por Bruno Albertini | Gestão Cultural Pro (gestaoculturalpro.com.br). Esta política explica quais dados o aplicativo acessa e como eles são tratados.
 
 ## 1. Onde ficam os seus dados
 O GCP-Mail funciona **no seu dispositivo**. E-mails, contatos, eventos, tarefas, configurações e credenciais ficam armazenados localmente, no computador ou celular onde o app está instalado. **Não mantemos servidores que recebam, guardem ou analisem o conteúdo dos seus e-mails, agenda, tarefas ou contatos.**
