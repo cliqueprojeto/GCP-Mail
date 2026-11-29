@@ -280,3 +280,14 @@ body.is-resizing { user-select: none; cursor: col-resize; }
 .thread-item-meta > .row { min-width: 0; flex-wrap: nowrap; }
 .thread-item-meta > .row strong { flex: 0 0 auto; max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thread-item-meta > .row .addr { flex: 1 1 0; min-width: 0; }
+
+/* Anexos: o título recolhe/expande a lista; no celular, listas longas mostram 2 e "Mostrar todos" */
+button.attachments-head { border: 0; background: none; padding: 4px 0; cursor: pointer; font-family: inherit; width: 100%; text-align: left; }
+button.attachments-head:hover { color: var(--text); }
+.attachments-chev { margin-left: auto; }
+.attachments.is-closed .attachments-grid { display: none; }
+.att-more { display: none; margin-top: 8px; width: 100%; height: 38px; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); background: none; color: var(--accent-text); font-weight: 700; font-size: 13px; cursor: pointer; align-items: center; justify-content: center; gap: 6px; }
+@media (max-width: 640px) {
+  .attachments:not(.show-all) .att-extra { display: none; }
+  .att-more { display: inline-flex; }
+}

@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { UserPlus } from 'lucide-react';
 import { NeuroIcon } from '../../ui/NeuroIcon';
 import {
-  Archive, ArrowLeft, Bot, CalendarPlus, ChevronDown, Download, FileText, Forward, Inbox, ListChecks, MailOpen, MoreHorizontal,
+  Archive, ArrowLeft, Bot, CalendarPlus, ChevronDown, ChevronUp, Download, FileText, Forward, Inbox, ListChecks, MailOpen, MoreHorizontal,
   Paperclip, Reply, ReplyAll, ShieldAlert, BrainCircuit, Star, Tags, Trash2, Languages, MailX, Folders,
 } from 'lucide-react';
 import '../../i18n/tasks';
@@ -35,6 +35,8 @@ function AttachmentList({ msg }: { msg: MessageFull }) {
   const toast = useApp((s) => s.toast);
   const files = msg.attachments.filter((a) => !a.inline);
   const [pv, setPv] = useState<{ index: number; name: string; mime: string; data: string } | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const [listOpen, setListOpen] = useState(true);
   // Caminhos temporários dos anexos, para arrastar como arquivo (WhatsApp e outros WebApps, gerenciador de arquivos…)
   const paths = useRef(new Map<number, string>());
   const prepare = (index: number, filename: string) => {
@@ -75,11 +77,14 @@ function AttachmentList({ msg }: { msg: MessageFull }) {
     } catch (e) { toast(t('common.error', { e: String(e) }), 'error'); }
   };
   return (
-    <div className="attachments">
-      <div className="attachments-head"><Paperclip size={15} /> {t('mail.attachments', { n: files.length })}</div>
+    <div className={`attachments ${showAll ? 'show-all' : ''} ${listOpen ? '' : 'is-closed'}`}>
+      <button type="button" className="attachments-head" onClick={() => setListOpen(!listOpen)} aria-expanded={listOpen}>
+        <Paperclip size={15} /> {t('mail.attachments', { n: files.length })}
+        {listOpen ? <ChevronUp size={15} className="attachments-chev" /> : <ChevronDown size={15} className="attachments-chev" />}
+      </button>
       <div className="attachments-grid">
-        {files.map((a) => (
-          <button key={a.index} className="attachment" draggable={isTauri} onPointerEnter={() => prepare(a.index, a.filename)} onDragStart={(e) => dragStart(e, a)}
+        {files.map((a, k) => (
+          <button key={a.index} className={`attachment ${k >= 2 ? 'att-extra' : ''}`} draggable={isTauri} onPointerEnter={() => prepare(a.index, a.filename)} onDragStart={(e) => dragStart(e, a)}
             onClick={() => void preview(a.index, a.filename, a.mime)} title={isTauri ? `${t('mail.preview')} · ${t('mail.dragHint')}` : t('mail.preview')}>
             <span className="attachment-icon"><FileText size={18} /></span>
             <span className="attachment-text"><strong className="ellipsis">{a.filename}</strong><small>{formatSize(a.size)}</small></span>
@@ -87,6 +92,11 @@ function AttachmentList({ msg }: { msg: MessageFull }) {
           </button>
         ))}
       </div>
+      {files.length > 2 && listOpen && (
+        <button type="button" className="att-more" onClick={() => setShowAll(!showAll)}>
+          {showAll ? <><ChevronUp size={15} /> {t('mail.showLess')}</> : <><ChevronDown size={15} /> {t('mail.showAllAtt', { n: files.length })}</>}
+        </button>
+      )}
       {pv && <FilePreview name={pv.name} mime={pv.mime} dataBase64={pv.data} onClose={() => setPv(null)} onSave={() => void save(pv.index, pv.name, pv.mime)} />}
     </div>
   );

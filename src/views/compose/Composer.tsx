@@ -243,7 +243,10 @@ function ComposerInner({ init }: { init: ComposerInit }) {
   suggestionsRef.current = suggestions;
   const account = accounts.find((a) => a.id === accountId);
 
+  // Celular: ao escrever, De/Para/Assunto recolhem numa linha de resumo e a área de texto ganha a tela
+  const [compactFields, setCompactFields] = useState(false);
   const editor = useEditor({
+    onFocus: () => { if (window.matchMedia('(max-width: 640px)').matches) setCompactFields(true); },
     extensions: [
       StarterKit.configure({ link: { openOnClick: false, autolink: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' } } }),
       EmailImage.configure({ allowBase64: true }),
@@ -866,7 +869,13 @@ function ComposerInner({ init }: { init: ComposerInit }) {
           <IconButton size="sm" label={t('editor.close')} icon={<X size={17} />} onClick={requestClose} />
         </header>
 
-        <div className="cmp-fields">
+        {compactFields && (
+          <button type="button" className="cmp-fields-summary" onClick={() => setCompactFields(false)} aria-expanded={false}>
+            <span className="ellipsis"><strong>{t('editor.to')}:</strong> {to.length ? to.map((r) => r.name || r.email).join(', ') : '—'}{subject ? <> · <strong>{subject}</strong></> : null}</span>
+            <ChevronDown size={16} />
+          </button>
+        )}
+        <div className={`cmp-fields ${compactFields ? 'is-compact' : ''}`}>
           <div className="cmp-row">
             <span className="cmp-label">{t('editor.from')}</span>
             {accounts.length ? (

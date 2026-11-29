@@ -53,6 +53,8 @@ registerBundle(defineBundle({
   'mail.unstarMsg': ['Remover esta mensagem dos favoritos', 'Unstar this message', 'Quitar este mensaje de destacados'],
   'mail.starThread': ['Favoritar a conversa inteira', 'Star the whole conversation', 'Destacar toda la conversación'],
   'mail.unstarThread': ['Remover a conversa dos favoritos', 'Unstar the conversation', 'Quitar la conversación de destacados'],
+  'mail.showLess': ['Mostrar menos', 'Show less', 'Mostrar menos'],
+  'mail.showAllAtt': ['Mostrar todos os {n} anexos', 'Show all {n} attachments', 'Mostrar los {n} adjuntos'],
   'mail.newest': ['Mais recente', 'Newest', 'Más reciente'],
   'mail.snooze': ['Adiar', 'Snooze', 'Posponer'],
   'mail.unsnooze': ['Cancelar adiamento', 'Unsnooze', 'Cancelar posposición'],
