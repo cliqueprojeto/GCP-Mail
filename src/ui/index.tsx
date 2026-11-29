@@ -153,6 +153,31 @@ export interface MenuItem {
 }
 
 /** Menu suspenso ancorado ao botão de gatilho. */
+/**
+ * Painéis flutuantes (menus, seletores, popovers): enquanto abertos, o corpo dos e-mails (iframes) não captura
+ * cliques — assim um clique em qualquer lugar fecha o painel — e ele também fecha se a janela perder o foco.
+ */
+let popupCount = 0;
+export function usePopupDismiss(open: boolean, onClose: () => void) {
+  const cb = useRef(onClose);
+  cb.current = onClose;
+  useEffect(() => {
+    if (!open) return;
+    popupCount += 1;
+    document.body.classList.add('has-popup');
+    const blur = () => cb.current();
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') cb.current(); };
+    window.addEventListener('blur', blur);
+    window.addEventListener('keydown', key);
+    return () => {
+      popupCount = Math.max(0, popupCount - 1);
+      if (!popupCount) document.body.classList.remove('has-popup');
+      window.removeEventListener('blur', blur);
+      window.removeEventListener('keydown', key);
+    };
+  }, [open]);
+}
+
 export function Menu({ trigger, items, align = 'left', width = 220 }: { trigger: (open: () => void, isOpen: boolean) => ReactNode; items: MenuItem[]; align?: 'left' | 'right'; width?: number }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
@@ -176,6 +201,7 @@ export function Menu({ trigger, items, align = 'left', width = 220 }: { trigger:
   };
 
   useLayoutEffect(() => { if (open) place(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open, items.length]);
+  usePopupDismiss(open, () => setOpen(false));
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => {

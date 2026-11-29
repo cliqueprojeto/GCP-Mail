@@ -220,3 +220,6 @@ body { font-feature-settings: 'cv11', 'ss01', 'ss03'; letter-spacing: -0.003em; 
 .upd-bar span.is-indeterminate { animation: upd-pulse 1.2s ease-in-out infinite; }
 @keyframes upd-pulse { 50% { opacity: .45; } }
 .upd-ok { padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); font-weight: 600; font-size: 13px; }
+
+/* Com um menu/seletor aberto, o corpo dos e-mails não captura cliques: clicar em qualquer lugar fecha o painel */
+body.has-popup iframe { pointer-events: none; }

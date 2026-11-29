@@ -1,5 +1,6 @@
 // Campos do painel de propriedades do construtor.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { usePopupDismiss } from '../../ui';
 import { AlignCenter, AlignLeft, AlignRight, Bold, Check, ChevronDown, ImageUp, Italic, Link2, Search, Smile, Underline } from 'lucide-react';
 import { EMAIL_FONTS, FONT_CATEGORIES, loadPreviewFonts } from '../../lib/fonts';
 import { IconBank } from '../../ui/IconBank';
@@ -139,6 +140,7 @@ export function FontField({ label, value, onChange, allowInherit }: { label: str
     document.addEventListener('mousedown', close);
     return () => document.removeEventListener('mousedown', close);
   }, [open]);
+  usePopupDismiss(open, () => setOpen(false));
   const current = EMAIL_FONTS.find((f) => f.stack === value) ?? (value ? EMAIL_FONTS.find((f) => value.includes(f.name)) : undefined);
   const list = useMemo(() => EMAIL_FONTS.filter((f) => !q || f.name.toLowerCase().includes(q.toLowerCase())), [q]);
   return (

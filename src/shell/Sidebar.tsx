@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { usePopupDismiss } from '../ui';
 import { createPortal } from 'react-dom';
 import {
   CalendarClock,
@@ -94,6 +95,7 @@ function AccountSwitcher({ collapsed, counts, onAdd }: { collapsed: boolean; cou
     window.addEventListener('keydown', key);
     return () => { document.removeEventListener('mousedown', close); window.removeEventListener('keydown', key); };
   }, [open]);
+  usePopupDismiss(open, () => setOpen(false));
   const totalUnread = s.accounts.reduce((n, a) => n + (counts[`acc:${a.id}`] ?? 0), 0);
   const filtered = s.accounts.filter((a) => !q || label(a).toLowerCase().includes(q.toLowerCase()) || (a.name ?? '').toLowerCase().includes(q.toLowerCase()));
   const rect = btnRef.current?.getBoundingClientRect();

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { usePopupDismiss } from '../../ui';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
 import { useEditorState } from '@tiptap/react';
@@ -42,6 +43,7 @@ function useOutside(open: boolean, refs: React.RefObject<HTMLElement | null>[], 
     return () => { document.removeEventListener('mousedown', down); window.removeEventListener('keydown', key, true); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+  usePopupDismiss(open, close);
 }
 
 function currentFont(stack: string | undefined): EmailFont | undefined {

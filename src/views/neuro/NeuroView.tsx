@@ -11,7 +11,7 @@ import { useApp } from '../../store/app';
 import { api } from '../../lib/api';
 import type { MessageSummary } from '../../lib/types';
 import { KINDS, KIND_LABELS } from '../../lib/mailIcons';
-import { Button, IconButton, Input, Menu, Modal, Select, Spinner } from '../../ui';
+import { Button, IconButton, Input, Menu, Modal, Select, Spinner, usePopupDismiss } from '../../ui';
 import { LIcon } from '../../ui/LIcon';
 import { canvasControls, edgeColor, NeuroCanvas, usePalette } from './Canvas';
 import { SearchPanel } from './SearchPanel';
@@ -497,6 +497,7 @@ function ContextMenu({ x, y, items, onClose, colors }: { x: number; y: number; o
     const t2 = setTimeout(() => document.addEventListener('mousedown', close), 0);
     return () => { clearTimeout(t2); document.removeEventListener('mousedown', close); };
   }, [onClose]);
+  usePopupDismiss(true, onClose);
   const left = Math.min(x, window.innerWidth - 230), top = Math.min(y, window.innerHeight - (items.length * 38 + 90));
   return (
     <div className="menu nm-ctx" style={{ left, top, width: 220 }} role="menu">
