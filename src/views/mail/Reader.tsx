@@ -18,6 +18,7 @@ import { mailActions } from './actions';
 import { reloadTags } from '../../lib/bootstrap';
 import { mailKind } from '../../lib/mailIcons';
 import { accountLabel } from '../../lib/accountLabel';
+import { FilePreview, canPreview } from '../../ui/FilePreview';
 
 function TagChips({ ids }: { ids: string[] }) {
   const tags = useApp((s) => s.tags);
@@ -28,7 +29,12 @@ function AttachmentList({ msg }: { msg: MessageFull }) {
   const t = useT();
   const toast = useApp((s) => s.toast);
   const files = msg.attachments.filter((a) => !a.inline);
+  const [pv, setPv] = useState<{ index: number; name: string; mime: string; data: string } | null>(null);
   if (!files.length) return null;
+  const preview = async (index: number, name: string, mime: string) => {
+    if (!canPreview(name, mime)) { void save(index, name, mime); return; }
+    try { setPv({ index, name, mime, data: await api.attachmentData(msg.id, index) }); } catch (e) { toast(t('common.error', { e: String(e) }), 'error'); }
+  };
   const save = async (index: number, filename: string, mime: string) => {
     try {
       if (isTauri) {
@@ -51,13 +57,14 @@ function AttachmentList({ msg }: { msg: MessageFull }) {
       <div className="attachments-head"><Paperclip size={15} /> {t('mail.attachments', { n: files.length })}</div>
       <div className="attachments-grid">
         {files.map((a) => (
-          <button key={a.index} className="attachment" onClick={() => void save(a.index, a.filename, a.mime)} title={t('mail.save')}>
+          <button key={a.index} className="attachment" onClick={() => void preview(a.index, a.filename, a.mime)} title={t('mail.preview')}>
             <span className="attachment-icon"><FileText size={18} /></span>
             <span className="attachment-text"><strong className="ellipsis">{a.filename}</strong><small>{formatSize(a.size)}</small></span>
-            <Download size={16} className="attachment-dl" />
+            <span role="button" tabIndex={0} className="attachment-dl" title={t('mail.save')} aria-label={t('mail.save')} onClick={(e) => { e.stopPropagation(); void save(a.index, a.filename, a.mime); }}><Download size={16} /></span>
           </button>
         ))}
       </div>
+      {pv && <FilePreview name={pv.name} mime={pv.mime} dataBase64={pv.data} onClose={() => setPv(null)} onSave={() => void save(pv.index, pv.name, pv.mime)} />}
     </div>
   );
 }
