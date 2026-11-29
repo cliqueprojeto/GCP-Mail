@@ -38,6 +38,7 @@ As mensagens ficam **no seu computador** (SQLite embutido), as senhas no **chave
 
 | Versão | Destaques |
 |---|---|
+| **1.1.6** | Arrastar arquivos do computador para a **conversa aberta** do WhatsApp Web (além da lista de conversas) |
 | **1.1.5** | **Arquivados do Gmail** aparecem na pasta Arquivados, com contador |
 | **1.1.4** | **Assinaturas** exatamente como salvas e editáveis no e-mail; **Responder/Encaminhar em cada mensagem** da conversa, favoritar por mensagem e cor pela idade; contadores em todas as pastas; **arquivar tarefas concluídas**; Android com área de escrita maior |
 | **1.1.3** | **Campanhas rastreadas** (aberturas, cliques e descadastro) com servidor no Google Cloud ligado para todos; **backup automático no Google Drive** com restauração em outro computador; **Entrar com Google** com um clique; **Android** sem sobrepor a barra de status, com o ícone do app e telas adaptadas ao celular |

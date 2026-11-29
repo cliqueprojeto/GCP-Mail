@@ -1,5 +1,9 @@
 # Notas de versão do GCP-Mail
 
+## 1.1.6 — Soltar arquivos na conversa aberta do WhatsApp
+
+- **Corrigido (Linux):** arquivos soltos na conversa aberta do WhatsApp Web (e de outros WebApps que mostram uma área “solte aqui”) não eram recebidos — só funcionava soltando sobre o nome da conversa na lista. Agora funciona nos dois lugares: na lista de conversas e na área grande da conversa aberta.
+
 ## 1.1.5 — Arquivados do Gmail aparecem
 
 - **Corrigido:** a pasta **Arquivados** ficava vazia em contas Gmail. O Gmail não tem uma pasta "Arquivo" — os arquivados ficam em "Todos os e-mails" — e o app só baixava as mensagens mais novas dali, que quase sempre eram as mesmas da Caixa de entrada. Agora o GCP-Mail pede ao próprio Gmail os e-mails arquivados de verdade e baixa os mais recentes (até 300 na primeira vez e os novos a cada sincronização), sem repetir os que já tem.

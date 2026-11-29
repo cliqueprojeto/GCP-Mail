@@ -175,7 +175,15 @@ pub mod imp {
             return;
         }
         let js = format!(
-            r#"(function(files,x,y){{try{{var dt=new DataTransfer();files.forEach(function(f){{var b=atob(f.data),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);dt.items.add(new File([u],f.name,{{type:f.mime}}));}});var el=document.elementFromPoint(x,y)||document.body;['dragenter','dragover','drop'].forEach(function(t){{el.dispatchEvent(new DragEvent(t,{{bubbles:true,cancelable:true,composed:true,dataTransfer:dt,clientX:x,clientY:y}}));}});}}catch(e){{console.error('gcp drop',e);}}}})({},{},{});"#,
+            // Sites como o WhatsApp Web só mostram a área "solte aqui" depois do dragenter (renderização assíncrona):
+            // entra, espera a área aparecer e solta no elemento que estiver sob o cursor nesse momento.
+            r#"(function(files,x,y){{try{{var dt=new DataTransfer();files.forEach(function(f){{var b=atob(f.data),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);dt.items.add(new File([u],f.name,{{type:f.mime}}));}});
+var fire=function(el,t){{return el.dispatchEvent(new DragEvent(t,{{bubbles:true,cancelable:true,composed:true,dataTransfer:dt,clientX:x,clientY:y,screenX:x,screenY:y}}));}};
+var at=function(){{return document.elementFromPoint(x,y)||document.body;}};
+var el=at();fire(document.documentElement,'dragenter');fire(el,'dragenter');fire(el,'dragover');
+setTimeout(function(){{var e2=at();if(e2!==el){{fire(e2,'dragenter');}}fire(e2,'dragover');
+setTimeout(function(){{var e3=at();fire(e3,'dragover');fire(e3,'drop');}},160);}},220);
+}}catch(e){{console.error('gcp drop',e);}}}})({},{},{});"#,
             serde_json::Value::Array(files),
             x,
             y
