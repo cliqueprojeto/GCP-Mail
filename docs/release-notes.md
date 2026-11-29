@@ -1,5 +1,35 @@
 # Notas de versão do GCP-Mail
 
+## 1.1.0 — WebApps integrados, atualização no app e produtividade
+
+### Atualização direto no app
+- **Atualizar agora**: o app baixa o instalador certo para a sua instalação (pacote Arch/Omarchy, `.deb`, `.rpm`, AppImage ou Windows), confere tamanho e SHA-256 publicados pelo GitHub, instala pedindo a senha de administrador numa janela do sistema e reinicia na versão nova.
+- Barra de progresso do download e opção de baixar manualmente.
+
+### WebApps
+- Painel encaixado exatamente ao lado da barra, sem cobrir os ícones nem o e-mail; limites responsivos ao redimensionar a janela.
+- Clique no ícone para expandir ou recolher; abrir outro recolhe o atual. Os recolhidos continuam carregados (login e conversas preservados), com indicador sob o ícone.
+- Tamanhos com encaixe magnético (compacto, padrão, metade, máximo), barra de carregamento, voltar/avançar/recarregar, copiar link, abrir no navegador ou em janela, fechar e descarregar, "fechar todos" e atalho Ctrl+Shift+E.
+- **Reordene os ícones fixados arrastando**, na barra ou em "Meus WebApps".
+- Sessões persistentes, links que abrem janela nova ficam no próprio painel e página amigável quando o site não carrega.
+- Linux: corrigido o painel que abria "cruzado" embaixo do app.
+
+### E-mail
+- Arrastar arquivos do computador para o editor anexa (ou pergunta se deve incorporar imagens), inclusive no Linux; botão **Anexar** destacado com contador.
+- Sugestões de destinatários: fechar, fixar, remover e criar sugestões personalizadas.
+- **Arquivados** mostra os e-mails arquivados do Gmail (que ficam em "Todos os e-mails").
+- Pesquisa avançada redesenhada com sugestões de contatos ao digitar, períodos e tamanhos prontos.
+- Pastas do servidor com cores próprias, ajustadas a cada tema.
+
+### Neuro Mails, tarefas e calendário
+- Sinapses entre e-mails, **tarefas e modelos**.
+- Seletor de hora próprio em tarefas, eventos, adiamento e agendamento (o do Linux mostrava só o calendário).
+- Tarefas: escolha a visualização padrão (Listas, Kanban ou Tabela).
+
+### Estabilidade e desempenho
+- Galeria de modelos virtualizada e sem camadas de GPU: abre na hora e usa pouca memória.
+- WebKit mais estável no Wayland/Hyprland (Omarchy) e recuperação automática se o processo da página cair.
+
 ## 1.0.0 — reconstrução completa
 
 A versão 1.0 substitui a prévia 0.1 (Qt/QML) por uma base nova em **Tauri 2 + React + Rust**, com a mesma aparência no Linux, no Windows e no Android.

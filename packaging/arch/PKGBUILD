@@ -1,14 +1,14 @@
 # Maintainer: Bruno Albertini | Gestão Cultural Pro <https://gestaoculturalpro.com.br>
 # Pacote para Arch Linux, Manjaro, BigLinux e Omarchy, montado a partir do .deb oficial da release.
 pkgname=gcp-mail
-pkgver=1.0.0
+pkgver=1.1.0
 pkgrel=1
 pkgdesc='GCP-Mail — cliente de e-mail premium da Gestão Cultural Pro'
 arch=('x86_64')
 url='https://github.com/cliqueprojeto/CGP-Mail'
 license=('custom')
 depends=('webkit2gtk-4.1' 'gtk3' 'libsoup3' 'openssl' 'hicolor-icon-theme')
-optdepends=('gnome-keyring: guardar senhas no chaveiro do sistema' 'libsecret: acesso ao chaveiro do sistema')
+optdepends=('gnome-keyring: guardar senhas no chaveiro do sistema' 'libsecret: acesso ao chaveiro do sistema' 'polkit: atualizar direto pelo app' 'gst-plugins-good: gravar áudio e vídeo no editor')
 source=("GCP-Mail_${pkgver}_amd64.deb")
 sha256sums=('SKIP')
 

@@ -7,6 +7,7 @@ import { api } from '../lib/api';
 import { APP_VERSION, RELEASES_URL, bestAsset, fetchLatest, type ReleaseInfo } from '../lib/updates';
 import { Button, Modal, Spinner } from '../ui';
 import { Markdown } from '../ui/Markdown';
+import { UpdateInstaller } from './UpdateInstaller';
 
 export function UpdateDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
@@ -23,11 +24,10 @@ export function UpdateDialog({ onClose }: { onClose: () => void }) {
       footer={<>
         <Button variant="ghost" onClick={() => { s.patchSettings({ skippedVersion: s.updateAvailable?.version }); useApp.setState({ updateAvailable: null }); onClose(); }}>{t('set.updates.skip')}</Button>
         <Button icon={<ExternalLink size={16} />} onClick={() => void api.openUrl(info?.url ?? RELEASES_URL)}>{t('set.updates.github')}</Button>
-        <Button variant="primary" icon={<Download size={16} />} disabled={!asset} onClick={() => asset && void api.openUrl(asset.url)}>{t('set.updates.download')}</Button>
       </>}>
       {!info ? <Spinner /> : (
         <div className="col">
-          {asset && <div className="badge badge-accent">{asset.name}</div>}
+          <UpdateInstaller info={info} platform={platform} />
           <div className="release-notes"><Markdown text={info.notes || s.updateAvailable?.notes || ''} /></div>
         </div>
       )}

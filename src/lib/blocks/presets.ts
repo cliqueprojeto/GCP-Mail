@@ -51,7 +51,7 @@ const BASE: PresetTemplate[] = [
       row([[{ type: 'heading', text: 'Obrigado por acreditar na cultura, {{empresa}}', level: 1, align: 'left' }, { type: 'text', html: 'Graças ao seu apoio, o festival chegou a <b>12 mil pessoas</b> em 5 cidades, com 60% das atividades gratuitas.', align: 'left' }]], { padding: 24 }),
       row([[{ type: 'image', src: placeholderImage(1200, 540, 'Foto do público', '#fff3bf', '#b7791f'), alt: 'Público do festival', width: 100, align: 'center', radius: 12 }]]),
       row([[{ type: 'quote', text: '“Foi a primeira vez que meus filhos foram a um concerto.”', author: 'Participante do festival', accent: '#b7791f', align: 'left' }]]),
-      row([[{ type: 'button', label: 'Ver o relatório completo', bg: '#b7791f', align: 'left' }, { type: 'text', html: 'Com gratidão,<br><b>Bruno Albertini</b><br>Gestão Cultural Pro', align: 'left' }]], { padding: 24 }),
+      row([[{ type: 'button', label: 'Ver o relatório completo', bg: '#b7791f', align: 'left' }, { type: 'text', html: 'Com gratidão,<br><b>Ana Ribeiro</b><br>Coletivo Aurora', align: 'left' }]], { padding: 24 }),
       row([[footer()]]),
     ]),
   },

@@ -209,3 +209,14 @@ body { font-feature-settings: 'cv11', 'ss01', 'ss03'; letter-spacing: -0.003em; 
 .dtf-time-list button { display: block; width: 100%; text-align: left; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; cursor: pointer; }
 .dtf-time-list button:hover { background: var(--hover); }
 .dtf-time-list button.is-sel { background: var(--accent); color: var(--accent-fg); font-weight: 700; }
+
+/* Atualizador */
+.upd { display: flex; flex-direction: column; gap: 10px; }
+.upd-file { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); min-width: 0; }
+.upd-file small { margin-left: auto; flex: none; }
+.upd-progress { display: flex; flex-direction: column; gap: 6px; }
+.upd-bar { height: 8px; border-radius: 99px; background: var(--hover); overflow: hidden; }
+.upd-bar span { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width .2s ease; }
+.upd-bar span.is-indeterminate { animation: upd-pulse 1.2s ease-in-out infinite; }
+@keyframes upd-pulse { 50% { opacity: .45; } }
+.upd-ok { padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); font-weight: 600; font-size: 13px; }

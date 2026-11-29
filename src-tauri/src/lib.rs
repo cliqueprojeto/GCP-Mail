@@ -1,6 +1,7 @@
 //! GCP-Mail — núcleo nativo.
 pub mod commands;
 pub mod core;
+pub mod updater;
 pub mod webpanel;
 
 use std::sync::Arc;
@@ -149,6 +150,10 @@ pub fn run() {
             commands::open_url,
             commands::rules_reapply,
             commands::file_read_dropped,
+            updater::update_install_kind,
+            updater::update_install,
+            updater::app_restart,
+            updater::app_exit,
             commands::messages_mark_all_read,
             commands::oauth_status,
             commands::oauth_sign_in,

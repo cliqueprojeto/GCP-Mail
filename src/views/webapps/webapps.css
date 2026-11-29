@@ -104,3 +104,11 @@
 .wa-panel-grip::before { content: ''; position: absolute; top: 50%; left: 3px; width: 4px; height: 36px; margin-top: -18px; border-radius: 4px; background: var(--border); opacity: 0; transition: opacity .15s; }
 .wa-panel:hover .wa-panel-grip::before { opacity: 1; }
 .wa-panel-title strong, .wa-panel-title small { display: block; max-width: 100%; }
+
+/* Reordenar fixados arrastando */
+.wa-mine-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.wa-reorder-hint { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.wa-card.is-sortable { cursor: grab; }
+.wa-card.is-dragging, .wa-dock-btn.is-dragging { opacity: .55; transform: scale(.96); box-shadow: 0 0 0 2px var(--accent) inset; }
+.is-reordering, .is-reordering * { cursor: grabbing !important; user-select: none; }
+.wa-card, .wa-dock-btn { transition: transform .15s ease, opacity .15s; }

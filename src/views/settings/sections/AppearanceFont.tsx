@@ -35,7 +35,7 @@ export function DefaultFontSection() {
     const el = host.current;
     if (!el) return;
     const sample = `<p>${t('font.sample1')}</p><p>${t('font.sample2')}</p><ul><li><p>${t('font.sample3')}</p></li><li><p>${t('font.sample4')}</p></li></ul><p>${t('font.sample5')}</p>`
-      + `<div data-signature="" data-html="${encodeURIComponent('<p><strong>Bruno Albertini</strong></p><p>Gestão Cultural Pro</p>')}" data-logo="" data-logo-width="144" data-placement="signature"></div>`;
+      + `<div data-signature="" data-html="${encodeURIComponent('<p><strong>Ana Ribeiro</strong></p><p>Coletivo Aurora</p>')}" data-logo="" data-logo-width="144" data-placement="signature"></div>`;
     const built = buildEmail(sample, { preview: true, base: { font: fontStack(style), fontSize: style.fontSize, lineHeight: style.lineHeight, color: style.color } });
     const body = built.html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? built.html;
     const head = built.html.match(/<head[^>]*>([\s\S]*)<\/head>/i)?.[1] ?? '';

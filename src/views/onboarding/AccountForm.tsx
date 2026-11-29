@@ -236,7 +236,7 @@ export function AccountForm({ preset, initialEmail, onBack, onDone }: { preset: 
       {!oauth && (
         <>
           <div className="grid-2">
-            <Input label={t('acc.name')} icon={<User size={16} />} value={cfg.name} placeholder="Bruno Albertini" onChange={(e) => set({ name: e.target.value })} autoComplete="name" />
+            <Input label={t('acc.name')} icon={<User size={16} />} value={cfg.name} placeholder="Ana Ribeiro" onChange={(e) => set({ name: e.target.value })} autoComplete="name" />
             <Input label={t('acc.email')} icon={<AtSign size={16} />} type="email" value={cfg.email} placeholder="voce@exemplo.com" onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
           </div>
           <Input

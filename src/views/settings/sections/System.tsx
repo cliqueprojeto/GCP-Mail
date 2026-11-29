@@ -3,6 +3,7 @@ import { CloudDownload, DatabaseBackup, Download, ExternalLink, Fingerprint, Key
 import { useT } from '../../../i18n';
 import { useApp } from '../../../store/app';
 import { api, isTauri } from '../../../lib/api';
+import { UpdateInstaller } from '../../../shell/UpdateInstaller';
 import { APP_VERSION, RELEASES_URL, bestAsset, checkForUpdates, compareVersions, type ReleaseInfo } from '../../../lib/updates';
 import { shortDateTime } from '../../../lib/format';
 import { Button, Card, Input, Select } from '../../../ui';
@@ -109,7 +110,7 @@ export function UpdatesSection() {
           <div className="update-box">
             <strong>GCP-Mail {info.version}</strong>
             <div className="release-notes"><Markdown text={info.notes} /></div>
-            {asset && <div><Button variant="primary" icon={<Download size={16} />} onClick={() => void api.openUrl(asset.url)}>{t('set.updates.download')}</Button></div>}
+            <UpdateInstaller info={info} platform={platform} />
           </div>
         )}
         {err && <div className="field-error">{err}</div>}

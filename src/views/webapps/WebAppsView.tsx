@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AppWindow, ArrowDown, ArrowUp, Check, ExternalLink, Globe, ImageUp, MoreHorizontal, Pencil, Pin, PinOff, Plus, Search, ShieldCheck, Trash2, X,
+  AppWindow, ArrowDown, ArrowUp, Check, ExternalLink, Globe, ImageUp, MoreHorizontal, Pencil, Pin, PinOff, Plus, Search, ShieldCheck, Trash2, X, GripVertical,
 } from 'lucide-react';
 import '../../i18n/webapps';
+import { useReorder } from '../../ui/useReorder';
 import { useT } from '../../i18n';
 import { useApp } from '../../store/app';
 import { Button, IconButton, Input, Menu, Modal, Segmented, Toggle, type MenuItem } from '../../ui';
@@ -69,11 +70,12 @@ export default function WebAppsView() {
   const [edit, setEdit] = useState<WebApp | null>(null);
   useEffect(() => { void load(); }, [load]);
 
+  const ro = useReorder(cfg.pinned, (pinned) => void save({ pinned }), 'grid');
   const mine = useMemo(() => {
     const enabled = allApps(cfg).filter((a) => cfg.enabled.includes(a.id) || a.custom);
-    const order = (a: WebApp) => { const i = cfg.pinned.indexOf(a.id); return i < 0 ? 1000 + enabled.indexOf(a) : i; };
+    const order = (a: WebApp) => { const i = ro.order.indexOf(a.id); return i < 0 ? 1000 + enabled.indexOf(a) : i; };
     return enabled.sort((a, b) => order(a) - order(b));
-  }, [cfg]);
+  }, [cfg, ro.order]);
   const ql = q.trim().toLowerCase();
   const catalog = useMemo(() => allApps(cfg).filter((a) => !ql || a.name.toLowerCase().includes(ql) || domainOf(a.url).includes(ql) || t(`wa.cat.${a.category}`).toLowerCase().includes(ql)), [cfg, ql, t]);
 
@@ -82,7 +84,7 @@ export default function WebAppsView() {
   const card = (a: WebApp) => {
     const pinned = cfg.pinned.includes(a.id);
     return (
-      <div key={a.id} className="wa-card" role="button" tabIndex={0} style={{ ['--wa' as string]: a.color }}
+      <div key={a.id} {...ro.itemProps(a.id)} className={`wa-card ${pinned ? 'is-sortable' : ''} ${ro.dragging === a.id ? 'is-dragging' : ''}`} role="button" tabIndex={0} style={{ ['--wa' as string]: a.color }}
         onClick={() => actions.open(a)} onKeyDown={(e) => { if (e.key === 'Enter') actions.open(a); }}
         onContextMenu={(e) => ctx.open(e, actions.items(a, setEdit))}>
         <WebAppIcon app={a} size={44} />
@@ -124,7 +126,10 @@ export default function WebAppsView() {
       </div>
 
       <section className="wa-section">
-        <h2 className="section-label">{t('wa.mine')}</h2>
+        <div className="wa-mine-head">
+          <h2 className="section-label">{t('wa.mine')}</h2>
+          <span className="muted wa-reorder-hint"><GripVertical size={13} /> {t('wa.reorderHint')}</span>
+        </div>
         {mine.length ? <div className="wa-grid">{mine.map(card)}</div> : <p className="muted">{t('wa.empty')}</p>}
       </section>
 

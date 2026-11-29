@@ -4,7 +4,7 @@ import {
   btn, design, divider, footer, h, img, logo, p, row, social, spacer, type PresetTemplate,
 } from './presetKit';
 
-const sig = (name = 'Bruno Albertini', role = 'Gestão Cultural Pro') => p(`Atenciosamente,<br><b>${name}</b><br>${role}`, { size: 14 });
+const sig = (name = 'Ana Ribeiro', role = 'Coletivo Aurora') => p(`Atenciosamente,<br><b>${name}</b><br>${role}`, { size: 14 });
 
 export const MORE_PRESETS: PresetTemplate[] = [
   // ---------------- Pesquisas ----------------

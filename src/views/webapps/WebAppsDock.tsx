@@ -6,6 +6,7 @@ import { useContextMenu } from '../../ui/ContextMenu';
 import { appById, closeAllWebApps, closeWebApp, collapseWebApp, useWebApps } from './store';
 import { WebAppIcon } from './WebAppIcon';
 import { WebAppPanel } from './WebAppPanel';
+import { useReorder } from '../../ui/useReorder';
 import './webapps.css';
 
 /**
@@ -32,14 +33,15 @@ export function WebAppsDock({ onManage }: { onManage?: () => void }) {
     return () => window.removeEventListener('keydown', on);
   }, []);
   // Ações compartilhadas com a tela de WebApps (import tardio evita ciclo)
+  const ro = useReorder(cfg.pinned, (pinned) => void useWebApps.getState().save({ pinned }), 'dock');
   if (!loaded) return null;
   if (!cfg.showDock) return <WebAppPanel />;
-  const apps = cfg.pinned.map((id) => appById(cfg, id)).filter((a): a is NonNullable<typeof a> => !!a);
+  const apps = ro.order.map((id) => appById(cfg, id)).filter((a): a is NonNullable<typeof a> => !!a);
   return (
     <>
     <nav className={`wa-dock wa-dock-${cfg.dockSide}`} aria-label={t('wa.title')}>
       {apps.map((a) => (
-        <button key={a.id} className={`wa-dock-btn ${panel === a.id ? 'is-active' : ''} ${panel !== a.id && running.includes(a.id) ? 'is-running' : ''}`} title={panel !== a.id && running.includes(a.id) ? `${a.name} · ${t('wa.running')}` : a.name} aria-label={a.name} aria-pressed={panel === a.id}
+        <button key={a.id} {...ro.itemProps(a.id)} className={`wa-dock-btn ${ro.dragging === a.id ? 'is-dragging' : ''} ${panel === a.id ? 'is-active' : ''} ${panel !== a.id && running.includes(a.id) ? 'is-running' : ''}`} title={panel !== a.id && running.includes(a.id) ? `${a.name} · ${t('wa.running')}` : a.name} aria-label={a.name} aria-pressed={panel === a.id}
           onClick={() => void import('./store').then((m) => m.activateWebApp(a))}
           onAuxClick={(e) => { if (e.button === 1 && running.includes(a.id)) { e.preventDefault(); closeWebApp(a.id); } }}
           onContextMenu={(e) => ctx.open(e, dockItems(a))}>

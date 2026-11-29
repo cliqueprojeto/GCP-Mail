@@ -55,6 +55,7 @@ registerBundle(defineBundle({
   'wa.linkCopied': ['Link copiado', 'Link copied', 'Enlace copiado'],
   'wa.expand': ['Expandir', 'Expand', 'Expandir'],
   'wa.closeAll': ['Fechar todos os WebApps abertos', 'Close all open WebApps', 'Cerrar todas las WebApps abiertas'],
+  'wa.reorderHint': ['Arraste os fixados para mudar a ordem na barra', 'Drag pinned apps to reorder the bar', 'Arrastra los fijados para cambiar el orden'],
   'wa.collapse': ['Recolher (continua carregado)', 'Collapse (stays loaded)', 'Contraer (sigue cargado)'],
   'wa.unload': ['Fechar e descarregar', 'Close and unload', 'Cerrar y descargar'],
   'wa.running': ['Aberto em segundo plano', 'Open in background', 'Abierto en segundo plano'],

@@ -1,7 +1,14 @@
-import { api } from './api';
+import { api, isTauri } from './api';
+
+async function call<T>(cmd: string, args: Record<string, unknown>): Promise<T> {
+  const core = await import('@tauri-apps/api/core');
+  return core.invoke<T>(cmd, args);
+}
 import { useApp } from '../store/app';
 
-export const APP_VERSION = '1.0.0';
+declare const __APP_VERSION__: string;
+/** Versão do package.json (a mesma do tauri.conf.json e do Cargo.toml). */
+export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0';
 export const REPO = 'cliqueprojeto/CGP-Mail';
 export const RELEASES_URL = `https://github.com/${REPO}/releases`;
 
@@ -9,7 +16,7 @@ export interface ReleaseInfo {
   version: string;
   url: string;
   notes: string;
-  assets: { name: string; url: string; size: number }[];
+  assets: { name: string; url: string; size: number; digest?: string }[];
   publishedAt?: string;
 }
 
@@ -30,7 +37,7 @@ export async function fetchLatest(): Promise<ReleaseInfo> {
     url: raw.html_url ?? RELEASES_URL,
     notes: raw.body ?? '',
     publishedAt: raw.published_at,
-    assets: (raw.assets ?? []).map((a: any) => ({ name: a.name, url: a.browser_download_url, size: a.size })),
+    assets: (raw.assets ?? []).map((a: any) => ({ name: a.name, url: a.browser_download_url, size: a.size, digest: a.digest ?? undefined })),
   };
 }
 
@@ -69,3 +76,42 @@ export async function checkForUpdates(manual: boolean): Promise<ReleaseInfo | nu
 }
 
 export { cmp as compareVersions };
+
+export type InstallKind = 'pacman' | 'deb' | 'rpm' | 'appimage' | 'windows' | 'macos' | 'android' | 'unknown';
+
+export async function installKind(): Promise<InstallKind> {
+  if (!isTauri) return 'unknown';
+  return (await call<string>('update_install_kind', {}).catch(() => 'unknown')) as InstallKind;
+}
+
+/** Instalador certo para a forma como o app foi instalado (pacote Arch, .deb, .rpm, AppImage, Windows…). */
+export function assetForKind(info: ReleaseInfo, kind: InstallKind) {
+  const by = (re: RegExp) => info.assets.find((a) => re.test(a.name));
+  switch (kind) {
+    case 'pacman': return by(/\.pkg\.tar\.zst$/i);
+    case 'deb': return by(/\.deb$/i);
+    case 'rpm': return by(/\.rpm$/i);
+    case 'appimage': return by(/\.AppImage$/i);
+    case 'windows': return by(/setup\.exe$/i) ?? by(/\.msi$/i);
+    case 'android': return by(/\.apk$/i);
+    case 'macos': return by(/\.dmg$/i);
+    default: return undefined;
+  }
+}
+
+/** Pode atualizar sem sair do app (baixa, confere e instala)? */
+export const canSelfUpdate = (kind: InstallKind) => ['pacman', 'deb', 'rpm', 'appimage', 'windows'].includes(kind);
+
+/** Baixa e instala; depois reinicia (Linux) ou deixa o instalador do Windows terminar. */
+export async function installUpdate(asset: ReleaseInfo['assets'][number], onProgress: (done: number, total: number, stage?: string) => void) {
+  const { listen } = await import('@tauri-apps/api/event');
+  const off = await listen<{ done: number; total: number; stage?: string }>('update-progress', (e) => onProgress(e.payload.done, e.payload.total, e.payload.stage));
+  try {
+    const next = await call<string>('update_install', { url: asset.url, name: asset.name, size: asset.size, sha256: asset.digest ?? null });
+    return next as 'restart' | 'exit';
+  } finally { off(); }
+}
+
+export const restartApp = () => call<void>('app_restart', {});
+export const exitApp = () => call<void>('app_exit', {});
+
