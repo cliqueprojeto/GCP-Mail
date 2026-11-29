@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { UserPlus } from 'lucide-react';
 import { NeuroIcon } from '../../ui/NeuroIcon';
 import {
   Archive, ArrowLeft, Bot, CalendarPlus, ChevronDown, Download, FileText, Forward, Inbox, ListChecks, MailOpen, MoreHorizontal,
@@ -20,6 +21,8 @@ import { reloadTags } from '../../lib/bootstrap';
 import { mailKind } from '../../lib/mailIcons';
 import { accountLabel } from '../../lib/accountLabel';
 import { FilePreview, canPreview } from '../../ui/FilePreview';
+import { ContactQuick } from '../contacts/ContactQuick';
+import { ListPlus } from 'lucide-react';
 
 function TagChips({ ids }: { ids: string[] }) {
   const tags = useApp((s) => s.tags);
@@ -137,6 +140,7 @@ function AiBox({ msg, onClose }: { msg: MessageFull; onClose: () => void }) {
 
 function ThreadItem({ m, expanded, onToggle, last }: { m: MessageSummary; expanded: boolean; onToggle: () => void; last: boolean }) {
   const t = useT();
+  const [quick, setQuick] = useState(false);
   const lang = useApp((s) => s.lang);
   const accounts = useApp((s) => s.accounts);
   const [full, setFull] = useState<MessageFull | null>(null);
@@ -149,11 +153,13 @@ function ThreadItem({ m, expanded, onToggle, last }: { m: MessageSummary; expand
   const isMe = accounts.some((a) => a.email.toLowerCase() === m.from.email.toLowerCase());
   return (
     <article className={`thread-item ${expanded ? 'is-open' : ''}`}>
+      {quick && <ContactQuick name={m.from.name} email={m.from.email} onClose={() => setQuick(false)} />}
       <header className="thread-item-head" onClick={onToggle} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onToggle()}>
         <Avatar name={m.from.name} email={m.from.email} size={38} />
         <div className="grow thread-item-meta">
           <div className="row">
             <strong className="ellipsis">{isMe ? `${m.from.name ?? m.from.email} (${t('mail.me')})` : m.from.name || m.from.email}</strong>
+            {!isMe && <button className="contact-quick-btn" title={t('mail.saveContact')} aria-label={t('mail.saveContact')} onClick={(e) => { e.stopPropagation(); setQuick(true); }}><UserPlus size={14} /></button>}
             <span className="muted addr ellipsis">&lt;{m.from.email}&gt;</span>
           </div>
           {expanded
@@ -169,7 +175,7 @@ function ThreadItem({ m, expanded, onToggle, last }: { m: MessageSummary; expand
         <div className="thread-item-body">
           {!full ? <div className="row muted" style={{ padding: 20 }}><Spinner /> {t('common.loading')}</div> : (
             <>
-              <MessageBody html={full.html} text={full.text} fromEmail={full.from.email} />
+              <MessageBody html={full.html} text={full.text} fromEmail={full.from.email} accountId={full.accountId} />
               <AttachmentList msg={full} />
               {last && (
                 <div className="thread-reply-bar">
@@ -250,6 +256,7 @@ export function Reader({ onBack }: { onBack: () => void }) {
         <SnoozeButton msgs={[head]} />
         <TagButton msgs={[head]} />
         <IconButton label={t('mail.toNeuro')} icon={<NeuroIcon size={18} />} onClick={() => mailActions.neuro(msgs)} />
+        <TaskListMenu msg={head} />
         <span className="grow" />
         <Button size="sm" variant={aiOpen ? 'soft' : 'secondary'} icon={<BrainCircuit size={15} />} onClick={() => setAiOpen(!aiOpen)}>IA</Button>
         <Menu align="right" width={250} trigger={(o) => <IconButton label={t('mail.more')} icon={<MoreHorizontal size={18} />} onClick={o} />}
@@ -315,4 +322,22 @@ async function unsubscribe(m: MessageSummary) {
     if (r?.ok) { s.toast(s.lang === 'pt' ? 'Pedido de descadastro enviado.' : 'Unsubscribe request sent.', 'success'); return; }
   }
   if (http) void api.openUrl(http);
+}
+
+/** Botão "Adicionar às tarefas" com escolha da lista (estilo Gmail → Google Tarefas). */
+function TaskListMenu({ msg }: { msg: MessageSummary }) {
+  const t = useT();
+  const [lists, setLists] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    void import('../tasks/store').then(async (m) => { await m.useTasks.getState().load(); setLists(m.useTasks.getState().lists.map((l) => ({ id: l.id, name: l.name }))); });
+  }, []);
+  const add = (listId?: string) => void import('../tasks/store').then((m) => m.createTaskFromMessage(msg, listId));
+  return (
+    <Menu align="right" width={240} trigger={(o) => <IconButton label={t('mail.createTask')} icon={<ListPlus size={18} />} onClick={o} />}
+      items={[
+        ...lists.map((l) => ({ label: l.name, icon: <ListChecks size={15} />, onClick: () => add(l.id) })),
+        { divider: true, label: '' },
+        { label: t('mail.openTasks'), icon: <ListChecks size={15} />, onClick: () => useApp.getState().go('tasks') },
+      ]} />
+  );
 }

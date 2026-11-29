@@ -181,9 +181,10 @@ export const useTasks = create<State>((set, get) => ({
 const tr = (k: string, v?: Record<string, string | number>) => translate(useApp.getState().lang, k, v);
 
 /** Cria uma tarefa a partir de um e-mail (assunto como título, remetente e trecho nos detalhes). */
-export async function createTaskFromMessage(m: MessageSummary): Promise<Task> {
+export async function createTaskFromMessage(m: MessageSummary, listId?: string): Promise<Task> {
   await useTasks.getState().load();
   const task = await useTasks.getState().add({
+    listId,
     title: m.subject || '(sem assunto)',
     notes: `${m.from.name ? `${m.from.name} ` : ''}<${m.from.email}>\n${m.snippet ?? ''}`.trim(),
     sourceMessageId: m.id,

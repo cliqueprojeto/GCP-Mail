@@ -107,3 +107,16 @@ registerBundle(defineBundle({
   'ct.newSegment': ['Novo segmento', 'New segment', 'Nuevo segmento'],
   'ct.newSegmentName': ['Nome do novo segmento', 'New segment name', 'Nombre del nuevo segmento'],
 }));
+
+registerBundle(defineBundle({
+  'cq.save': ['Salvar contato', 'Save contact', 'Guardar contacto'],
+  'cq.edit': ['Editar contato', 'Edit contact', 'Editar contacto'],
+  'cq.saved': ['Contato salvo', 'Contact saved', 'Contacto guardado'],
+  'cq.updated': ['Contato atualizado', 'Contact updated', 'Contacto actualizado'],
+  'cq.phone': ['Telefone', 'Phone', 'Teléfono'],
+  'cq.org': ['Empresa', 'Company', 'Empresa'],
+  'cq.tags': ['Marcadores (separe por vírgula)', 'Labels (comma separated)', 'Etiquetas (separadas por coma)'],
+  'cq.notes': ['Observações', 'Notes', 'Notas'],
+  'cq.syncTo': ['Salvar também na conta', 'Also save to account', 'Guardar también en la cuenta'],
+  'cq.syncHint': ['Conecte sua conta Google ou Microsoft em Configurações para salvar o contato no servidor.', 'Connect your Google or Microsoft account in Settings to save the contact on the server.', 'Conecta tu cuenta de Google o Microsoft en Configuración para guardarlo en el servidor.'],
+}));

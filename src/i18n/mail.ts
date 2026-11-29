@@ -125,6 +125,8 @@ registerBundle(defineBundle({
   'mail.markAllReadHint': ['Marca como lidas todas as mensagens desta visão (não só as carregadas)', 'Marks every message in this view as read (not only the loaded ones)', 'Marca como leídos todos los mensajes de esta vista'],
   'mail.markedRead': ['{n} mensagem(ns) marcada(s) como lida(s)', '{n} message(s) marked as read', '{n} mensaje(s) marcado(s) como leído(s)'],
   'mail.serverDrafts': ['Rascunhos no servidor', 'Drafts on the server', 'Borradores en el servidor'],
+  'mail.saveContact': ['Salvar ou editar contato', 'Save or edit contact', 'Guardar o editar contacto'],
+  'mail.openTasks': ['Abrir Tarefas', 'Open Tasks', 'Abrir Tareas'],
   'nav.attachments': ['Anexos', 'Attachments', 'Adjuntos'],
   'att.searchName': ['Buscar pelo nome do arquivo…', 'Search by file name…', 'Buscar por nombre de archivo…'],
   'att.pdf': ['PDF', 'PDF', 'PDF'], 'att.word': ['Word / Documentos', 'Word / Documents', 'Word / Documentos'], 'att.excel': ['Excel / Planilhas', 'Excel / Sheets', 'Excel / Hojas'],

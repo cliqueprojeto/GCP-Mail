@@ -130,3 +130,6 @@
 .ct-seg-btn.is-on { border-style: solid; background: color-mix(in srgb, var(--chip, var(--accent)) 16%, var(--surface)); color: color-mix(in srgb, var(--chip, var(--accent)) 55%, var(--text)); }
 .ct-seg-btn:disabled { cursor: default; opacity: .85; }
 .ct-seg-new { color: var(--accent-text); }
+.cq { display: flex; flex-direction: column; gap: 12px; }
+.cq-head { display: flex; align-items: center; gap: 12px; }
+.cq .field-label { display: inline-flex; align-items: center; gap: 6px; }
