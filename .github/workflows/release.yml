@@ -1,13 +1,20 @@
 name: Release
 
-# Publica instaladores ao criar uma tag vX.Y.Z (ex.: git tag v1.0.0 && git push origin v1.0.0).
+# Publica instaladores ao criar uma tag vX.Y.Z (git push origin vX.Y.Z) ou pelo botão "Run workflow" informando a versão.
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Versão a publicar (ex.: v1.1.0). A tag é criada no commit escolhido.'
+        required: true
 
 permissions:
   contents: write
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   desktop:
@@ -40,7 +47,7 @@ jobs:
         id: notes
         shell: bash
         run: |
-          v="${GITHUB_REF_NAME#v}"
+          v="${TAG#v}"
           awk -v v="$v" '/^## /{p = (index($0, "## " v) == 1)} p' docs/release-notes.md > notes.md
           [ -s notes.md ] || echo "Veja docs/release-notes.md." > notes.md
           { echo 'body<<NOTES_EOF'; cat notes.md; echo; echo 'Desenvolvido por Bruno Albertini | Gestão Cultural Pro'; echo 'NOTES_EOF'; } >> "$GITHUB_OUTPUT"
@@ -48,8 +55,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: 'GCP-Mail ${{ github.ref_name }}'
+          tagName: ${{ env.TAG }}
+          releaseName: 'GCP-Mail ${{ env.TAG }}'
           releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           prerelease: false
@@ -77,16 +84,17 @@ jobs:
           useradd -m builder
           chown -R builder:builder packaging/arch
           cd packaging/arch
-          version="${GITHUB_REF_NAME#v}"
+          version="${TAG#v}"
           sed -i "s/^pkgver=.*/pkgver=${version}/" PKGBUILD
           runuser -u builder -- makepkg --skipchecksums --nodeps -f
           ls -la *.pkg.tar.zst
       - name: Anexar à release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "$GITHUB_REF_NAME" packaging/arch/*.pkg.tar.zst --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$TAG" packaging/arch/*.pkg.tar.zst --clobber --repo "$GITHUB_REPOSITORY"
 
   android:
+    needs: desktop
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -122,8 +130,8 @@ jobs:
             npx tauri android build --apk --debug --ci
             cp "$(find src-tauri/gen/android -name '*.apk' | head -1)" GCP-Mail.apk
           fi
-          mv GCP-Mail.apk "GCP-Mail_${GITHUB_REF_NAME#v}_android.apk"
+          mv GCP-Mail.apk "GCP-Mail_${TAG#v}_android.apk"
       - name: Anexar à release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "$GITHUB_REF_NAME" GCP-Mail_*_android.apk --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$TAG" GCP-Mail_*_android.apk --clobber --repo "$GITHUB_REPOSITORY"
