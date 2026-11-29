@@ -444,6 +444,30 @@ impl Core {
             ff.total = state.exists;
             let _ = self.db.save_folder(&ff);
         }
+        // Gmail: as 50 mais novas de "Todos os e-mails" quase sempre são as da Caixa de entrada/Enviados.
+        // Para a pasta Arquivados mostrar algo, busca no Gmail os arquivados de verdade e baixa os mais recentes.
+        if only.is_none() && !folders.iter().any(|f| f.role == "archive") {
+            if let Some(all) = folders.iter().find(|f| f.role == "all") {
+                if let Ok(uids) = imap::gmail_archived_uids(s, &all.path).await {
+                    let known: std::collections::HashSet<u32> = self.db.recent_uids(&acc.id, &all.path, 100_000).into_iter().collect();
+                    let first = !uids.iter().any(|u| known.contains(u));
+                    let cap = if first { 300 } else { 150 };
+                    let mut missing: Vec<u32> = uids.into_iter().rev().filter(|u| !known.contains(u)).take(cap).collect();
+                    missing.sort_unstable();
+                    for chunk in missing.chunks(50) {
+                        let Ok(fetched) = imap::fetch_uids(s, chunk).await else { break };
+                        for fx in &fetched {
+                            if let Ok((new, _, _)) = self.store_parsed(acc, &all.path, fx.uid, &fx.partial, (fx.seen, fx.flagged, fx.answered), fx.size, fx.internal_date.clone(), fx.bs_attachment, &ctx, None) {
+                                let _ = self.db.set_attachment_names(&format!("{}:{}:{}", acc.id, all.path, fx.uid), &fx.attachment_names);
+                                if new {
+                                    new_total += 1;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         Ok((new_total, folders.len() as u32, inbox_new))
     }
 

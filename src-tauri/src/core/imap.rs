@@ -378,6 +378,16 @@ pub async fn search(s: &mut Session, folder: &str, text: &str) -> MResult<HashSe
     }
 }
 
+/// Gmail: UIDs de "Todos os e-mails" que estão arquivados (fora da Caixa de entrada, Enviados, Rascunhos, Spam e Lixeira).
+/// Usa a busca do próprio Gmail (X-GM-RAW). Em outros servidores devolve erro e o chamador ignora.
+pub async fn gmail_archived_uids(s: &mut Session, all_mail: &str) -> MResult<Vec<u32>> {
+    examine(s, all_mail).await?;
+    let found = with_timeout("search", s.uid_search("X-GM-RAW \"-in:inbox -in:sent -in:drafts -in:spam -in:trash -in:chats\"")).await?.map_err(|e| imap_err(e, "search"))?;
+    let mut v: Vec<u32> = found.into_iter().collect();
+    v.sort_unstable();
+    Ok(v)
+}
+
 pub async fn noop(s: &mut Session) -> bool {
     matches!(tokio::time::timeout(std::time::Duration::from_secs(10), s.noop()).await, Ok(Ok(())))
 }

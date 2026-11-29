@@ -1,5 +1,10 @@
 # Notas de versão do GCP-Mail
 
+## 1.1.5 — Arquivados do Gmail aparecem
+
+- **Corrigido:** a pasta **Arquivados** ficava vazia em contas Gmail. O Gmail não tem uma pasta "Arquivo" — os arquivados ficam em "Todos os e-mails" — e o app só baixava as mensagens mais novas dali, que quase sempre eram as mesmas da Caixa de entrada. Agora o GCP-Mail pede ao próprio Gmail os e-mails arquivados de verdade e baixa os mais recentes (até 300 na primeira vez e os novos a cada sincronização), sem repetir os que já tem.
+- O contador de **Arquivados** na barra lateral passa a mostrar esses e-mails.
+
 ## 1.1.4 — Assinaturas fiéis, conversas mais claras e Android mais confortável
 
 ### Assinaturas
