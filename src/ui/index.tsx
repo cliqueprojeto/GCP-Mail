@@ -1,6 +1,6 @@
 // Componentes de interface compartilhados. Estilos em src/styles/app.css.
 import { X, Loader2, ChevronDown, Check } from 'lucide-react';
-import { forwardRef, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
 import { bestText, ensureContrast } from '../theme/color';
 
@@ -153,29 +153,59 @@ export interface MenuItem {
 /** Menu suspenso ancorado ao botão de gatilho. */
 export function Menu({ trigger, items, align = 'left', width = 220 }: { trigger: (open: () => void, isOpen: boolean) => ReactNode; items: MenuItem[]; align?: 'left' | 'right'; width?: number }) {
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // Posiciona o menu em camada própria (portal), fora de barras com rolagem que cortariam o conteúdo.
+  const place = () => {
+    const anchor = ref.current?.getBoundingClientRect();
+    if (!anchor) return;
+    const h = menuRef.current?.offsetHeight ?? Math.min(items.length * 38 + 12, 420);
+    const w = Math.min(width, window.innerWidth - 16);
+    let left = align === 'right' ? anchor.right - w : anchor.left;
+    left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
+    const below = window.innerHeight - anchor.bottom - 12;
+    const above = anchor.top - 12;
+    const up = h > below && above > below;
+    const maxHeight = Math.max(160, up ? above : below);
+    const top = up ? Math.max(8, anchor.top - 6 - Math.min(h, maxHeight)) : anchor.bottom + 6;
+    setPos({ top, left, maxHeight });
+  };
+
+  useLayoutEffect(() => { if (open) place(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [open, items.length]);
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const close = (e: MouseEvent) => {
+      const tgt = e.target as Node;
+      if (!ref.current?.contains(tgt) && !menuRef.current?.contains(tgt)) setOpen(false);
+    };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    const reflow = () => place();
     document.addEventListener('mousedown', close);
     window.addEventListener('keydown', key);
-    return () => { document.removeEventListener('mousedown', close); window.removeEventListener('keydown', key); };
+    window.addEventListener('resize', reflow);
+    window.addEventListener('scroll', reflow, true);
+    return () => { document.removeEventListener('mousedown', close); window.removeEventListener('keydown', key); window.removeEventListener('resize', reflow); window.removeEventListener('scroll', reflow, true); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+  useEffect(() => { if (!open) setPos(null); }, [open]);
+
   return (
     <div className="menu-anchor" ref={ref}>
       {trigger(() => setOpen((o) => !o), open)}
-      {open && (
-        <div className={`menu menu-${align}`} style={{ width }} role="menu">
+      {open && createPortal(
+        <div ref={menuRef} className="menu menu-floating" style={{ width: Math.min(width, window.innerWidth - 16), top: pos?.top ?? -9999, left: pos?.left ?? -9999, maxHeight: pos?.maxHeight }} role="menu" onMouseDown={(e) => e.stopPropagation()}>
           {items.map((it, i) => it.divider ? <div key={i} className="menu-divider" /> : (
-            <button key={i} type="button" role="menuitem" className={`menu-item ${it.danger ? 'is-danger' : ''}`} onClick={() => { setOpen(false); it.onClick?.(); }}>
+            <button key={i} type="button" role="menuitem" className={`menu-item ${it.danger ? 'is-danger' : ''}`} onClick={(e) => { e.stopPropagation(); setOpen(false); it.onClick?.(); }}>
               <span className="menu-item-icon">{it.icon}</span>
               <span className="menu-item-label">{it.label}</span>
               {it.hint && <span className="menu-item-hint">{it.hint}</span>}
               {it.checked && <Check size={15} className="menu-item-check" />}
             </button>
           ))}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

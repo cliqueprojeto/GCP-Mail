@@ -251,7 +251,7 @@
   .rcpt-suggest { left: 0; width: 100%; }
 }
 /* menus do rodapé abrem para cima */
-.cmp-foot .menu, .composer.is-min .menu { top: auto; bottom: calc(100% + 6px); }
+
 .ed-raw-bar { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 6px 40px 8px 2px; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
 .ed-raw-edit { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); border-radius: 99px; height: 26px; padding: 0 12px; font-size: 12px; font-weight: 600; cursor: pointer; text-transform: none; letter-spacing: 0; }
 .ed-raw-edit:hover { border-color: var(--accent-text); color: var(--accent-text); }
