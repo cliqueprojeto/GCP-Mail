@@ -162,11 +162,11 @@ function renderBlock(b: Block, colWidth: number, d: EmailDesign, preview: boolea
       }
       case 'table': {
         const fs = b.size ?? 14;
-        const th = b.headers.map((h, i) => `<th align="${b.colAlign[i] ?? 'left'}" style="padding:10px 12px;background:${attr(b.headerBg)};color:${attr(b.headerColor)};font-family:${s.fontFamily};font-size:${fs - 1}px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;text-align:${b.colAlign[i] ?? 'left'}">${esc(h)}</th>`).join('');
-        const trs = b.rows.map((r, ri) => `<tr>${b.headers.map((_, i) => `<td align="${b.colAlign[i] ?? 'left'}" style="padding:10px 12px;border-bottom:1px solid ${attr(b.border)};${b.stripe && ri % 2 === 1 ? `background:${attr(b.stripe)};` : ''}font-family:${s.fontFamily};font-size:${fs}px;color:${attr(s.textColor)};text-align:${b.colAlign[i] ?? 'left'}">${esc(r[i] ?? '')}</td>`).join('')}</tr>`).join('');
+        const th = b.headers.map((h, i) => `<th align="${b.colAlign[i] ?? 'left'}" class="gm-tcell" style="padding:10px 10px;background:${attr(b.headerBg)};color:${attr(b.headerColor)};font-family:${s.fontFamily};font-size:${fs - 2}px;line-height:1.3;font-weight:800;text-transform:uppercase;letter-spacing:.01em;overflow-wrap:break-word;hyphens:auto;text-align:${b.colAlign[i] ?? 'left'}">${esc(h)}</th>`).join('');
+        const trs = b.rows.map((r, ri) => `<tr>${b.headers.map((_, i) => `<td align="${b.colAlign[i] ?? 'left'}" class="gm-tcell" style="padding:10px 10px;border-bottom:1px solid ${attr(b.border)};${b.stripe && ri % 2 === 1 ? `background:${attr(b.stripe)};` : ''}font-family:${s.fontFamily};font-size:${fs}px;line-height:1.35;color:${attr(s.textColor)};overflow-wrap:break-word;text-align:${b.colAlign[i] ?? 'left'}">${esc(r[i] ?? '')}</td>`).join('')}</tr>`).join('');
         const span = Math.max(1, b.headers.length - 1);
-        const tot = b.totals.map((x, i) => `<tr><td colspan="${span}" align="right" style="padding:10px 12px;${b.totalBg ? `background:${attr(b.totalBg)};` : ''}font-family:${s.fontFamily};font-size:${fs}px;font-weight:${i === b.totals.length - 1 ? 800 : 600};color:${attr(s.textColor)};text-align:right;text-transform:uppercase">${esc(x.label)}</td><td align="right" style="padding:10px 12px;${b.totalBg ? `background:${attr(b.totalBg)};` : ''}font-family:${s.fontFamily};font-size:${fs + (i === b.totals.length - 1 ? 2 : 0)}px;font-weight:800;color:${attr(s.headingColor ?? s.textColor)};text-align:right;white-space:nowrap">${esc(x.value)}</td></tr>`).join('');
-        return cell(undefined, '', `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;border:1px solid ${attr(b.border)}"><tr>${th}</tr>${trs}${tot}</table>`);
+        const tot = b.totals.map((x, i) => `<tr><td colspan="${span}" align="right" style="padding:10px 12px;${b.totalBg ? `background:${attr(b.totalBg)};` : ''}font-family:${s.fontFamily};font-size:${fs}px;font-weight:${i === b.totals.length - 1 ? 800 : 600};color:${attr(s.textColor)};text-align:right;text-transform:uppercase;overflow-wrap:break-word" class="gm-tcell">${esc(x.label)}</td><td align="right" style="padding:10px 12px;${b.totalBg ? `background:${attr(b.totalBg)};` : ''}font-family:${s.fontFamily};font-size:${fs + (i === b.totals.length - 1 ? 2 : 0)}px;font-weight:800;color:${attr(s.headingColor ?? s.textColor)};text-align:right" class="gm-tcell">${esc(x.value)}</td></tr>`).join('');
+        return cell(undefined, '', `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;border:1px solid ${attr(b.border)};table-layout:auto"><tr>${th}</tr>${trs}${tot}</table>`);
       }
       case 'products': {
         const inner = colWidth - pad * 2;
@@ -262,8 +262,9 @@ a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important
   .container{width:100%!important;max-width:100%!important}
   .col{display:block!important;max-width:100%!important;width:100%!important}
   .row-pad{padding-left:12px!important;padding-right:12px!important}
+  .gm-tcell{padding:8px 5px!important;font-size:12.5px!important;letter-spacing:0!important}
 }
-${opts.mobile ? '.container{width:100%!important;max-width:100%!important}.col{display:block!important;max-width:100%!important;width:100%!important}' : ''}
+${opts.mobile ? '.container{width:100%!important;max-width:100%!important}.col{display:block!important;max-width:100%!important;width:100%!important}.gm-tcell{padding:8px 5px!important;font-size:12.5px!important;letter-spacing:0!important}' : ''}
 ${preview ? '[data-block]{cursor:pointer}' : ''}
 </style>
 </head>

@@ -1,0 +1,75 @@
+/* Ajustes para celular (Android e telas estreitas). Carregado por último; ":root" garante prioridade
+   sobre os estilos de cada tela, que são carregados sob demanda. */
+
+/* Faixas roláveis na horizontal: sem barra de rolagem e com um esmaecido na borda indicando que há mais. */
+@media (max-width: 900px) {
+  :root .reader-toolbar,
+  :root .nm-toolbar,
+  :root .tv-side,
+  :root .settings-nav,
+  :root .mk-stepper {
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+  :root .reader-toolbar::-webkit-scrollbar,
+  :root .nm-toolbar::-webkit-scrollbar,
+  :root .tv-side::-webkit-scrollbar,
+  :root .settings-nav::-webkit-scrollbar,
+  :root .mk-stepper::-webkit-scrollbar { display: none; }
+  :root .reader-toolbar > *:last-child,
+  :root .settings-nav > *:last-child,
+  :root .tv-side > *:last-child { margin-right: 24px; }
+
+  /* Configurações: o menu ocupava 1.600 px e a página inteira rolava para o lado */
+  :root .settings-nav { align-self: stretch; max-width: 100%; min-width: 0; }
+  :root .settings > * { min-width: 0; max-width: 100%; }
+}
+
+@media (max-width: 640px) {
+  /* Botões e campos com área de toque confortável */
+  :root .icon-btn { min-width: 38px; min-height: 38px; }
+
+  /* Leitor: nome do remetente legível; a data desce para a linha de baixo */
+  :root .thread-item-head { flex-wrap: wrap; row-gap: 4px; padding: 12px; }
+  :root .thread-item-meta { flex: 1 1 calc(100% - 52px); min-width: 0; }
+  :root .thread-item-meta > .row { min-width: 0; flex-wrap: nowrap; }
+  :root .thread-item-meta > .row strong { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+  :root .thread-item-meta .addr { flex: 1 1 0; min-width: 0; }
+  :root .thread-item-side { width: 100%; padding-left: 50px; justify-content: flex-start; }
+
+  /* Escrever: rodapé cabe na tela (Anexar vira só o ícone) */
+  :root .cmp-foot { gap: 6px; padding-left: 10px; padding-right: 8px; }
+  :root .cmp-attach-btn > span:not(.cmp-attach-count) { display: none; }
+  :root .cmp-tab-label { display: none; }
+
+  /* WebApps: título e botão em linhas separadas */
+  :root .wa-head { flex-wrap: wrap; }
+  :root .wa-head > div:not(.wa-head-icon) { flex: 1 1 0; min-width: 0; }
+  :root .wa-head .wa-btn-new { width: 100%; justify-content: center; }
+  :root .wa-head h1 { font-size: 21px; }
+
+  /* Contatos: filtros dividem a linha por igual */
+  :root .ct-toolbar-row { flex-wrap: wrap; }
+  :root .ct-toolbar-row .select-wrap { flex: 1 1 120px; min-width: 0; }
+
+  /* Nova campanha: título em cima, “Salvar rascunho” embaixo */
+  :root .mk-wizard-head { flex-wrap: wrap; gap: 6px 12px; }
+  :root .mk-wizard-head .mk-h1 { order: -1; flex: 1 1 100%; font-size: 21px; }
+  :root .mk-wizard-foot { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0 12px; margin-top: 12px; z-index: 2; }
+  :root .mk-wizard-foot .btn-primary { flex: 1; justify-content: center; }
+
+  /* Construtor de modelos: cabeçalho enxuto */
+  :root .mk-topbar { height: auto; min-height: 52px; padding: 6px; }
+  :root .mk-topbar .btn-primary span { display: none; }
+  :root .mk-name { min-width: 0; font-size: 14px; }
+  :root .mk-viewbar { flex-wrap: wrap; row-gap: 6px; }
+
+  /* Diálogos ocupam a largura útil e respeitam a altura da tela */
+  :root .modal { width: calc(100vw - 20px) !important; max-width: calc(100vw - 20px) !important; max-height: calc(100dvh - 24px); }
+
+  /* Tabelas largas rolam dentro do próprio quadro, sem empurrar a tela */
+  :root .tv-table-wrap, :root .tk-table-wrap { overflow-x: auto; max-width: 100%; }
+}
