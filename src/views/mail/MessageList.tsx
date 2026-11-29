@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Archive, CalendarPlus, Clock, Forward, ListChecks, MailOpen, Mail, Paperclip, Reply, ReplyAll, ShieldAlert, Star, Trash2, Users } from 'lucide-react';
+import { Archive, CalendarPlus, Clock, Forward, ListChecks, MailOpen, Mail, MessagesSquare, Paperclip, Reply, ReplyAll, ShieldAlert, Star, Trash2, Users } from 'lucide-react';
 import { useContextMenu, type ContextItem } from '../../ui/ContextMenu';
 import { NeuroIcon } from '../../ui/NeuroIcon';
 import { api } from '../../lib/api';
@@ -57,7 +57,7 @@ const Row = memo(function Row({ item, active, checked, onOpen, onCheck, showAcco
   const people = item.participants.map((p) => (p === '__me__' ? t('mail.me') : p)).join(', ');
   const msgTags = m.tags.map((id) => tags.find((x) => x.id === id)).filter(Boolean);
   return (
-    <div className={`mrow ${active ? 'is-active' : ''} ${item.unread ? 'is-unread' : ''} ${checked ? 'is-checked' : ''}`} onClick={onOpen} onContextMenu={onContext} role="option" aria-selected={active} tabIndex={-1}>
+    <div className={`mrow ${item.members.length > 1 ? 'is-thread' : ''} ${active ? 'is-active' : ''} ${item.unread ? 'is-unread' : ''} ${checked ? 'is-checked' : ''}`} onClick={onOpen} onContextMenu={onContext} role="option" aria-selected={active} tabIndex={-1}>
       <div className="mrow-lead" onClick={(e) => { e.stopPropagation(); onCheck(!checked, e.shiftKey); }}>
         <span className="mrow-avatar"><Avatar name={m.from.name} email={m.from.email} size={38} /></span>
         <span className="mrow-check"><input type="checkbox" checked={checked} readOnly aria-label="Selecionar" /></span>
@@ -67,7 +67,10 @@ const Row = memo(function Row({ item, active, checked, onOpen, onCheck, showAcco
         <div className="mrow-top">
           {item.unread && <span className="unread-icon" title={t('mail.unread')} aria-label={t('mail.unread')}><Mail size={12} strokeWidth={2.4} /></span>}
           <span className="mrow-from ellipsis">{people || m.from.email}</span>
-          {item.members.length > 1 && <span className="mrow-count">{item.members.length}</span>}
+          {item.members.length > 1 && (() => {
+            const unread = item.members.filter((x) => !x.seen).length;
+            return <span className={`mrow-count ${unread ? 'has-new' : ''}`} title={t('mail.inThread', { n: item.members.length })}><MessagesSquare size={12} strokeWidth={2.4} />{item.members.length}{unread > 0 && unread < item.members.length ? <em>· {unread}</em> : null}</span>;
+          })()}
           {acc && <span className="mrow-acc" title={acc.email}><ProviderIcon id={acc.provider} size={14} /></span>}
           <span className="mrow-date">{formatListDate(m.date, lang)}</span>
         </div>
@@ -90,7 +93,7 @@ const Row = memo(function Row({ item, active, checked, onOpen, onCheck, showAcco
         <button aria-label={t('mail.delete')} title={t('mail.delete')} onClick={() => void mailActions.trash(item.members)}><Trash2 size={16} /></button>
         <button aria-label={item.unread ? t('mail.markRead') : t('mail.markUnread')} title={item.unread ? t('mail.markRead') : t('mail.markUnread')} onClick={() => void mailActions.read(item.members, item.unread)}>{item.unread ? <MailOpen size={16} /> : <Mail size={16} />}</button>
       </div>
-      <button className={`mrow-star ${item.flagged ? 'on' : ''}`} aria-label={item.flagged ? t('mail.unstar') : t('mail.star')} onClick={(e) => { e.stopPropagation(); void mailActions.star([m], !item.flagged); }}>
+      <button className={`mrow-star ${item.flagged ? 'on' : ''}`} aria-label={item.flagged ? t('mail.unstar') : t('mail.star')} onClick={(e) => { e.stopPropagation(); void mailActions.star(item.members, !item.flagged); }}>
         <Star size={16} fill={item.flagged ? 'currentColor' : 'none'} />
       </button>
     </div>

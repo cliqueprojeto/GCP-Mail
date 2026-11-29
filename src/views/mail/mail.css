@@ -43,7 +43,10 @@
 .mrow-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .mrow-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .mrow-from { font-size: 14px; color: var(--text); min-width: 0; }
-.mrow-count { font-size: 11px; font-weight: 700; color: var(--muted); background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 0 5px; line-height: 16px; }
+.mrow-count { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 800; color: var(--accent-soft-text); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); border-radius: 99px; padding: 0 7px 0 6px; line-height: 18px; }
+.mrow-count em { font-style: normal; font-weight: 800; color: var(--success); }
+.mrow-count.has-new { box-shadow: 0 0 0 2px color-mix(in srgb, var(--success) 25%, transparent); }
+
 .mrow-acc { display: inline-grid; flex: none; }
 .mrow-date { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; padding-right: 24px; }
 .mrow-subject { font-size: 13.5px; color: var(--text); }
