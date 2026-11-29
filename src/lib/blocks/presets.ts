@@ -1,29 +1,13 @@
-// Modelos prontos para produtores culturais.
-import { defaultSettings, newBlock, placeholderImage, uid, type Block, type EmailDesign, type Row } from './model';
+// Modelos prontos: cultura, convites, negócios, academia e pesquisas.
+import { placeholderImage } from './model';
+import { design, footer, logo, row, social, type PresetTemplate } from './presetKit';
+import { MORE_PRESETS } from './presets-more';
 
-export interface PresetTemplate {
-  id: string;
-  name: string;
-  category: 'newsletter' | 'evento' | 'edital' | 'relacionamento' | 'vendas' | 'simples';
-  description: string;
-  design: () => EmailDesign;
-}
+export type { PresetTemplate, PresetCategory } from './presetKit';
 
-type P = Partial<Block> & { type: Block['type'] };
-const b = (p: P): Block => ({ ...newBlock(p.type), ...p, id: uid() } as Block);
-const row = (cells: P[][], extra: Partial<Row> = {}): Row => {
-  const columns = cells.length as 1 | 2 | 3;
-  return { id: uid(), columns, ratios: columns === 1 ? [100] : columns === 2 ? [50, 50] : [33.33, 33.33, 33.34], padding: 16, cells: cells.map((c) => c.map(b)), ...extra };
-};
-const design = (rows: Row[], s: Partial<EmailDesign['settings']> = {}): EmailDesign => ({ version: 1, settings: { ...defaultSettings(), ...s }, rows });
-
-const logo = (bg = '#ffffff', fg = '#5e3feb'): P => ({ type: 'logo', src: placeholderImage(320, 96, 'Seu logo', bg, fg), width: 150, align: 'center' });
-const footer = (color = '#8a84a3'): P => ({ type: 'footer', color });
-const social = (style: 'color' | 'mono' = 'color'): P => ({ type: 'social', style, align: 'center' });
-
-export const PRESETS: PresetTemplate[] = [
+const BASE: PresetTemplate[] = [
   {
-    id: 'newsletter-cultural', name: 'Newsletter cultural', category: 'newsletter', description: 'Destaques do mês com agenda, artigo e chamadas.',
+    id: 'newsletter-cultural', icon: 'newspaper', color: '#5e3feb', name: 'Newsletter cultural', category: 'newsletter', description: 'Destaques do mês com agenda, artigo e chamadas.',
     design: () => design([
       row([[logo(), { type: 'text', html: '<b>Edição de dezembro</b> · Agenda, bastidores e oportunidades', align: 'center', size: 13, color: '#6b6585' }]], { padding: 20 }),
       row([[{ type: 'image', src: placeholderImage(1200, 520, 'Foto de capa', '#2a1a6e', '#ffffff'), alt: 'Capa', width: 100, align: 'center', radius: 10 }]]),
@@ -38,7 +22,7 @@ export const PRESETS: PresetTemplate[] = [
     ]),
   },
   {
-    id: 'convite-estreia', name: 'Convite para estreia', category: 'evento', description: 'Convite elegante com data, local e confirmação.',
+    id: 'convite-estreia', icon: 'ticket', color: '#7048e8', name: 'Convite para estreia', category: 'evento', description: 'Convite elegante com data, local e confirmação.',
     design: () => design([
       row([[{ type: 'hero', title: 'Você está convidado(a) para a nossa estreia', text: '{{primeiro_nome}}, reservamos um lugar especial para você nesta noite.', buttonLabel: 'Confirmar presença', image: placeholderImage(1200, 600, 'Imagem do espetáculo', '#140c33', '#ffd43b'), overlayColor: '#140c33', textColor: '#ffffff', buttonBg: '#ffd43b', buttonColor: '#140c33' }]], { padding: 0 }),
       row([[{ type: 'event', title: 'Nome do espetáculo', date: '12 dez · sexta', time: '20h', place: 'Teatro Municipal · Centro', buttonLabel: 'Adicionar à agenda', accent: '#7048e8' }]], { padding: 24 }),
@@ -47,7 +31,7 @@ export const PRESETS: PresetTemplate[] = [
     ], { background: '#0f0a24', contentBackground: '#ffffff' }),
   },
   {
-    id: 'edital-aberto', name: 'Inscrições abertas (edital)', category: 'edital', description: 'Divulgação de edital com prazos, valores e passo a passo.',
+    id: 'edital-aberto', icon: 'landmark', color: '#0b7285', name: 'Inscrições abertas (edital)', category: 'edital', description: 'Divulgação de edital com prazos, valores e passo a passo.',
     design: () => design([
       row([[logo()]], { padding: 20 }),
       row([[{ type: 'heading', text: 'Inscrições abertas: Edital de Fomento 2027', level: 1, align: 'center', color: '#0b7285' }, { type: 'text', html: 'Projetos de música, teatro, dança, artes visuais e patrimônio podem receber até <b>R$ 150 mil</b>.', align: 'center' }]], { background: '#e6fcf5', padding: 28 }),
@@ -61,7 +45,7 @@ export const PRESETS: PresetTemplate[] = [
     ]),
   },
   {
-    id: 'agradecimento-patrocinador', name: 'Agradecimento a patrocinador', category: 'relacionamento', description: 'Reconhecimento com resultados e próximos passos.',
+    id: 'agradecimento-patrocinador', icon: 'handshake', color: '#b7791f', name: 'Agradecimento a patrocinador', category: 'relacionamento', description: 'Reconhecimento com resultados e próximos passos.',
     design: () => design([
       row([[logo('#fff8e6', '#b7791f')]], { padding: 20, background: '#fff8e6' }),
       row([[{ type: 'heading', text: 'Obrigado por acreditar na cultura, {{empresa}}', level: 1, align: 'left' }, { type: 'text', html: 'Graças ao seu apoio, o festival chegou a <b>12 mil pessoas</b> em 5 cidades, com 60% das atividades gratuitas.', align: 'left' }]], { padding: 24 }),
@@ -72,7 +56,7 @@ export const PRESETS: PresetTemplate[] = [
     ]),
   },
   {
-    id: 'relatorio-impacto', name: 'Relatório de impacto', category: 'relacionamento', description: 'Números do projeto em destaque, ideal para parceiros.',
+    id: 'relatorio-impacto', icon: 'chart-column', color: '#2d1b8f', name: 'Relatório de impacto', category: 'relacionamento', description: 'Números do projeto em destaque, ideal para parceiros.',
     design: () => design([
       row([[{ type: 'heading', text: 'Relatório de impacto 2026', level: 1, align: 'center', color: '#ffffff' }, { type: 'text', html: 'O que construímos juntos neste ano', align: 'center', color: '#d0c8ff' }]], { background: '#2d1b8f', padding: 32 }),
       row([
@@ -88,7 +72,7 @@ export const PRESETS: PresetTemplate[] = [
     ]),
   },
   {
-    id: 'ingressos-promo', name: 'Promoção de ingressos', category: 'vendas', description: 'Lote promocional com cupom e cards de atrações.',
+    id: 'ingressos-promo', icon: 'percent', color: '#c92a2a', name: 'Promoção de ingressos', category: 'vendas', description: 'Lote promocional com cupom e cards de atrações.',
     design: () => design([
       row([[{ type: 'hero', title: 'Último lote com 30% OFF', text: 'Use o cupom CULTURA30 até domingo.', buttonLabel: 'Comprar agora', image: placeholderImage(1200, 520, 'Festival', '#ff6b6b', '#ffffff'), overlayColor: '#c92a2a', textColor: '#ffffff', buttonBg: '#ffffff', buttonColor: '#c92a2a' }]], { padding: 0 }),
       row([
@@ -99,7 +83,7 @@ export const PRESETS: PresetTemplate[] = [
     ], { linkColor: '#c92a2a' }),
   },
   {
-    id: 'boas-vindas', name: 'Boas-vindas', category: 'relacionamento', description: 'Primeiro contato com quem entrou na sua lista.',
+    id: 'boas-vindas', icon: 'hand-heart', color: '#5e3feb', name: 'Boas-vindas', category: 'relacionamento', description: 'Primeiro contato com quem entrou na sua lista.',
     design: () => design([
       row([[logo()]], { padding: 20 }),
       row([[{ type: 'heading', text: 'Que bom ter você aqui, {{primeiro_nome}}!', level: 1, align: 'center' }, { type: 'text', html: 'A partir de agora você recebe em primeira mão nossa agenda, oportunidades e conteúdos sobre gestão cultural.', align: 'center' }, { type: 'button', label: 'Conheça nosso trabalho', align: 'center' }]], { padding: 28 }),
@@ -112,31 +96,33 @@ export const PRESETS: PresetTemplate[] = [
     ]),
   },
   {
-    id: 'lembrete-prazo', name: 'Lembrete de prazo', category: 'edital', description: 'Aviso curto e direto para prazos importantes.',
+    id: 'lembrete-prazo', icon: 'alarm-clock', color: '#e8590c', name: 'Lembrete de prazo', category: 'edital', description: 'Aviso curto e direto para prazos importantes.',
     design: () => design([
       row([[{ type: 'heading', text: '⏰ Faltam 3 dias', level: 1, align: 'left', color: '#e8590c' }, { type: 'text', html: '{{primeiro_nome}}, o prazo para <b>envio da prestação de contas</b> termina na sexta-feira, às 18h. Confira o que ainda falta:', align: 'left' }, { type: 'text', html: '☐ Relatório de execução<br>☐ Comprovantes fiscais<br>☐ Fotos e clipping', align: 'left' }, { type: 'button', label: 'Abrir checklist', bg: '#e8590c', align: 'left' }]], { padding: 28 }),
       row([[{ type: 'divider' }, footer()]]),
     ], { background: '#fff4e6' }),
   },
   {
-    id: 'prestacao-contas', name: 'Prestação de contas resumida', category: 'edital', description: 'Resumo financeiro e de metas para financiadores.',
+    id: 'prestacao-contas', icon: 'receipt-text', color: '#2f9e44', name: 'Prestação de contas resumida', category: 'edital', description: 'Resumo financeiro e de metas para financiadores.',
     design: () => design([
       row([[logo()]], { padding: 20 }),
       row([[{ type: 'heading', text: 'Prestação de contas — Projeto Nome', level: 2, align: 'left' }, { type: 'text', html: 'Pronac 254321 · Período: jan a nov/2026', align: 'left', size: 13, color: '#6b6585' }]]),
-      row([[{ type: 'html', html: '<table width="100%" cellpadding="8" cellspacing="0" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px;color:#2b2640"><tr style="background:#f3f0ff"><th align="left">Item</th><th align="right">Previsto</th><th align="right">Executado</th></tr><tr><td>Recursos humanos</td><td align="right">R$ 80.000</td><td align="right">R$ 78.450</td></tr><tr style="background:#faf9ff"><td>Produção</td><td align="right">R$ 45.000</td><td align="right">R$ 46.120</td></tr><tr><td>Divulgação</td><td align="right">R$ 15.000</td><td align="right">R$ 14.300</td></tr><tr style="font-weight:bold;border-top:2px solid #5e3feb"><td>Total</td><td align="right">R$ 140.000</td><td align="right">R$ 138.870</td></tr></table>' }]]),
+      row([[{ type: 'table', headers: ['Item', 'Previsto', 'Executado'], colAlign: ['left', 'right', 'right'], rows: [['Recursos humanos', 'R$ 80.000', 'R$ 78.450'], ['Produção', 'R$ 45.000', 'R$ 46.120'], ['Divulgação', 'R$ 15.000', 'R$ 14.300']], totals: [{ label: 'Total executado', value: 'R$ 138.870' }], headerBg: '#2f1f8f' }]]),
       row([[{ type: 'text', html: '<b>Metas:</b> 100% das apresentações realizadas, 112% do público previsto.', align: 'left' }, { type: 'button', label: 'Ver documentos', align: 'left' }]]),
       row([[footer()]]),
     ]),
   },
   {
-    id: 'texto-simples', name: 'Texto simples pessoal', category: 'simples', description: 'Aparência de e-mail pessoal, ótimo para entregabilidade.',
+    id: 'texto-simples', icon: 'mail', color: '#6b6585', name: 'Texto simples pessoal', category: 'simples', description: 'Aparência de e-mail pessoal, ótimo para entregabilidade.',
     design: () => design([
       row([[{ type: 'text', html: 'Olá, {{primeiro_nome}},<br><br>Escrevo rapidamente para contar uma novidade e pedir sua opinião. Estamos preparando a próxima temporada e queremos ouvir quem acompanha nosso trabalho.<br><br>Você pode responder este e-mail com uma frase? Leio todas as respostas.<br><br>Um abraço,<br>Bruno', align: 'left', size: 15 }]], { padding: 28 }),
       row([[{ type: 'footer', company: '', address: '', reason: 'Se não quiser mais receber, é só clicar abaixo.', unsubscribeLabel: 'Descadastrar', color: '#9a96ab' }]]),
     ], { background: '#ffffff', contentBackground: '#ffffff', fontFamily: 'Arial, Helvetica, sans-serif' }),
   },
   {
-    id: 'em-branco', name: 'Em branco', category: 'simples', description: 'Comece do zero com o construtor.',
+    id: 'em-branco', icon: 'file', color: '#868e96', name: 'Em branco', category: 'simples', description: 'Comece do zero com o construtor.',
     design: () => design([row([[{ type: 'heading', text: 'Título', level: 1, align: 'left' }, { type: 'text', html: 'Comece a escrever…', align: 'left' }]], { padding: 24 }), row([[footer()]])]),
   },
 ];
+
+export const PRESETS: PresetTemplate[] = [...BASE.slice(0, -1), ...MORE_PRESETS, BASE[BASE.length - 1]];

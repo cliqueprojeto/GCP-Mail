@@ -233,7 +233,9 @@ export type Collection =
   | 'snoozePresets'
   | 'campaignRecipients'
   | 'reminders'
-  | 'calendarEvents';
+  | 'calendarEvents'
+  | 'webapps'
+  | 'tasks';
 
 export interface Doc {
   id: string;

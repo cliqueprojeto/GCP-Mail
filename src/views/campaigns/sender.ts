@@ -10,6 +10,7 @@ import type { Contact, Segment } from '../../lib/types';
 import { applyMerge, designToText, renderEmail } from '../../lib/blocks/render';
 import { inlineDataImages } from '../../lib/blocks/attachments';
 import { loadMarketingSettings, resolveAudience, token, type Campaign, type Recipient } from './model';
+import { collectLinks, ensureReady, fetchStats, fetchUnsubscribes, pixelUrl, recipientToken, registerCampaign, rewriteLinks, tokenMatches, unsubUrl as trackUnsubUrl } from '../../lib/tracking';
 
 interface Job { status: 'running' | 'paused' | 'cancelled' | 'done'; sent: number; failed: number; total: number; current?: string; nextAt?: number }
 
@@ -45,13 +46,6 @@ export async function prepareRecipients(c: Campaign): Promise<Recipient[]> {
   return [...existing, ...created];
 }
 
-function trackLinks(html: string, base: string, tk: string): string {
-  return html.replace(/href="(https?:\/\/[^"]+)"/g, (m, url: string) => {
-    if (url.startsWith(base)) return m;
-    return `href="${base}/c/${tk}?u=${encodeURIComponent(url.replace(/&amp;/g, '&'))}"`;
-  });
-}
-
 const running = new Set<string>();
 
 /** Envia (ou retoma) uma campanha. */
@@ -63,7 +57,10 @@ export async function runCampaign(campaignId: string): Promise<void> {
     let c = await api.get<Campaign & { id: string }>('campaigns', campaignId) as Campaign | null;
     if (!c) return;
     const settings = await loadMarketingSettings();
-    const base = settings.trackingBase?.replace(/\/+$/, '');
+    // Rastreamento (opcional): garante o espaço no servidor; se falhar, envia sem rastrear.
+    let tracking: Awaited<ReturnType<typeof ensureReady>> = null;
+    try { tracking = await ensureReady(); } catch (e) { toast(tr('mk.trk.sendWithout', { e: String(e instanceof Error ? e.message : e) }), 'error'); }
+    const base = tracking?.base;
     const acc = useApp.getState().accounts.find((a) => a.id === c!.accountId);
     if (!acc) { c = await saveCampaign({ ...c, status: 'failed', lastError: tr('mk.noSenderAccount') }); return; }
 
@@ -79,6 +76,11 @@ export async function runCampaign(campaignId: string): Promise<void> {
     const design = { ...c.design, settings: { ...c.design.settings, preheader: c.preheader || c.design.settings.preheader } };
     const baseRendered = await inlineDataImages(renderEmail(design));
     const baseText = designToText(design);
+    const links = collectLinks(baseRendered.html);
+    if (tracking) {
+      try { await registerCampaign(tracking.base, tracking.settings, c.id, links); }
+      catch (e) { tracking = null; toast(tr('mk.trk.sendWithout', { e: String(e instanceof Error ? e.message : e) }), 'error'); }
+    }
     const rate = Math.max(1, c.ratePerMinute ?? settings.ratePerMinute ?? 20);
     const gap = Math.round(60_000 / rate);
 
@@ -91,20 +93,26 @@ export async function runCampaign(campaignId: string): Promise<void> {
         await sleep(500);
       }
       setJob(campaignId, { current: r.email });
+      if (tracking && !tokenMatches(r.token, tracking.settings.workspaceId!, c.id)) {
+        r.token = recipientToken(tracking.settings.workspaceId!, c.id);
+        await api.put('campaignRecipients', r as unknown as { id: string });
+      }
+      const trackBase = tracking ? base : undefined;
       const mailto = `mailto:${acc.email}?subject=unsubscribe`;
-      const unsubUrl = base ? `${base}/u/${r.token}` : mailto;
+      const unsubUrl = trackBase ? trackUnsubUrl(trackBase, r.token) : mailto;
       const merge = { nome: r.name || '', email: r.email, empresa: r.empresa ?? '', unsubscribe: unsubUrl };
       let html = applyMerge(baseRendered.html, merge);
-      if (base) {
-        html = trackLinks(html, base, r.token);
-        html = html.replace('</body>', `<img src="${base}/o/${r.token}.gif" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0" /></body>`);
+      if (trackBase) {
+        html = rewriteLinks(html, links, trackBase, r.token);
+        const pixel = `<img src="${pixelUrl(trackBase, r.token)}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0" />`;
+        html = html.includes('</body>') ? html.replace('</body>', `${pixel}</body>`) : html + pixel;
       }
       const headers: Record<string, string> = {
-        'List-Unsubscribe': base ? `<${mailto}>, <${unsubUrl}>` : `<${mailto}>`,
+        'List-Unsubscribe': trackBase ? `<${unsubUrl}>, <${mailto}>` : `<${mailto}>`,
         'X-GCP-Campaign': campaignId,
         Precedence: 'bulk',
       };
-      if (base) headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
+      if (trackBase) headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
       const subject = applyMerge(r.variant === 'B' && c.subjectB ? c.subjectB : c.subject, merge);
       let res;
       try {
@@ -154,6 +162,17 @@ export function startCampaignScheduler() {
   };
   void tick();
   setInterval(() => void tick(), 30_000);
+  // descadastros feitos pelo link do e-mail (servidor de rastreamento)
+  void syncTrackingUnsubscribes().catch(() => 0);
+  setInterval(() => void syncTrackingUnsubscribes().catch(() => 0), 15 * 60_000);
+}
+
+/** Marca como descadastrados os contatos que clicaram em "cancelar inscrição" (via servidor de rastreamento). */
+export async function syncTrackingUnsubscribes(): Promise<number> {
+  const tokens = new Set(await fetchUnsubscribes());
+  if (!tokens.size) return 0;
+  const all = await api.list<Recipient>('campaignRecipients');
+  return markUnsubscribed(all.filter((r) => tokens.has(r.token)).map((r) => r.email));
 }
 
 /** Lê respostas "unsubscribe/descadastrar" na caixa de entrada e marca contatos como descadastrados. */
@@ -183,12 +202,12 @@ export async function countReplies(c: Campaign): Promise<number> {
   return msgs.filter((m) => /^(re|res|resp|aw|sv)\s*:/i.test(m.subject.trim())).length;
 }
 
-/** Estatísticas do endpoint de rastreamento (opcional). */
-export async function fetchTracking(c: Campaign): Promise<Partial<Campaign['stats']> & { unsubscribedTokens?: string[] } | null> {
-  const settings = await loadMarketingSettings();
-  const base = settings.trackingBase?.replace(/\/+$/, '');
-  if (!base) return null;
-  const text = await api.httpGet(`${base}/stats/${encodeURIComponent(c.id)}`);
-  const j = JSON.parse(text) as { opens?: number; uniqueOpens?: number; clicks?: number; uniqueClicks?: number; unsubscribed?: string[] };
-  return { opens: j.opens, uniqueOpens: j.uniqueOpens, clicks: j.clicks, uniqueClicks: j.uniqueClicks, unsubscribes: j.unsubscribed?.length, unsubscribedTokens: j.unsubscribed };
+/** Estatísticas do servidor de rastreamento (null quando desligado). */
+export async function fetchTracking(c: Campaign): Promise<Partial<Campaign['stats']> & { unsubscribedTokens?: string[]; links?: { i: number; url: string; clicks: number }[]; perToken?: { token: string; opens: number; clicks: number; unsubscribed: boolean }[] } | null> {
+  const st = await fetchStats(c.id);
+  if (!st) return null;
+  return {
+    opens: st.opens, uniqueOpens: st.uniqueOpens, clicks: st.clicks, uniqueClicks: st.uniqueClicks, unsubscribes: st.unsubscribes,
+    unsubscribedTokens: st.perToken.filter((p) => p.unsubscribed).map((p) => p.token), links: st.links, perToken: st.perToken,
+  };
 }

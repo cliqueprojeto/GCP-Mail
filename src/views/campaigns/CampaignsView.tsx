@@ -21,6 +21,7 @@ import {
   saveCampaign, startCampaignScheduler, useSender,
 } from './sender';
 import { Bars, Donut } from './charts';
+import { TrackingSetup, useTrackingStatus } from './TrackingSetup';
 import '../templates/templates.css';
 import './campaigns.css';
 
@@ -46,6 +47,7 @@ export default function CampaignsView() {
   const [trackingOpen, setTrackingOpen] = useState(false);
   const [mk, setMk] = useState<MarketingSettings>(DEFAULT_MK);
   const [unsubs, setUnsubs] = useState(0);
+  const trk = useTrackingStatus(trackingOpen);
 
   const reload = async () => {
     const all = (await api.list<Campaign & { id: string }>('campaigns')) as Campaign[];
@@ -89,7 +91,7 @@ export default function CampaignsView() {
         </div>
         <div className="row wrap">
           <Button icon={<UserMinus size={16} />} onClick={async () => { const n = await processUnsubscribes(); toast(t('mk.unsubsProcessed', { n }), 'success'); void reload(); }}>{t('mk.processUnsubs')}</Button>
-          <Button icon={<Radar size={16} />} onClick={() => setTrackingOpen(true)}>{t('mk.tracking')}</Button>
+          <Button icon={<Radar size={16} />} onClick={() => setTrackingOpen(true)}>{t('mk.tracking')}<span className={`mk-trk-dot ${trk.on ? 'on' : ''}`} title={trk.on ? t('mk.trk.on') : t('mk.trk.off')} /></Button>
           <Button variant="primary" icon={<Plus size={16} />} onClick={() => setEditing(newCampaign())}>{t('mk.newCampaign')}</Button>
         </div>
       </div>
@@ -97,8 +99,8 @@ export default function CampaignsView() {
       <div className="mk-kpis">
         <Kpi icon={<Megaphone size={18} />} label={t('mk.kpi.campaigns')} value={String(kpi.campaigns)} />
         <Kpi icon={<Send size={18} />} label={t('mk.kpi.sent')} value={kpi.sent.toLocaleString(currentLocale())} />
-        <Kpi icon={<Eye size={18} />} label={t('mk.kpi.openRate')} value={mk.trackingBase ? `${kpi.openRate}%` : '—'} hint={mk.trackingBase ? undefined : t('mk.needsTracking')} />
-        <Kpi icon={<MousePointerClick size={18} />} label={t('mk.kpi.clickRate')} value={mk.trackingBase ? `${kpi.clickRate}%` : '—'} hint={mk.trackingBase ? undefined : t('mk.needsTracking')} />
+        <Kpi icon={<Eye size={18} />} label={t('mk.kpi.openRate')} value={trk.on ? `${kpi.openRate}%` : '—'} hint={trk.on ? undefined : t('mk.needsTracking')} />
+        <Kpi icon={<MousePointerClick size={18} />} label={t('mk.kpi.clickRate')} value={trk.on ? `${kpi.clickRate}%` : '—'} hint={trk.on ? undefined : t('mk.needsTracking')} />
         <Kpi icon={<UserMinus size={18} />} label={t('mk.kpi.unsubs')} value={String(unsubs)} />
       </div>
 
@@ -151,7 +153,7 @@ export default function CampaignsView() {
           })}
         </div>
       )}
-      {trackingOpen && <TrackingModal settings={mk} onClose={() => setTrackingOpen(false)} onSaved={(s) => setMk(s)} />}
+      {trackingOpen && <TrackingSetup settings={mk} onClose={() => setTrackingOpen(false)} onSaved={(s) => setMk(s)} />}
     </div>
   );
 }
@@ -178,6 +180,8 @@ function Report({ campaign: c, onBack, onChanged, onEdit }: { campaign: Campaign
   const [replies, setReplies] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState<'all' | 'sent' | 'failed' | 'pending'>('all');
+  const [linkStats, setLinkStats] = useState<{ i: number; url: string; clicks: number }[]>([]);
+  const [perToken, setPerToken] = useState<Record<string, { opens: number; clicks: number; unsubscribed: boolean }>>({});
 
   const load = async () => setRecipients(await listRecipients(c.id));
   useEffect(() => { void load(); void countReplies(c).then(setReplies); }, [c.id, c.stats.sent]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -186,6 +190,8 @@ function Report({ campaign: c, onBack, onChanged, onEdit }: { campaign: Campaign
     setRefreshing(true);
     try {
       const tr = await fetchTracking(c);
+      if (tr?.links) setLinkStats(tr.links);
+      if (tr?.perToken) setPerToken(Object.fromEntries(tr.perToken.map((p) => [p.token, p])));
       const rep = await countReplies(c);
       setReplies(rep);
       let unsub = 0;
@@ -200,6 +206,9 @@ function Report({ campaign: c, onBack, onChanged, onEdit }: { campaign: Campaign
     } catch (e) { toast(String(e instanceof Error ? e.message : e), 'error'); }
     finally { setRefreshing(false); }
   };
+
+  // atualiza as métricas sozinho ao abrir o relatório de uma campanha já enviada
+  useEffect(() => { if (c.status === 'sent' || c.status === 'paused') void refreshStats(); }, [c.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const s = c.stats;
   const sent = job?.sent ?? s.sent;
@@ -272,6 +281,21 @@ function Report({ campaign: c, onBack, onChanged, onEdit }: { campaign: Campaign
         </section>
       </div>
 
+      {linkStats.length > 0 && (
+        <section className="card">
+          <h3 className="card-title"><MousePointerClick size={16} /> {t('mk.trk.linkClicks')}</h3>
+          <div className="mk-links">
+            {[...linkStats].sort((a, b) => b.clicks - a.clicks).map((l) => (
+              <div key={l.i} className="mk-link-row">
+                <span className="mk-link-url" title={l.url}>{l.url}</span>
+                <div className="mk-progress"><div style={{ width: `${pct(l.clicks, Math.max(...linkStats.map((x) => x.clicks), 1))}%` }} /></div>
+                <strong>{l.clicks}</strong>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="card">
         <div className="row wrap" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
           <h3 className="card-title"><Inbox size={16} /> {t('mk.recipients')} ({recipients.length})</h3>
@@ -281,7 +305,7 @@ function Report({ campaign: c, onBack, onChanged, onEdit }: { campaign: Campaign
         </div>
         <div className="mk-table-wrap">
           <table className="mk-table">
-            <thead><tr><th>{t('common.name')}</th><th>E-mail</th><th>{t('mk.variant')}</th><th>Status</th><th>{t('mk.when')}</th></tr></thead>
+            <thead><tr><th>{t('common.name')}</th><th>E-mail</th><th>{t('mk.variant')}</th><th>Status</th><th>{t('mk.trk.activity')}</th><th>{t('mk.when')}</th></tr></thead>
             <tbody>
               {shown.slice(0, 500).map((r) => (
                 <tr key={r.id}>
@@ -289,48 +313,19 @@ function Report({ campaign: c, onBack, onChanged, onEdit }: { campaign: Campaign
                   <td className="mono">{r.email}</td>
                   <td>{c.subjectB ? r.variant : '—'}</td>
                   <td><Badge tone={r.status === 'sent' ? 'success' : r.status === 'failed' ? 'danger' : 'neutral'}>{t(`mk.filter.${r.status}`)}</Badge>{r.error && <span className="mk-err" title={r.error}> {r.error.slice(0, 60)}</span>}</td>
+                  <td className="mk-activity">{perToken[r.token] ? <>
+                    {perToken[r.token].opens > 0 && <span title={t('mk.opens')}><Eye size={13} /> {perToken[r.token].opens}</span>}
+                    {perToken[r.token].clicks > 0 && <span title={t('mk.clicks')}><MousePointerClick size={13} /> {perToken[r.token].clicks}</span>}
+                    {perToken[r.token].unsubscribed && <span title={t('mk.kpi.unsubs')} className="danger"><UserMinus size={13} /></span>}
+                  </> : <span className="muted">—</span>}</td>
                   <td className="muted">{r.sentAt ? new Date(r.sentAt).toLocaleString(currentLocale()) : '—'}</td>
                 </tr>
               ))}
-              {!shown.length && <tr><td colSpan={5} className="muted" style={{ textAlign: 'center', padding: 24 }}>{t('mk.noRecipients')}</td></tr>}
+              {!shown.length && <tr><td colSpan={6} className="muted" style={{ textAlign: 'center', padding: 24 }}>{t('mk.noRecipients')}</td></tr>}
             </tbody>
           </table>
         </div>
       </section>
     </div>
-  );
-}
-
-function TrackingModal({ settings, onClose, onSaved }: { settings: MarketingSettings; onClose: () => void; onSaved: (s: MarketingSettings) => void }) {
-  const t = useT();
-  const toast = useApp((s) => s.toast);
-  const [base, setBase] = useState(settings.trackingBase ?? '');
-  const [rate, setRate] = useState(String(settings.ratePerMinute));
-  const [testing, setTesting] = useState(false);
-  const valid = !base || /^https:\/\/[^\s]+$/.test(base.trim());
-  const save = async () => {
-    const s: MarketingSettings = { ...settings, trackingBase: base.trim().replace(/\/+$/, '') || undefined, ratePerMinute: Number(rate) };
-    await api.put('settings', s);
-    onSaved(s);
-    toast(t('mk.saved'), 'success');
-    onClose();
-  };
-  const test = async () => {
-    setTesting(true);
-    try { await api.httpGet(`${base.trim().replace(/\/+$/, '')}/health`); toast(t('mk.trackingOk'), 'success'); }
-    catch (e) { toast(t('mk.trackingFail', { e: String(e) }), 'error'); }
-    finally { setTesting(false); }
-  };
-  return (
-    <Modal open onClose={onClose} title={t('mk.tracking')} subtitle={t('mk.trackingSub')} icon={<Radar size={20} />} width={600}
-      footer={<><Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" disabled={!valid} onClick={() => void save()}>{t('common.save')}</Button></>}>
-      <div className="col" style={{ gap: 14 }}>
-        <div className="mk-note info"><Radar size={16} /><span>{t('mk.trackingExplain')}</span></div>
-        <Input label={t('mk.trackingBase')} value={base} onChange={(e) => setBase(e.target.value)} placeholder="https://rastreio.seudominio.workers.dev" error={valid ? undefined : t('mk.httpsOnly')}
-          right={base ? <Button size="sm" variant="ghost" loading={testing} onClick={() => void test()}>{t('mk.test')}</Button> : undefined} />
-        <Select label={t('mk.defaultRate')} value={rate} onChange={setRate} options={[5, 10, 20, 30, 60].map((n) => ({ value: String(n), label: t('mk.perMinute', { n }) }))} />
-        <p className="muted mk-small">{t('mk.trackingDocs')}</p>
-      </div>
-    </Modal>
   );
 }

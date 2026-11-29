@@ -236,6 +236,7 @@ export async function mockInvoke<T>(cmd: string, args: Record<string, any> = {})
       const mail = args.mail as OutgoingMail;
       const acc = accounts.find((a) => a.id === mail.accountId);
       if (!acc) return r({ ok: false, errorCode: 'unknown', errorDetail: 'Conta não encontrada' });
+      simulateTracking(mail.html);
       const i = messages.length;
       messages.push({ id: `${acc.id}:Sent:${900 + i}`, accountId: acc.id, folder: 'Sent', uid: 900 + i, threadId: `${acc.id}:s${i}`, subject: mail.subject, from: { name: acc.name, email: acc.email }, to: mail.to, date: new Date().toISOString(), snippet: mail.text.slice(0, 160), seen: true, flagged: false, answered: false, hasAttachments: !!mail.attachments?.length, category: 'principal', tags: [], html: mail.html, text: mail.text, attachments: [] });
       return r({ ok: true, messageId: `<sent-${i}@gcp-mail.local>` });
@@ -272,6 +273,10 @@ export async function mockInvoke<T>(cmd: string, args: Record<string, any> = {})
       const last = msgs[msgs.length - 1]?.content ?? '';
       return r(demoAi(last));
     }
+    case 'http_request': {
+      const h = Object.fromEntries(Object.entries((args.headers ?? {}) as Record<string, string>).map(([k, v]) => [k, v.replace('{{secret:tracking}}', secrets.get('tracking:secret') ?? '')]));
+      return r(mockTracking(String(args.method), String(args.url), h, args.body as string | null));
+    }
     case 'http_get_text': {
       if (String(args.url).includes('api.github.com')) return r(JSON.stringify({ tag_name: 'v1.0.0', html_url: 'https://github.com/cliqueprojeto/CGP-Mail/releases', body: '## GCP-Mail 1.0.0\n- Primeira versão estável.' }));
       throw new Error('Sem rede no modo demonstração.');
@@ -293,4 +298,55 @@ function demoAi(prompt: string): string {
   if (/resum|summar/i.test(prompt)) return `Resumo: ${text.replace(/<[^>]+>/g, ' ').slice(0, 180).trim()}…`;
   if (/tradu|transl/i.test(prompt)) return `[EN] ${text.slice(0, 400)}`;
   return `${text.trim()}\n\n(versão revisada pela IA de demonstração)`;
+}
+
+// ---------- Servidor de rastreamento simulado (demonstração) ----------
+const trk = { ws: new Map<string, string>(), campaigns: new Map<string, string[]>(), events: [] as { ws: string; campaign: string; token: string; type: string; link?: number; at: number }[] };
+
+function simulateTracking(html: string) {
+  const m = html.match(/\/o\/([A-Za-z0-9_.-]+)\.gif/);
+  if (!m) return;
+  const [ws, campaign] = m[1].split('.');
+  const at = Date.now();
+  if (Math.random() < 0.65) trk.events.push({ ws, campaign, token: m[1], type: 'open', at });
+  const click = html.match(/\/c\/[A-Za-z0-9_.-]+\/(\d+)/);
+  if (click && Math.random() < 0.3) trk.events.push({ ws, campaign, token: m[1], type: 'click', link: Number(click[1]), at });
+  if (Math.random() < 0.04) trk.events.push({ ws, campaign, token: m[1], type: 'unsub', at });
+}
+
+function mockTracking(method: string, url: string, headers: Record<string, string>, body: string | null): { status: number; body: string } {
+  const u = new URL(url);
+  const out = (status: number, data: unknown) => ({ status, body: JSON.stringify(data) });
+  const path = u.pathname.replace(/\/+$/, '');
+  const secret = (headers.authorization ?? headers.Authorization ?? '').replace(/^Bearer\s+/, '');
+  const ok = (ws: string | null) => !!ws && trk.ws.get(ws) === `s:${secret.length}:${secret.slice(-6)}`;
+  if (path === '/v1/health') return out(200, { ok: true, service: 'gcp-mail-tracking', demo: true });
+  const b = body ? JSON.parse(body) : {};
+  if (path === '/v1/register' && method === 'POST') { if (!trk.ws.has(b.workspaceId)) trk.ws.set(b.workspaceId, `pending:${b.secretHash}`); return out(201, { ok: true }); }
+  // No modo demonstração o segredo é associado ao espaço na primeira chamada autenticada.
+  const wsParam = b.workspaceId ?? u.searchParams.get('workspaceId');
+  if (wsParam && trk.ws.get(wsParam)?.startsWith('pending:')) trk.ws.set(wsParam, `s:${secret.length}:${secret.slice(-6)}`);
+  if (!ok(wsParam)) return out(401, { error: 'unauthorized' });
+  if (path === '/v1/campaigns' && method === 'POST') { trk.campaigns.set(`${wsParam}/${b.campaignId}`, b.links ?? []); return out(200, { ok: true }); }
+  if (path === '/v1/stats') {
+    const cid = u.searchParams.get('campaignId');
+    const links = (trk.campaigns.get(`${wsParam}/${cid}`) ?? []).map((url, i) => ({ i, url, clicks: 0 }));
+    const per = new Map<string, { token: string; opens: number; clicks: number; unsubscribed: boolean }>();
+    let opens = 0, clicks = 0;
+    for (const e of trk.events.filter((x) => x.ws === wsParam && x.campaign === cid)) {
+      const p = per.get(e.token) ?? { token: e.token, opens: 0, clicks: 0, unsubscribed: false };
+      if (e.type === 'open') { p.opens++; opens++; }
+      if (e.type === 'click') { p.clicks++; clicks++; if (links[e.link ?? -1]) links[e.link!].clicks++; }
+      if (e.type === 'unsub') p.unsubscribed = true;
+      per.set(e.token, p);
+    }
+    const perToken = [...per.values()];
+    return out(200, { opens, clicks, uniqueOpens: perToken.filter((p) => p.opens || p.clicks).length, uniqueClicks: perToken.filter((p) => p.clicks).length, unsubscribes: perToken.filter((p) => p.unsubscribed).length, perToken, links });
+  }
+  if (path === '/v1/unsubscribes') {
+    const since = Number(u.searchParams.get('since') ?? 0);
+    return out(200, { unsubscribes: trk.events.filter((e) => e.ws === wsParam && e.type === 'unsub' && e.at > since).map((e) => ({ token: e.token, campaign: e.campaign, at: e.at })), now: Date.now() });
+  }
+  if (method === 'DELETE') return out(200, { ok: true });
+  return out(404, { error: 'not found' });
 }

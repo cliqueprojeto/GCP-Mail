@@ -68,6 +68,7 @@ export const api = {
 
   // Rede utilitária (somente HTTPS): calendários ICS, releases do GitHub, autoconfig
   httpGet: (url: string) => call<string>('http_get_text', { url }),
+  httpRequest: (method: string, url: string, headers?: Record<string, string>, body?: string) => call<{ status: number; body: string }>('http_request', { method, url, headers: headers ?? null, body: body ?? null }),
 
   // Backup, bloqueio e sistema
   backupExport: (path: string, password: string | null) => call<void>('backup_export', { path, password }),

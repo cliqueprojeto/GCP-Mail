@@ -10,6 +10,12 @@ export interface DesignSettings {
   textColor: string;
   linkColor: string;
   preheader: string;
+  headingColor?: string;
+  fontSize?: number; // tamanho base do texto
+  buttonBg?: string; // estilo padrão de botões novos
+  buttonColor?: string;
+  buttonRadius?: number;
+  radius?: number; // arredondamento do contêiner
 }
 
 export type SocialNetwork = 'instagram' | 'facebook' | 'linkedin' | 'youtube' | 'x' | 'tiktok' | 'whatsapp' | 'site';
@@ -18,7 +24,14 @@ export interface BlockBase {
   id: string;
   padding?: number;
   background?: string;
+  font?: string; // pilha de fonte própria do bloco (sobrepõe a global)
 }
+
+export interface MenuItem { label: string; url: string }
+export interface ProductItem { image: string; name: string; price: string; oldPrice?: string; buttonLabel: string; url: string }
+export interface PlanItem { name: string; price: string; period: string; audience: string; pain: string; features: string[]; buttonLabel: string; url: string; highlight?: boolean }
+export interface IconItem { kind: 'emoji' | 'icon'; value: string; dataUrl?: string; color?: string; title: string; text: string }
+export type ShapeKind = 'circle' | 'rounded' | 'pill' | 'square';
 
 export type Block = BlockBase & (
   | { type: 'heading'; text: string; level: 1 | 2 | 3; align: Align; color?: string; size?: number }
@@ -36,13 +49,20 @@ export type Block = BlockBase & (
   | { type: 'html'; html: string }
   | { type: 'footer'; company: string; address: string; reason: string; unsubscribeLabel: string; color?: string; size?: number }
   | { type: 'event'; title: string; date: string; time: string; place: string; buttonLabel: string; buttonUrl: string; accent: string }
+  | { type: 'menu'; items: MenuItem[]; align: Align; color?: string; size?: number; separator: string; bold?: boolean }
+  | { type: 'shape'; shape: ShapeKind; text: string; bg: string; color: string; size: number; align: Align; href?: string }
+  | { type: 'table'; headers: string[]; rows: string[][]; colAlign: Align[]; headerBg: string; headerColor: string; stripe?: string; border: string; totals: { label: string; value: string }[]; totalBg?: string; size?: number }
+  | { type: 'products'; items: ProductItem[]; perRow: 1 | 2 | 3; buttonBg: string; buttonColor: string; border: string; priceColor?: string }
+  | { type: 'plans'; items: PlanItem[]; accent: string; border: string; audienceLabel: string; painLabel: string; featuresLabel: string }
+  | { type: 'survey'; question: string; mode: 'stars' | 'options' | 'nps'; options: string[]; target: string; accent: string; align: Align; lowLabel?: string; highLabel?: string }
+  | { type: 'icons'; items: IconItem[]; perRow: 1 | 2 | 3 | 4; size: number; align: Align; layout: 'grid' | 'list'; titleColor?: string }
 );
 
 export type BlockType = Block['type'];
 
 export interface Row {
   id: string;
-  columns: 1 | 2 | 3;
+  columns: number; // 1 a 5
   ratios: number[]; // ex.: [50,50], [33,67]
   background?: string;
   padding: number;
@@ -57,6 +77,7 @@ export interface EmailDesign {
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
+/** Mantido por compatibilidade; o construtor usa EMAIL_FONTS de src/lib/fonts.ts. */
 export const FONTS = [
   { label: 'Inter / Helvetica', value: "Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" },
   { label: 'Arial', value: 'Arial, Helvetica, sans-serif' },
@@ -75,6 +96,12 @@ export function defaultSettings(): DesignSettings {
     textColor: '#2b2640',
     linkColor: '#5e3feb',
     preheader: '',
+    headingColor: '#1d1838',
+    fontSize: 15,
+    buttonBg: '#5e3feb',
+    buttonColor: '#ffffff',
+    buttonRadius: 8,
+    radius: 12,
   };
 }
 
@@ -108,12 +135,58 @@ export function newBlock(type: BlockType): Block {
     case 'html': return { id, type, html: '<p style="margin:0">HTML personalizado</p>' };
     case 'footer': return { id, type, company: 'Gestão Cultural Pro', address: 'Belo Horizonte · MG · Brasil', reason: 'Você recebe este e-mail porque se inscreveu em nossa lista.', unsubscribeLabel: 'Descadastrar', color: '#8a84a3', size: 12 };
     case 'event': return { id, type, title: 'Estreia: Nome do espetáculo', date: '12 de dezembro', time: '20h', place: 'Teatro Municipal · Centro', buttonLabel: 'Garantir ingresso', buttonUrl: 'https://', accent: '#5e3feb' };
+    case 'menu': return { id, type, align: 'center', separator: '·', size: 14, bold: true, items: [{ label: 'Início', url: 'https://' }, { label: 'Agenda', url: 'https://' }, { label: 'Projetos', url: 'https://' }, { label: 'Contato', url: 'https://' }] };
+    case 'shape': return { id, type, shape: 'circle', text: '01', bg: '#5e3feb', color: '#ffffff', size: 72, align: 'center' };
+    case 'table': return { id, type, headers: ['Item', 'Qtd', 'Vl. unitário', 'Subtotal'], colAlign: ['left', 'center', 'right', 'right'], rows: [['Serviço de produção', '1', 'R$ 2.500,00', 'R$ 2.500,00'], ['Locação de equipamentos', '2', 'R$ 600,00', 'R$ 1.200,00'], ['Divulgação', '1', 'R$ 800,00', 'R$ 800,00']], headerBg: '#1d1838', headerColor: '#ffffff', stripe: '#f6f4fe', border: '#e4e0f2', totals: [{ label: 'Total geral', value: 'R$ 4.500,00' }], totalBg: '#efeaff', size: 14 };
+    case 'products': return { id, type, perRow: 2, buttonBg: '#5e3feb', buttonColor: '#ffffff', border: '#ece8fb', priceColor: '#5e3feb', items: [
+      { image: placeholderImage(600, 420, 'Produto 1'), name: 'Produto em destaque', price: 'R$ 89,90', oldPrice: 'R$ 119,90', buttonLabel: 'Comprar', url: 'https://' },
+      { image: placeholderImage(600, 420, 'Produto 2', '#ffe3f1', '#d6336c'), name: 'Outro produto', price: 'R$ 49,90', buttonLabel: 'Comprar', url: 'https://' }] };
+    case 'plans': return { id, type, accent: '#5e3feb', border: '#e4e0f2', audienceLabel: 'Para quem é', painLabel: 'Resolve a dor de', featuresLabel: 'Recursos inclusos', items: [
+      { name: 'Essencial', price: 'R$ 97', period: '/mês', audience: 'Quem está começando', pain: 'Falta de organização', features: ['Recurso 1', 'Recurso 2', 'Suporte por e-mail'], buttonLabel: 'Quero este', url: 'https://' },
+      { name: 'Profissional', price: 'R$ 197', period: '/mês', audience: 'Equipes em crescimento', pain: 'Retrabalho e atrasos', features: ['Tudo do Essencial', 'Relatórios', 'Suporte prioritário'], buttonLabel: 'Quero este', url: 'https://', highlight: true }] };
+    case 'survey': return { id, type, question: 'Como você avalia nossa última ação?', mode: 'stars', options: ['Ótimo', 'Bom', 'Regular', 'Ruim'], target: 'mailto:contato@seudominio.com.br', accent: '#f59f00', align: 'center', lowLabel: 'Nada provável', highLabel: 'Muito provável' };
+    case 'icons': return { id, type, perRow: 3, size: 40, align: 'center', layout: 'grid', items: [
+      { kind: 'emoji', value: '🎭', title: 'Espetáculos', text: 'Programação para todas as idades.' },
+      { kind: 'emoji', value: '🎓', title: 'Formação', text: 'Oficinas gratuitas e certificadas.' },
+      { kind: 'emoji', value: '🤝', title: 'Parcerias', text: 'Empresas que acreditam na cultura.' }] };
   }
 }
 
-export function newRow(columns: 1 | 2 | 3 = 1, blocks?: Block[][]): Row {
-  const ratios = columns === 1 ? [100] : columns === 2 ? [50, 50] : [33.33, 33.33, 33.34];
-  return { id: uid(), columns, ratios, padding: 16, cells: blocks ?? Array.from({ length: columns }, () => []) };
+/** Proporções iguais que somam 100. */
+export function evenRatios(columns: number): number[] {
+  const base = Math.floor((100 / columns) * 100) / 100;
+  const r = Array.from({ length: columns }, () => base);
+  r[columns - 1] = Math.round((100 - base * (columns - 1)) * 100) / 100;
+  return r;
+}
+
+/** Converte "1:2:1" em porcentagens. */
+export function ratiosFromSpec(spec: number[]): number[] {
+  const total = spec.reduce((a, b) => a + b, 0);
+  const r = spec.map((x) => Math.round((x / total) * 10000) / 100);
+  r[r.length - 1] = Math.round((100 - r.slice(0, -1).reduce((a, b) => a + b, 0)) * 100) / 100;
+  return r;
+}
+
+export function newRow(columns = 1, blocks?: Block[][], ratios?: number[]): Row {
+  const cols = Math.max(1, Math.min(5, Math.round(columns)));
+  return { id: uid(), columns: cols, ratios: ratios ?? evenRatios(cols), padding: 16, cells: blocks ?? Array.from({ length: cols }, () => []) };
+}
+
+/** Estruturas da aba Layouts (1 a 5 colunas). */
+export const LAYOUT_SPECS: { key: string; label: string; spec: number[] }[] = [
+  [1], [1, 1], [1, 1, 1], [1, 1, 1, 1], [1, 2], [2, 1], [1, 1, 2], [2, 1, 1], [1, 2, 1], [1, 3], [3, 1], [3, 2], [2, 3], [1, 4], [4, 1],
+  [1, 1, 3], [3, 1, 1], [2, 1, 1, 1], [1, 1, 1, 2], [1, 1, 1, 1, 1],
+].map((spec) => ({ key: spec.join('-'), label: spec.length === 1 ? '1' : spec.every((x) => x === 1) ? String(spec.length) : spec.join(':'), spec }));
+
+/** Normaliza designs antigos (garante proporções coerentes com o número de colunas). */
+export function normalizeDesign(d: EmailDesign): EmailDesign {
+  d.settings = { ...defaultSettings(), headingColor: d.settings?.textColor, ...d.settings };
+  for (const r of d.rows) {
+    r.columns = r.cells.length || 1;
+    if (!r.ratios || r.ratios.length !== r.columns) r.ratios = evenRatios(r.columns);
+  }
+  return d;
 }
 
 export function cloneDesign(d: EmailDesign): EmailDesign {

@@ -180,6 +180,28 @@ pub async fn http_get_text(url: String) -> R<String> {
     http::get_text(&url).await
 }
 
+#[derive(serde::Serialize)]
+pub struct HttpResponse {
+    pub status: u16,
+    pub body: String,
+}
+
+/// Requisição HTTP com método, cabeçalhos e corpo (HTTPS; http só para localhost).
+#[tauri::command]
+pub async fn http_request(state: State<'_, AppState>, method: String, url: String, headers: Option<std::collections::HashMap<String, String>>, body: Option<String>) -> R<HttpResponse> {
+    // O segredo do rastreamento nunca passa pela interface: o marcador é trocado aqui pelo valor do cofre.
+    const MARK: &str = "{{secret:tracking}}";
+    let mut headers = headers.unwrap_or_default();
+    if headers.values().any(|v| v.contains(MARK)) {
+        let secret = state.core.secrets.get("tracking:secret").ok_or("Segredo do rastreamento ausente")?;
+        for v in headers.values_mut() {
+            *v = v.replace(MARK, &secret);
+        }
+    }
+    let (status, body) = http::request(&method, &url, &headers, body).await?;
+    Ok(HttpResponse { status, body })
+}
+
 #[tauri::command]
 pub fn backup_export(state: State<'_, AppState>, path: String, password: Option<String>) -> R<()> {
     backup::export(&state.core.db, &state.core.secrets, &path, password.as_deref().filter(|p| !p.is_empty()))

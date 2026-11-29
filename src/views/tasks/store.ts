@@ -1,0 +1,163 @@
+import { create } from 'zustand';
+import { api, isTauri } from '../../lib/api';
+import type { MessageSummary } from '../../lib/types';
+import { useApp } from '../../store/app';
+import { translate } from '../../i18n';
+
+export interface TaskList { id: string; kind: 'list'; name: string; order: number }
+export interface Task {
+  id: string;
+  kind: 'task';
+  listId: string;
+  title: string;
+  notes?: string;
+  due?: string | null; // ISO com data e hora
+  remind?: boolean;
+  notifiedAt?: string | null;
+  starred?: boolean;
+  done?: boolean;
+  doneAt?: string | null;
+  parentId?: string | null;
+  order: number;
+  createdAt: string;
+  sourceMessageId?: string;
+  sourceSubject?: string;
+}
+
+const DEFAULT_LIST: TaskList = { id: 'list-default', kind: 'list', name: '', order: 0 };
+const newId = (p: string) => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+
+interface State {
+  loaded: boolean;
+  lists: TaskList[];
+  tasks: Task[];
+  listId: string;
+  load: () => Promise<void>;
+  setList: (id: string) => void;
+  addList: (name: string) => Promise<TaskList>;
+  renameList: (id: string, name: string) => Promise<void>;
+  deleteList: (id: string) => Promise<void>;
+  add: (p: Partial<Task> & { title: string }) => Promise<Task>;
+  update: (id: string, p: Partial<Task>) => Promise<void>;
+  remove: (ids: string[]) => Promise<Task[]>;
+  restore: (tasks: Task[]) => Promise<void>;
+  reorder: (listId: string, orderedIds: string[]) => Promise<void>;
+}
+
+export const useTasks = create<State>((set, get) => ({
+  loaded: false,
+  lists: [],
+  tasks: [],
+  listId: DEFAULT_LIST.id,
+  load: async () => {
+    if (get().loaded) return;
+    const docs = await api.list<(Task | TaskList) & { id: string }>('tasks').catch(() => []);
+    let lists = docs.filter((d): d is TaskList => d.kind === 'list').sort((a, b) => a.order - b.order);
+    if (!lists.length) { lists = [DEFAULT_LIST]; await api.put('tasks', DEFAULT_LIST).catch(() => {}); }
+    const tasks = docs.filter((d): d is Task => d.kind === 'task');
+    set({ loaded: true, lists, tasks, listId: lists.some((l) => l.id === get().listId) ? get().listId : lists[0].id });
+  },
+  setList: (listId) => set({ listId }),
+  addList: async (name) => {
+    const l: TaskList = { id: newId('list'), kind: 'list', name, order: get().lists.length };
+    await api.put('tasks', l);
+    set({ lists: [...get().lists, l], listId: l.id });
+    return l;
+  },
+  renameList: async (id, name) => {
+    const lists = get().lists.map((l) => (l.id === id ? { ...l, name } : l));
+    const l = lists.find((x) => x.id === id);
+    if (l) await api.put('tasks', l);
+    set({ lists });
+  },
+  deleteList: async (id) => {
+    if (id === DEFAULT_LIST.id) return;
+    const gone = get().tasks.filter((t) => t.listId === id);
+    await Promise.all([api.remove('tasks', id), ...gone.map((t) => api.remove('tasks', t.id))]);
+    set({ lists: get().lists.filter((l) => l.id !== id), tasks: get().tasks.filter((t) => t.listId !== id), listId: DEFAULT_LIST.id });
+  },
+  add: async (p) => {
+    const listId = p.listId ?? get().listId;
+    const siblings = get().tasks.filter((t) => t.listId === listId && (t.parentId ?? null) === (p.parentId ?? null));
+    const task: Task = { kind: 'task', listId, order: siblings.length ? Math.min(...siblings.map((s) => s.order)) - 1 : 0, createdAt: new Date().toISOString(), ...p, id: newId('task') };
+    await api.put('tasks', task);
+    set({ tasks: [...get().tasks, task] });
+    return task;
+  },
+  update: async (id, p) => {
+    const tasks = get().tasks.map((t) => (t.id === id ? { ...t, ...p } : t));
+    const t = tasks.find((x) => x.id === id);
+    if (t) await api.put('tasks', t);
+    set({ tasks });
+  },
+  remove: async (ids) => {
+    const all = new Set(ids);
+    // inclui subtarefas
+    for (const t of get().tasks) if (t.parentId && all.has(t.parentId)) all.add(t.id);
+    const gone = get().tasks.filter((t) => all.has(t.id));
+    await Promise.all(gone.map((t) => api.remove('tasks', t.id)));
+    set({ tasks: get().tasks.filter((t) => !all.has(t.id)) });
+    return gone;
+  },
+  restore: async (tasks) => {
+    await Promise.all(tasks.map((t) => api.put('tasks', t)));
+    set({ tasks: [...get().tasks.filter((t) => !tasks.some((x) => x.id === t.id)), ...tasks] });
+  },
+  reorder: async (listId, orderedIds) => {
+    const pos = new Map(orderedIds.map((id, i) => [id, i]));
+    const tasks = get().tasks.map((t) => (t.listId === listId && pos.has(t.id) ? { ...t, order: pos.get(t.id)! } : t));
+    set({ tasks });
+    await Promise.all(tasks.filter((t) => pos.has(t.id)).map((t) => api.put('tasks', t)));
+  },
+}));
+
+const tr = (k: string, v?: Record<string, string | number>) => translate(useApp.getState().lang, k, v);
+
+/** Cria uma tarefa a partir de um e-mail (assunto como título, remetente e trecho nos detalhes). */
+export async function createTaskFromMessage(m: MessageSummary): Promise<Task> {
+  await useTasks.getState().load();
+  const task = await useTasks.getState().add({
+    title: m.subject || '(sem assunto)',
+    notes: `${m.from.name ? `${m.from.name} ` : ''}<${m.from.email}>\n${m.snippet ?? ''}`.trim(),
+    sourceMessageId: m.id,
+    sourceSubject: m.subject,
+  });
+  useApp.getState().toast(tr('tk.created', { s: task.title }), 'success');
+  return task;
+}
+
+async function notify(title: string, body: string) {
+  try {
+    if (isTauri) {
+      const n = await import('@tauri-apps/plugin-notification');
+      let ok = await n.isPermissionGranted();
+      if (!ok) ok = (await n.requestPermission()) === 'granted';
+      if (ok) n.sendNotification({ title, body });
+    } else if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification(title, { body });
+    }
+  } catch { /* sem notificações */ }
+}
+
+let remindersStarted = false;
+/** Verifica a cada 30 s os prazos com lembrete e avisa uma única vez (toast + notificação do sistema). */
+export function startTaskReminders() {
+  if (remindersStarted) return;
+  remindersStarted = true;
+  const tick = async () => {
+    await useTasks.getState().load();
+    const now = Date.now();
+    for (const t of useTasks.getState().tasks) {
+      if (t.done || !t.remind || !t.due || t.notifiedAt) continue;
+      const at = new Date(t.due).getTime();
+      if (at <= now && now - at < 12 * 3600_000) {
+        await useTasks.getState().update(t.id, { notifiedAt: new Date().toISOString() });
+        const msg = tr('tk.reminder', { s: t.title });
+        useApp.getState().toast(msg, 'info');
+        void notify('GCP-Mail', msg);
+      }
+    }
+  };
+  void tick();
+  setInterval(() => void tick(), 30_000);
+}

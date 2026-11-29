@@ -49,3 +49,41 @@ pub async fn get_text(url: &str) -> Result<String, String> {
     }
     Ok(String::from_utf8_lossy(&buf).to_string())
 }
+
+/// Requisição genérica (GET/POST/DELETE/PUT/PATCH) usada pelo rastreamento de campanhas.
+/// Retorna (status, corpo) sem tratar status de erro como falha.
+pub async fn request(method: &str, url: &str, headers: &std::collections::HashMap<String, String>, body: Option<String>) -> Result<(u16, String), String> {
+    check_url(url, true)?;
+    let m = match method.to_ascii_uppercase().as_str() {
+        "GET" => reqwest::Method::GET,
+        "POST" => reqwest::Method::POST,
+        "DELETE" => reqwest::Method::DELETE,
+        "PUT" => reqwest::Method::PUT,
+        "PATCH" => reqwest::Method::PATCH,
+        other => return Err(format!("Método não permitido: {other}")),
+    };
+    let mut req = client(15)?.request(m, url);
+    for (k, v) in headers {
+        let lk = k.to_ascii_lowercase();
+        if lk == "host" || lk == "content-length" {
+            continue;
+        }
+        req = req.header(k, v);
+    }
+    if let Some(b) = body {
+        if b.len() > MAX {
+            return Err("Corpo maior que 5 MB".into());
+        }
+        req = req.body(b);
+    }
+    let mut resp = req.send().await.map_err(|e| e.to_string())?;
+    let status = resp.status().as_u16();
+    let mut buf: Vec<u8> = vec![];
+    while let Some(chunk) = resp.chunk().await.map_err(|e| e.to_string())? {
+        buf.extend_from_slice(&chunk);
+        if buf.len() > MAX {
+            return Err("Resposta maior que 5 MB".into());
+        }
+    }
+    Ok((status, String::from_utf8_lossy(&buf).to_string()))
+}

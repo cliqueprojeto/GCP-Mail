@@ -1,0 +1,15 @@
+{
+  "name": "gcp-mail-tracking",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Servidor de rastreamento gratuito do GCP-Mail (aberturas, cliques e descadastro) para Cloudflare Workers + D1",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "migrate": "wrangler d1 migrations apply DB --remote"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

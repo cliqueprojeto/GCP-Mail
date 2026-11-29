@@ -1,0 +1,52 @@
+import { useEffect } from 'react';
+import { LayoutGrid } from 'lucide-react';
+import '../../i18n/webapps';
+import { useT } from '../../i18n';
+import { useContextMenu } from '../../ui/ContextMenu';
+import { appById, useWebApps } from './store';
+import { WebAppIcon } from './WebAppIcon';
+import './webapps.css';
+
+/**
+ * Barra fina com WebApps fixados (estilo Opera). Renderiza nada quando desativada nas preferências.
+ * `side` define a borda; `onManage` abre a tela de WebApps.
+ */
+export function WebAppsDock({ onManage }: { onManage?: () => void }) {
+  const t = useT();
+  const { cfg, loaded, load } = useWebApps();
+  const ctx = useContextMenu();
+  useEffect(() => { void load(); }, [load]);
+  // Ações compartilhadas com a tela de WebApps (import tardio evita ciclo)
+  if (!loaded || !cfg.showDock) return null;
+  const apps = cfg.pinned.map((id) => appById(cfg, id)).filter((a): a is NonNullable<typeof a> => !!a);
+  return (
+    <nav className={`wa-dock wa-dock-${cfg.dockSide}`} aria-label={t('wa.title')}>
+      {apps.map((a) => (
+        <button key={a.id} className="wa-dock-btn" title={a.name} aria-label={a.name}
+          onClick={() => void import('./store').then((m) => m.openWebApp(a))}
+          onContextMenu={(e) => ctx.open(e, dockItems(a))}>
+          <WebAppIcon app={a} size={30} />
+        </button>
+      ))}
+      <span className="grow" />
+      {onManage && <button className="wa-dock-btn wa-dock-manage" title={t('wa.manage')} aria-label={t('wa.manage')} onClick={onManage}><LayoutGrid size={18} /></button>}
+      {ctx.element}
+    </nav>
+  );
+
+  function dockItems(a: NonNullable<ReturnType<typeof appById>>) {
+    const pinned = cfg.pinned;
+    const i = pinned.indexOf(a.id);
+    const save = useWebApps.getState().save;
+    const move = (d: number) => { const l = [...pinned]; const j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; void save({ pinned: l }); };
+    return [
+      { label: t('wa.open'), onClick: () => void import('./store').then((m) => m.openWebApp(a)) },
+      { label: t('wa.openBrowser'), onClick: () => void import('./store').then((m) => m.openInBrowser(a)) },
+      { divider: true },
+      { label: t('wa.moveUp'), disabled: i <= 0, onClick: () => move(-1) },
+      { label: t('wa.moveDown'), disabled: i >= pinned.length - 1, onClick: () => move(1) },
+      { label: t('wa.unpin'), danger: true, onClick: () => void save({ pinned: pinned.filter((x) => x !== a.id) }) },
+      ...(onManage ? [{ divider: true }, { label: t('wa.manage'), onClick: onManage }] : []),
+    ];
+  }
+}

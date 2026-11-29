@@ -96,6 +96,7 @@ pub fn run() {
             commands::lock_enabled,
             commands::lock_verify,
             commands::open_url,
+            commands::http_request,
             commands::file_write_text,
             commands::file_read_text,
         ])

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
@@ -7,10 +8,10 @@ import TaskItem from '@tiptap/extension-task-item';
 import Placeholder from '@tiptap/extension-placeholder';
 import TextAlign from '@tiptap/extension-text-align';
 import Highlight from '@tiptap/extension-highlight';
-import { Color, TextStyle } from '@tiptap/extension-text-style';
+import { Color, FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-style';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import {
-  CalendarClock, ChevronDown, ChevronUp, Clock, Eye, File as FileIcon, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Forward,
+  AppWindow, PanelTop, CalendarClock, ChevronDown, ChevronUp, Clock, Eye, File as FileIcon, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Forward,
   Mail, Maximize2, Minimize2, Minus, Monitor, PenLine, Reply, ReplyAll, Send, Smartphone, Sparkles, Trash2, TriangleExclamationPoint, Upload, X,
 } from 'lucide-react';
 import { useApp, type ComposerInit } from '../../store/app';
@@ -36,6 +37,9 @@ import {
   type AiResultState,
 } from './dialogs';
 import { applySignature, fileToBase64, imageForEmail, loadSignatures, signatureFor } from './signature';
+import { FilePreview } from '../../ui/FilePreview';
+import { ImageChoiceDialog, rememberedImageChoice, setRememberedImageChoice, type ImageChoice } from './ImageChoice';
+import { EDGES, useComposerWindow } from './useComposerWindow';
 import './compose.css';
 
 type T = (k: string, v?: Record<string, string | number>) => string;
@@ -178,6 +182,10 @@ function ComposerInner({ init }: { init: ComposerInit }) {
   const [aiBusy, setAiBusy] = useState(false);
   const [suggestions, setSuggestions] = useState<Recipient[]>([]);
   const [ready, setReady] = useState(false);
+  const [imgAsk, setImgAsk] = useState<File[] | null>(null);
+  const [previewAtt, setPreviewAtt] = useState<LocalAttachment | null>(null);
+  const cw = useComposerWindow(init.mode !== 'new');
+  const routeFilesRef = useRef<(files: File[]) => void>(() => {});
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [loadingFwd, setLoadingFwd] = useState(false);
@@ -200,7 +208,7 @@ function ComposerInner({ init }: { init: ComposerInit }) {
       Placeholder.configure({ placeholder: () => translate(useApp.getState().lang, 'editor.placeholder') }),
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       Highlight.configure({ multicolor: true }),
-      TextStyle, Color,
+      TextStyle, Color, FontFamily, FontSize,
       Table.configure({ resizable: false }), TableRow, TableHeader, TableCell,
       Callout, Columns, Column, EmailButton, Poll, Meeting, RawHtml, SignatureNode, Quoted,
       SlashCommand, MentionCommand,
@@ -214,14 +222,14 @@ function ComposerInner({ init }: { init: ComposerInit }) {
         if (!files.length) return false;
         event.preventDefault();
         setDragOver(false);
-        void addFiles(files);
+        routeFilesRef.current(files);
         return true;
       },
       handlePaste: (_view, event) => {
-        const files = Array.from(event.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
+        const files = Array.from(event.clipboardData?.files ?? []);
         if (!files.length) return false;
         event.preventDefault();
-        for (const f of files) void imageForEmail(f).then((src) => editorRef.current?.chain().focus().setImage({ src }).run());
+        routeFilesRef.current(files);
         return true;
       },
     },
@@ -395,6 +403,35 @@ function ComposerInner({ init }: { init: ComposerInit }) {
   };
   const totalSize = attachments.reduce((s, a) => s + a.size, 0);
 
+  // ---------- imagens: incorporar no corpo ou anexar (pergunta, com opção de lembrar)
+  const insertInline = async (files: File[]) => {
+    for (const f of files) {
+      try {
+        const src = await imageForEmail(f);
+        editorRef.current?.chain().focus().setImage({ src, alt: f.name }).run();
+      } catch { toast(t('sig.badImage'), 'error'); }
+    }
+  };
+  const applyImageChoice = (files: File[], choice: ImageChoice) => {
+    if (choice === 'inline') void insertInline(files); else void addFiles(files);
+  };
+  const handleImages = (files: File[]) => {
+    if (!files.length) return;
+    const pref = rememberedImageChoice();
+    if (pref) {
+      applyImageChoice(files, pref);
+      toast(t(pref === 'inline' ? 'editor.img.appliedInline' : 'editor.img.appliedAttach'), 'info', { label: t('editor.img.askAgain'), run: () => setRememberedImageChoice(null) });
+    } else setImgAsk(files);
+  };
+  /** Imagens perguntam (corpo ou anexo); os demais arquivos são sempre anexados. */
+  const routeFiles = (files: File[]) => {
+    const images = files.filter((f) => /^image\/(png|jpe?g|gif|webp|bmp)$/i.test(f.type));
+    const others = files.filter((f) => !images.includes(f));
+    if (others.length) void addFiles(others);
+    handleImages(images);
+  };
+  routeFilesRef.current = routeFiles;
+
   // ---------- IA
   const aiFail = (e: unknown) => {
     const msg = e instanceof Error ? e.message : String(e);
@@ -492,6 +529,8 @@ function ComposerInner({ init }: { init: ComposerInit }) {
       case 'emoji': setDialog({ kind: 'emoji' }); break;
       case 'signature': insertSignature(editor); break;
       case 'template': setDialog({ kind: 'template' }); break;
+      case 'divider': editor.chain().focus().setHorizontalRule().run(); break;
+      case 'table': editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(); break;
       case 'slash': {
         const { from } = editor.state.selection;
         const before = from > 1 ? editor.state.doc.textBetween(from - 1, from) : '';
@@ -648,17 +687,29 @@ function ComposerInner({ init }: { init: ComposerInit }) {
     );
   }
 
-  return (
-    <>
-      {win === 'max' && <div className="cmp-scrim" onClick={() => setWin('normal')} />}
-      <section className={`composer ${win === 'max' ? 'is-max' : ''} ${dragOver ? 'is-drag' : ''}`} role="dialog" aria-label={t(`editor.mode.${mode}`)} onKeyDown={onKeyDown}
+  const inlineNow = cw.inline && win !== 'max';
+  const floating = !inlineNow && win === 'normal' && !cw.mobile;
+  const floatStyle: React.CSSProperties | undefined = floating ? { left: cw.rect.x, top: cw.rect.y, width: cw.rect.w, height: cw.rect.h } : undefined;
+  const isReply = mode !== 'new';
+  const layoutToggle = isReply && !cw.mobile ? (
+    <IconButton size="sm" className="cmp-layout-btn"
+      label={cw.layout === 'inline' ? t('editor.layout.window') : t('editor.layout.inline')}
+      icon={cw.layout === 'inline' ? <AppWindow size={15} /> : <PanelTop size={15} />}
+      onClick={() => { cw.setLayout(cw.layout === 'inline' ? 'window' : 'inline'); if (win === 'max') setWin('normal'); }} />
+  ) : null;
+
+  const sectionEl = (
+      <section className={`composer ${win === 'max' ? 'is-max' : ''} ${inlineNow ? 'is-inline' : ''} ${floating ? 'is-float' : ''} ${cw.moving ? 'is-moving' : ''} ${dragOver ? 'is-drag' : ''}`} role="dialog" aria-label={t(`editor.mode.${mode}`)} onKeyDown={onKeyDown}
+        style={floatStyle}
         onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragOver(true); } }}
         onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(false); }}
-        onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); setDragOver(false); void addFiles(Array.from(e.dataTransfer.files)); } }}>
-        <header className="cmp-head">
+        onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); setDragOver(false); routeFiles(Array.from(e.dataTransfer.files)); } }}>
+        {floating && EDGES.map((edge) => <span key={edge} className={`cmp-resize cmp-resize-${edge}`} onPointerDown={cw.onResizePointerDown(edge)} aria-hidden />)}
+        <header className={`cmp-head ${floating ? 'is-draggable' : ''}`} onPointerDown={floating ? cw.onHeaderPointerDown : undefined} onDoubleClick={floating ? (e) => { if (!(e.target as HTMLElement).closest('button')) setWin('max'); } : undefined} title={floating ? t('editor.dragToMove') : undefined}>
           <span className="cmp-head-icon">{modeIcon}</span>
           <span className="cmp-head-title ellipsis">{title}</span>
           {savedAt && <span className="cmp-saved">{t('editor.savedDraft')}</span>}
+          {layoutToggle}
           <IconButton size="sm" label={t('editor.minimize')} icon={<Minus size={16} />} onClick={() => setWin('min')} className="cmp-hide-mobile" />
           <IconButton size="sm" label={win === 'max' ? t('editor.restore') : t('editor.maximize')} icon={win === 'max' ? <Minimize2 size={15} /> : <Maximize2 size={15} />} onClick={() => setWin(win === 'max' ? 'normal' : 'max')} className="cmp-hide-mobile" />
           <IconButton size="sm" label={t('editor.close')} icon={<X size={17} />} onClick={requestClose} />
@@ -715,9 +766,11 @@ function ComposerInner({ init }: { init: ComposerInit }) {
         {(attachments.length > 0 || loadingFwd) && (
           <div className="cmp-attachments">
             {attachments.map((a) => (
-              <span key={a.id} className="att-chip" title={a.filename}>
-                <span className="att-icon">{mimeIcon(a.mime)}</span>
-                <span className="att-name ellipsis">{a.filename}</span>
+              <span key={a.id} className="att-chip" title={`${a.filename} · ${t('editor.att.preview')}`}>
+                <button type="button" className="att-open" onClick={() => setPreviewAtt(a)} aria-label={`${t('editor.att.preview')}: ${a.filename}`}>
+                  <span className="att-icon">{mimeIcon(a.mime)}</span>
+                  <span className="att-name ellipsis">{a.filename}</span>
+                </button>
                 <span className="att-size">{fmtSize(a.size)}</span>
                 <button type="button" aria-label={t('common.delete')} onClick={() => setAttachments(attachments.filter((x) => x.id !== a.id))}><X size={13} /></button>
               </span>
@@ -746,13 +799,21 @@ function ComposerInner({ init }: { init: ComposerInit }) {
           <IconButton label={t('editor.discard')} icon={<Trash2 size={17} />} onClick={() => void discard()} />
         </footer>
 
-        <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={async (e) => {
+        <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden onChange={(e) => {
           const files = Array.from(e.target.files ?? []);
           e.target.value = '';
-          for (const f of files) { const src = await imageForEmail(f); editor?.chain().focus().setImage({ src, alt: f.name }).run(); }
+          handleImages(files);
         }} />
-        <input ref={fileInput} type="file" multiple hidden onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ''; void addFiles(files); }} />
+        <input ref={fileInput} type="file" multiple hidden onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ''; routeFiles(files); }} />
       </section>
+  );
+
+  return (
+    <>
+      {win === 'max' && <div className="cmp-scrim" onClick={() => setWin('normal')} />}
+      {inlineNow && cw.slot ? createPortal(sectionEl, cw.slot) : sectionEl}
+      {imgAsk && <ImageChoiceDialog files={imgAsk} onClose={() => setImgAsk(null)} onChoose={(c, remember) => { if (remember) setRememberedImageChoice(c); applyImageChoice(imgAsk, c); setImgAsk(null); }} />}
+      {previewAtt && <FilePreview name={previewAtt.filename} mime={previewAtt.mime} dataBase64={previewAtt.data} onClose={() => setPreviewAtt(null)} />}
       <SlashMenu />
       <MentionMenu />
 

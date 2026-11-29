@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckSquare, Layers, Link2, Paperclip, Plus, Search, Square, Star, X } from 'lucide-react';
+import { CheckSquare, Eye, Layers, Link2, Paperclip, Plus, Search, Square, Star, X } from 'lucide-react';
 import { api } from '../../lib/api';
 import type { MessageSummary } from '../../lib/types';
 import { useApp } from '../../store/app';
@@ -9,6 +9,7 @@ import { Button, Input, Select, Spinner } from '../../ui';
 import { LIcon } from '../../ui/LIcon';
 import { ProviderIcon } from '../../ui/ProviderIcon';
 import { groupMembers, useNeuro } from './store';
+import { useQuickLook } from './QuickLook';
 
 export function SearchPanel({ onLink, onGroup, onAdded }: { onLink: (msgs: MessageSummary[]) => void; onGroup: (msgs: MessageSummary[]) => void; onAdded: (nodeIds: string[]) => void }) {
   const t = useT();
@@ -74,8 +75,23 @@ export function SearchPanel({ onLink, onGroup, onAdded }: { onLink: (msgs: Messa
     useApp.getState().toast(t('neuro.added', { n: selMsgs.length }), 'success');
   };
 
+  // Prévia rápida: Espaço abre os selecionados (ou o último clicado/realçado)
+  const hover = useRef<number | null>(null);
+  const preview = (from?: number) => {
+    const ql = useQuickLook.getState();
+    if (from == null && sel.length) { ql.open(sel); return; }
+    const i = from ?? hover.current ?? last.current ?? 0;
+    if (results.length) ql.open(results.map((m) => m.id), i);
+  };
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== ' ' || (e.target as HTMLElement).closest('input, textarea, select')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    preview();
+  };
+
   return (
-    <div className="nm-search">
+    <div className="nm-search" tabIndex={-1} onKeyDown={onKeyDown}>
       <div className="nm-panel-head">
         <h3><Search size={16} /> {t('neuro.searchTitle')}</h3>
       </div>
@@ -102,10 +118,12 @@ export function SearchPanel({ onLink, onGroup, onAdded }: { onLink: (msgs: Messa
           const on = sel.includes(m.id);
           const acc = accounts.find((a) => a.id === m.accountId);
           return (
-            <div key={m.id} role="option" aria-selected={on} className={`nm-result ${on ? 'is-on' : ''}`} onClick={(e) => toggle(i, e)}
+            <div key={m.id} role="option" aria-selected={on} className={`nm-result ${on ? 'is-on' : ''}`} onClick={(e) => { toggle(i, e); (e.currentTarget.closest('.nm-search') as HTMLElement | null)?.focus({ preventScroll: true }); }}
+              onMouseEnter={() => { hover.current = i; }}
               onDoubleClick={() => { void addMails([m]).then((n) => onAdded(n.map((x) => x.id))); }}>
               <span className="nm-check">{on ? <CheckSquare size={17} /> : <Square size={17} />}</span>
               <span className="nm-kind" style={{ ['--kind' as string]: k.color }}><LIcon name={k.icon} size={16} /></span>
+              <button className="nm-eye" title={t('neuro.preview')} aria-label={t('neuro.preview')} onClick={(e) => { e.stopPropagation(); preview(i); }}><Eye size={15} /></button>
               <span className="nm-result-main">
                 <span className="nm-result-top">
                   <strong className={`ellipsis ${m.seen ? '' : 'is-unread'}`}>{m.from.name || m.from.email}</strong>

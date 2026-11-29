@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChartGantt, Download, Eye, Filter, Layers, Lightbulb, Link2, Maximize, Minus, Network, Orbit, PanelLeft, PanelRight, Pencil, Pin, PinOff,
-  Plus, Search, Sparkles, Trash2, Waypoints, ExternalLink, Palette as PaletteIcon, X,
+  Plus, Search, Sparkles, Trash2, Waypoints, ExternalLink, Palette as PaletteIcon, X, Eraser, Unlink,
 } from 'lucide-react';
 import '../../i18n/neuro';
 import './neuro.css';
@@ -18,6 +18,8 @@ import { DetailsPanel } from './DetailsPanel';
 import { GroupDialog, LinkDialog, PromptDialog, type GroupRequest, type LinkRequest } from './dialogs';
 import { EDGE_TYPES, NODE_COLORS, groupMembers, useNeuro, type GroupBy } from './store';
 import { exportMap } from './export';
+import { QuickLook, useQuickLook } from './QuickLook';
+import { api as neuroApi } from '../../lib/api';
 
 export default function NeuroView() {
   const t = useT();
@@ -33,6 +35,9 @@ export default function NeuroView() {
   const [panel, setPanel] = useState<'search' | 'details' | null>(null); // folhas no celular
   const [showSearch, setShowSearch] = useState(true);
   const [showDetails, setShowDetails] = useState(true);
+  const [confirmClean, setConfirmClean] = useState<null | 'edges' | 'selEdges' | 'map'>(null);
+  const [leftW, setLeftW] = usePanelWidth('gcp-neuro-left', 330, 240, 560);
+  const [rightW, setRightW] = usePanelWidth('gcp-neuro-right', 330, 260, 620);
 
   useEffect(() => { void st.load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
   useEffect(() => { if (st.loaded) void st.loadPool(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [refreshTick]);
@@ -124,13 +129,69 @@ export default function NeuroView() {
     setGroupReq({ msgs, absorb: s.selected.filter((id) => s.nodes.find((n) => n.id === id)?.kind === 'mail') });
   };
 
+  /** Ids de mensagens correspondentes a nós selecionados (e-mails reais ou membros virtuais de grupos). */
+  const mailIdsOf = (sel: string[]) => {
+    const s = useNeuro.getState();
+    const out: string[] = [];
+    for (const id of sel) {
+      if (id.startsWith('v:')) out.push(id.split(':').slice(2).join(':'));
+      else { const n = s.nodes.find((x) => x.id === id); if (n?.kind === 'mail') out.push(n.ref); }
+    }
+    return out;
+  };
+
+  /** Remoção em lote com desfazer. */
+  const cleanUp = async (what: 'edges' | 'selEdges' | 'map') => {
+    const s = useNeuro.getState();
+    const sel = new Set(s.selected);
+    const edges = what === 'selEdges' ? s.edges.filter((e) => sel.has(e.source) || sel.has(e.target)) : s.edges;
+    const nodes = what === 'map' ? s.nodes : [];
+    const groups = what === 'map' ? s.groups : [];
+    const total = edges.length + nodes.length;
+    if (!total) { useApp.getState().toast(t('neuro.nothingToClear')); return; }
+    const gone = new Set(edges.map((e) => e.id));
+    await Promise.all([
+      ...edges.map((e) => neuroApi.remove('neuroEdges', e.id)),
+      ...nodes.map((n) => neuroApi.remove('neuroNodes', n.id)),
+      ...groups.map((g) => neuroApi.remove('neuroGroups', g.id)),
+    ]);
+    s.set({
+      edges: s.edges.filter((e) => !gone.has(e.id)),
+      nodes: what === 'map' ? [] : s.nodes,
+      groups: what === 'map' ? [] : s.groups,
+      selected: what === 'map' ? [] : s.selected,
+      selectedEdge: null,
+      layoutTick: s.layoutTick + 1,
+    });
+    useApp.getState().toast(t('neuro.cleared', { n: total }), 'success', {
+      label: t('common.undo'),
+      run: () => void (async () => {
+        await Promise.all([
+          ...edges.map((e) => neuroApi.put('neuroEdges', e)),
+          ...nodes.map((n) => neuroApi.put('neuroNodes', n)),
+          ...groups.map((g) => neuroApi.put('neuroGroups', g)),
+        ]);
+        const cur = useNeuro.getState();
+        cur.set({
+          edges: [...cur.edges, ...edges.filter((e) => !cur.edges.some((x) => x.id === e.id))],
+          nodes: [...cur.nodes, ...nodes.filter((n) => !cur.nodes.some((x) => x.id === n.id))],
+          groups: [...cur.groups, ...groups.filter((g) => !cur.groups.some((x) => x.id === g.id))],
+          layoutTick: cur.layoutTick + 1,
+        });
+      })(),
+    });
+  };
+
   // Teclado
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
       if (el?.closest('input, textarea, select, [contenteditable="true"]') || document.querySelector('.modal')) return;
       const s = useNeuro.getState();
-      if (e.key === 'Escape') { s.set({ linkFrom: null }); s.select([]); setCtx(null); }
+      if (e.key === ' ' && !e.ctrlKey && !e.metaKey) {
+        const ids = mailIdsOf(s.selected);
+        if (ids.length) { e.preventDefault(); useQuickLook.getState().open(ids); }
+      } else if (e.key === 'Escape') { s.set({ linkFrom: null }); s.select([]); setCtx(null); }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && (s.selected.length || s.selectedEdge)) {
         e.preventDefault();
         if (s.selectedEdge) void s.removeEdge(s.selectedEdge);
@@ -241,8 +302,10 @@ export default function NeuroView() {
   if (!st.loaded) return <div className="boot"><Spinner /></div>;
 
   return (
-    <div className={`nm ${showSearch ? '' : 'no-search'} ${showDetails ? '' : 'no-details'} ${panel ? `sheet-${panel}` : ''}`}>
+    <div className={`nm ${showSearch ? '' : 'no-search'} ${showDetails ? '' : 'no-details'} ${panel ? `sheet-${panel}` : ''}`}
+      style={{ ['--nm-left' as string]: `${leftW}px`, ['--nm-right' as string]: `${rightW}px` }}>
       <aside className="nm-left">
+        <Resizer side="left" width={leftW} onChange={setLeftW} title={t('neuro.resizeHint')} />
         <SearchPanel
           onLink={(msgs) => setLinkReq({ nodeIds: [], msgs })}
           onGroup={(msgs) => setGroupReq({ msgs })}
@@ -285,6 +348,12 @@ export default function NeuroView() {
               icon: <span className="nm-legend-line" style={{ background: edgeColor(ty, pal) }} />,
               onClick: () => st.set({ hiddenTypes: st.hiddenTypes.includes(ty) ? st.hiddenTypes.filter((x) => x !== ty) : [...st.hiddenTypes, ty] }),
             }))} />
+          <Menu align="right" width={290} trigger={(open) => <IconButton label={t('neuro.clean')} icon={<Eraser size={18} />} onClick={open} className="bordered" />} items={[
+            { label: t('neuro.clearSelEdges'), icon: <Unlink size={15} />, onClick: () => setConfirmClean('selEdges') },
+            { label: t('neuro.clearEdges'), icon: <Unlink size={15} />, danger: true, onClick: () => setConfirmClean('edges') },
+            { divider: true, label: '' },
+            { label: t('neuro.clearMap'), icon: <Trash2 size={15} />, danger: true, onClick: () => setConfirmClean('map') },
+          ]} />
           <Menu align="right" width={190} trigger={(open) => <IconButton label={t('neuro.exportPng')} icon={<Download size={18} />} onClick={open} className="bordered" />} items={[
             { label: t('neuro.exportPng'), icon: <Download size={15} />, onClick: () => void exportMap('png', currentMap ? mapName(currentMap) : 'neuro-mails') },
             { label: t('neuro.exportSvg'), icon: <Download size={15} />, onClick: () => void exportMap('svg', currentMap ? mapName(currentMap) : 'neuro-mails') },
@@ -321,6 +390,8 @@ export default function NeuroView() {
           )}
 
           {(hasSel || panel === 'details') && showDetails && (
+                <>
+                <Resizer side="right" width={rightW} onChange={setRightW} title={t('neuro.resizeHint')} />
                 <aside className="nm-right">
             <div className="nm-panel-head nm-mobile-only">
               <h3>{t('neuro.details')}</h3>
@@ -330,6 +401,7 @@ export default function NeuroView() {
               onEditGroup={(gid) => { const g = st.groups.find((x) => x.id === gid); if (g) setGroupReq({ msgs: groupMembers(g, [...st.pool.values()]), edit: g }); }}
               onRename={renameTopic} />
           </aside>
+                </>
               )}
 
           <div className="nm-zoom">
@@ -363,6 +435,7 @@ export default function NeuroView() {
       {panel === 'search' && <button className="nm-sheet-close nm-mobile-only" aria-label={t('common.close')} onClick={() => setPanel(null)}><X size={16} /></button>}
 
       {ctx && ctxNode && <ContextMenu x={ctx.x} y={ctx.y} onClose={() => setCtx(null)} items={[
+        ...(ctxNode.kind === 'mail' ? [{ label: t('neuro.preview'), icon: <Eye size={15} />, run: () => useQuickLook.getState().open(mailIdsOf(st.selected.includes(ctxNode.id) ? st.selected : [ctxNode.id])) }] : []),
         ...(ctxNode.kind !== 'topic' ? [{ label: t('neuro.open'), icon: <ExternalLink size={15} />, run: () => onOpenNode(ctxNode.id) }] : [{ label: t('neuro.rename'), icon: <Pencil size={15} />, run: () => renameTopic(ctxNode.id) }]),
         { label: t('neuro.linkFrom'), icon: <Link2 size={15} />, run: () => st.set({ linkFrom: ctxNode.id }) },
         ...(st.selected.length > 1 ? [{ label: t('neuro.linkSelected'), icon: <Waypoints size={15} />, run: linkSelected }] : []),
@@ -375,6 +448,7 @@ export default function NeuroView() {
         setCtx(null);
       }} />}
       {ctx && !ctxNode && ctx.id.startsWith('v:') && <ContextMenu x={ctx.x} y={ctx.y} onClose={() => setCtx(null)} items={[
+        { label: t('neuro.preview'), icon: <Eye size={15} />, run: () => useQuickLook.getState().open(mailIdsOf([ctx.id])) },
         { label: t('neuro.open'), icon: <ExternalLink size={15} />, run: () => onOpenNode(ctx.id) },
         { label: t('neuro.addMember'), icon: <Plus size={15} />, run: () => { const m = st.pool.get(ctx.id.split(':').slice(2).join(':')); if (m) void st.addMails([m]); } },
         { label: t('neuro.linkFrom'), icon: <Link2 size={15} />, run: () => st.set({ linkFrom: ctx.id }) },
@@ -383,6 +457,13 @@ export default function NeuroView() {
       {linkReq && <LinkDialog req={linkReq} onClose={() => setLinkReq(null)} onDone={(ids) => { setLinkReq(null); setPanel(null); if (ids.length === 1) st.select([], ids[0]); setTimeout(() => canvasControls.fit(), 600); }} />}
       {groupReq && <GroupDialog req={groupReq} onClose={() => { setGroupReq(null); setPanel(null); }} />}
       {prompt && <PromptDialog title={prompt.title} label={prompt.label} initial={prompt.initial} onClose={() => setPrompt(null)} onSubmit={prompt.submit} />}
+      <QuickLook onOpenMail={openMail} />
+      <Modal open={!!confirmClean} onClose={() => setConfirmClean(null)} title={confirmClean === 'map' ? t('neuro.clearMap') : confirmClean === 'selEdges' ? t('neuro.clearSelEdges') : t('neuro.clearEdges')} icon={<Eraser size={20} />} width={460}
+        footer={<><Button variant="ghost" onClick={() => setConfirmClean(null)}>{t('common.cancel')}</Button><Button variant="danger" onClick={() => { const w = confirmClean!; setConfirmClean(null); void cleanUp(w); }}>{t('common.delete')}</Button></>}>
+        <p>{confirmClean === 'map' ? t('neuro.confirmClearMap', { n: st.nodes.length })
+          : confirmClean === 'selEdges' ? t('neuro.confirmClearSel', { n: st.edges.filter((e) => st.selected.includes(e.source) || st.selected.includes(e.target)).length })
+          : t('neuro.confirmClearEdges', { n: st.edges.length })}</p>
+      </Modal>
       <Modal open={confirmDelete} onClose={() => setConfirmDelete(false)} title={t('neuro.deleteMap')} icon={<Trash2 size={20} />} width={440}
         footer={<><Button variant="ghost" onClick={() => setConfirmDelete(false)}>{t('common.cancel')}</Button><Button variant="danger" onClick={() => { setConfirmDelete(false); void st.deleteMap(); }}>{t('common.delete')}</Button></>}>
         <p>{t('neuro.deleteMapConfirm', { name: currentMap ? mapName(currentMap) : '' })}</p>
@@ -414,5 +495,33 @@ function ContextMenu({ x, y, items, onClose, colors }: { x: number; y: number; o
         </div>
       </>}
     </div>
+  );
+}
+
+/** Largura de painel persistida (localStorage, com tolerância a falhas). */
+function usePanelWidth(key: string, def: number, min: number, max: number): [number, (w: number) => void] {
+  const [w, setW] = useState(() => {
+    try { const v = Number(localStorage.getItem(key)); return v >= min && v <= max ? v : def; } catch { return def; }
+  });
+  const set = useCallback((v: number) => {
+    const c = v <= 0 ? def : Math.round(Math.max(min, Math.min(max, v)));
+    setW(c);
+    try { localStorage.setItem(key, String(c)); } catch { /* sem armazenamento */ }
+  }, [key, def, min, max]);
+  return [w, set];
+}
+
+/** Alça para arrastar a borda interna de um painel. Duplo clique restaura a largura padrão. */
+function Resizer({ side, width, onChange, title }: { side: 'left' | 'right'; width: number; onChange: (w: number) => void; title: string }) {
+  const start = useRef<{ x: number; w: number } | null>(null);
+  const [drag, setDrag] = useState(false);
+  return (
+    <div className={`nm-resizer nm-resizer-${side} ${drag ? 'is-drag' : ''}`} role="separator" aria-orientation="vertical" title={title}
+      onPointerDown={(e) => { e.preventDefault(); (e.target as HTMLElement).setPointerCapture(e.pointerId); start.current = { x: e.clientX, w: width }; setDrag(true); }}
+      onPointerMove={(e) => { if (!start.current) return; const dx = e.clientX - start.current.x; onChange(start.current.w + (side === 'left' ? dx : -dx)); }}
+      onPointerUp={() => { start.current = null; setDrag(false); }}
+      onDoubleClick={() => onChange(0)}
+      onKeyDown={(e) => { if (e.key === 'ArrowLeft') onChange(width + (side === 'left' ? -20 : 20)); if (e.key === 'ArrowRight') onChange(width + (side === 'left' ? 20 : -20)); }}
+      tabIndex={0} />
   );
 }

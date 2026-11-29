@@ -2,12 +2,13 @@ import type { Editor } from '@tiptap/react';
 import { useEditorState } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import {
-  AlignCenter, AlignLeft, AlignRight, Bold, Ellipsis, Highlighter, Image as ImageIcon, Italic, LayoutTemplate, Link as LinkIcon, List, ListChecks,
+  AlignJustify, SeparatorHorizontal, Table2, AlignCenter, AlignLeft, AlignRight, Bold, Ellipsis, Highlighter, Image as ImageIcon, Italic, LayoutTemplate, Link as LinkIcon, List, ListChecks,
   ListOrdered, Paperclip, Palette, Quote, Redo2, RemoveFormatting, Signature, Slash, Sparkles, Strikethrough, Underline as UnderlineIcon, Undo2,
 } from 'lucide-react';
 import { useT } from '../../i18n';
 import { Menu, type MenuItem } from '../../ui';
 import { FaceSlightlySmiling } from 'lucide-react';
+import { FontFamilyPicker, FontSizePicker } from './FontPicker';
 
 export const TEXT_COLORS = ['#e03131', '#f76707', '#2f9e44', '#1c7ed6', '#7950f2', '#d6336c', '#0c8599'];
 
@@ -18,7 +19,7 @@ export const AI_ACTIONS = [
 ];
 export const aiActionLabelKey = (a: string) => (a.startsWith('tone:') ? `ai.tone.${a.slice(5)}` : a.startsWith('translate:') ? `ai.translate.${a.slice(10)}` : `ai.${a}`);
 
-export type ToolAction = 'link' | 'image' | 'attach' | 'emoji' | 'signature' | 'template' | 'slash';
+export type ToolAction = 'link' | 'image' | 'attach' | 'emoji' | 'signature' | 'template' | 'slash' | 'divider' | 'table';
 
 function Btn({ active, label, onClick, children, className = '' }: { active?: boolean; label: string; onClick: () => void; children: React.ReactNode; className?: string }) {
   return (
@@ -48,19 +49,20 @@ function ColorMenu({ editor, kind }: { editor: Editor; kind: 'color' | 'highligh
   );
 }
 
-export function Toolbar({ editor, onTool, onAi }: { editor: Editor; onTool: (a: ToolAction) => void; onAi: (action: string) => void }) {
+export function Toolbar({ editor, onTool, onAi, variant = 'full' }: { editor: Editor; onTool: (a: ToolAction) => void; onAi?: (action: string) => void; variant?: 'full' | 'signature' }) {
+  const sig = variant === 'signature';
   const t = useT();
   const st = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
       bold: e.isActive('bold'), italic: e.isActive('italic'), underline: e.isActive('underline'), strike: e.isActive('strike'),
       link: e.isActive('link'), bullet: e.isActive('bulletList'), ordered: e.isActive('orderedList'), task: e.isActive('taskList'),
-      quote: e.isActive('blockquote'), left: e.isActive({ textAlign: 'left' }), center: e.isActive({ textAlign: 'center' }), right: e.isActive({ textAlign: 'right' }),
+      quote: e.isActive('blockquote'), left: e.isActive({ textAlign: 'left' }), center: e.isActive({ textAlign: 'center' }), right: e.isActive({ textAlign: 'right' }), justify: e.isActive({ textAlign: 'justify' }),
       canUndo: e.can().undo(), canRedo: e.can().redo(),
     }),
   });
   const c = () => editor.chain().focus();
-  const aiItems: MenuItem[] = AI_ACTIONS.map((a) => ({ label: t(aiActionLabelKey(a)), icon: <Sparkles size={15} />, onClick: () => onAi(a) }));
+  const aiItems: MenuItem[] = AI_ACTIONS.map((a) => ({ label: t(aiActionLabelKey(a)), icon: <Sparkles size={15} />, onClick: () => onAi?.(a) }));
   const moreItems: MenuItem[] = [
     { label: t('editor.tb.strike'), icon: <Strikethrough size={15} />, onClick: () => c().toggleStrike().run() },
     { label: t('editor.tb.quote'), icon: <Quote size={15} />, onClick: () => c().toggleBlockquote().run() },
@@ -68,6 +70,9 @@ export function Toolbar({ editor, onTool, onAi }: { editor: Editor; onTool: (a: 
     { label: t('editor.tb.alignLeft'), icon: <AlignLeft size={15} />, onClick: () => c().setTextAlign('left').run() },
     { label: t('editor.tb.alignCenter'), icon: <AlignCenter size={15} />, onClick: () => c().setTextAlign('center').run() },
     { label: t('editor.tb.alignRight'), icon: <AlignRight size={15} />, onClick: () => c().setTextAlign('right').run() },
+    { label: t('editor.tb.alignJustify'), icon: <AlignJustify size={15} />, onClick: () => c().setTextAlign('justify').run() },
+    { label: t('editor.tb.divider'), icon: <SeparatorHorizontal size={15} />, onClick: () => onTool('divider') },
+    { label: t('editor.tb.table'), icon: <Table2 size={15} />, onClick: () => onTool('table') },
     { divider: true, label: '' },
     { label: t('editor.tb.commands'), icon: <Slash size={15} />, onClick: () => onTool('slash') },
     { label: t('editor.tb.image'), icon: <ImageIcon size={15} />, onClick: () => onTool('image') },
@@ -76,11 +81,14 @@ export function Toolbar({ editor, onTool, onAi }: { editor: Editor; onTool: (a: 
     { label: t('editor.tb.signature'), icon: <Signature size={15} />, onClick: () => onTool('signature') },
     { label: t('editor.tb.template'), icon: <LayoutTemplate size={15} />, onClick: () => onTool('template') },
     { label: t('editor.tb.clear'), icon: <RemoveFormatting size={15} />, onClick: () => c().unsetAllMarks().clearNodes().run() },
-  ];
+  ].filter((it) => !sig || !['editor.tb.commands', 'editor.tb.attach', 'editor.tb.signature', 'editor.tb.template', 'editor.tb.task', 'editor.tb.quote'].some((k) => it.label === t(k)));
   return (
-    <div className="cmp-toolbar" role="toolbar">
+    <div className={`cmp-toolbar ${sig ? 'is-sig' : ''}`} role="toolbar">
       <Btn label={t('editor.tb.undo')} onClick={() => c().undo().run()} className={st.canUndo ? '' : 'is-disabled'}><Undo2 size={16} /></Btn>
       <Btn label={t('editor.tb.redo')} onClick={() => c().redo().run()} className={`tb-secondary ${st.canRedo ? '' : 'is-disabled'}`}><Redo2 size={16} /></Btn>
+      <span className="tb-sep" />
+      <FontFamilyPicker editor={editor} />
+      <FontSizePicker editor={editor} />
       <span className="tb-sep" />
       <Btn label={t('editor.tb.bold')} active={st.bold} onClick={() => c().toggleBold().run()}><Bold size={16} /></Btn>
       <Btn label={t('editor.tb.italic')} active={st.italic} onClick={() => c().toggleItalic().run()}><Italic size={16} /></Btn>
@@ -91,24 +99,29 @@ export function Toolbar({ editor, onTool, onAi }: { editor: Editor; onTool: (a: 
       <span className="tb-sep" />
       <Btn label={t('editor.tb.bullet')} active={st.bullet} onClick={() => c().toggleBulletList().run()}><List size={16} /></Btn>
       <Btn label={t('editor.tb.ordered')} active={st.ordered} onClick={() => c().toggleOrderedList().run()}><ListOrdered size={16} /></Btn>
-      <Btn label={t('editor.tb.task')} active={st.task} onClick={() => c().toggleTaskList().run()} className="tb-secondary"><ListChecks size={16} /></Btn>
-      <Btn label={t('editor.tb.quote')} active={st.quote} onClick={() => c().toggleBlockquote().run()} className="tb-secondary"><Quote size={16} /></Btn>
+      {!sig && <Btn label={t('editor.tb.task')} active={st.task} onClick={() => c().toggleTaskList().run()} className="tb-secondary"><ListChecks size={16} /></Btn>}
+      {!sig && <Btn label={t('editor.tb.quote')} active={st.quote} onClick={() => c().toggleBlockquote().run()} className="tb-secondary"><Quote size={16} /></Btn>}
       <span className="tb-sep tb-secondary" />
       <Btn label={t('editor.tb.alignLeft')} active={st.left} onClick={() => c().setTextAlign('left').run()} className="tb-tertiary"><AlignLeft size={16} /></Btn>
       <Btn label={t('editor.tb.alignCenter')} active={st.center} onClick={() => c().setTextAlign('center').run()} className="tb-tertiary"><AlignCenter size={16} /></Btn>
       <Btn label={t('editor.tb.alignRight')} active={st.right} onClick={() => c().setTextAlign('right').run()} className="tb-tertiary"><AlignRight size={16} /></Btn>
+      <Btn label={t('editor.tb.alignJustify')} active={st.justify} onClick={() => c().setTextAlign('justify').run()} className="tb-tertiary"><AlignJustify size={16} /></Btn>
       <span className="tb-sep tb-tertiary" />
       <Btn label={t('editor.tb.link')} active={st.link} onClick={() => onTool('link')}><LinkIcon size={16} /></Btn>
       <Btn label={t('editor.tb.image')} onClick={() => onTool('image')} className="tb-narrow"><ImageIcon size={16} /></Btn>
-      <Btn label={t('editor.tb.attach')} onClick={() => onTool('attach')} className="tb-narrow"><Paperclip size={16} /></Btn>
+      {!sig && <Btn label={t('editor.tb.attach')} onClick={() => onTool('attach')} className="tb-narrow"><Paperclip size={16} /></Btn>}
       <Btn label={t('editor.tb.emoji')} onClick={() => onTool('emoji')} className="tb-secondary"><FaceSlightlySmiling size={16} /></Btn>
-      <Btn label={t('editor.tb.signature')} onClick={() => onTool('signature')} className="tb-tertiary"><Signature size={16} /></Btn>
-      <Btn label={t('editor.tb.template')} onClick={() => onTool('template')} className="tb-tertiary"><LayoutTemplate size={16} /></Btn>
-      <Btn label={t('editor.tb.commands')} onClick={() => onTool('slash')} className="tb-narrow"><Slash size={16} /></Btn>
+      <Btn label={t('editor.tb.divider')} onClick={() => onTool('divider')} className="tb-tertiary"><SeparatorHorizontal size={16} /></Btn>
+      <Btn label={t('editor.tb.table')} onClick={() => onTool('table')} className="tb-tertiary"><Table2 size={16} /></Btn>
+      {!sig && <Btn label={t('editor.tb.signature')} onClick={() => onTool('signature')} className="tb-tertiary"><Signature size={16} /></Btn>}
+      {!sig && <Btn label={t('editor.tb.template')} onClick={() => onTool('template')} className="tb-tertiary"><LayoutTemplate size={16} /></Btn>}
+      {!sig && <Btn label={t('editor.tb.commands')} onClick={() => onTool('slash')} className="tb-narrow"><Slash size={16} /></Btn>}
       <span className="grow" />
-      <Menu align="right" width={230} items={aiItems} trigger={(open) => (
-        <button type="button" className="tb-ai" onMouseDown={(e) => e.preventDefault()} onClick={open} title={t('editor.adjustAi')}><Sparkles size={15} /><span>{t('editor.tb.ai')}</span></button>
-      )} />
+      {!sig && onAi && (
+        <Menu align="right" width={230} items={aiItems} trigger={(open) => (
+          <button type="button" className="tb-ai" onMouseDown={(e) => e.preventDefault()} onClick={open} title={t('editor.adjustAi')}><Sparkles size={15} /><span>{t('editor.tb.ai')}</span></button>
+        )} />
+      )}
       <span className="tb-more">
         <Menu align="right" width={230} items={moreItems} trigger={(open) => <Btn label={t('editor.tb.more')} onClick={open}><Ellipsis size={16} /></Btn>} />
       </span>

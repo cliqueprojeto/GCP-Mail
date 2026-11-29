@@ -3,6 +3,7 @@
 import DOMPurify from 'dompurify';
 import { htmlToText } from './ai';
 import type { OutgoingAttachment, Signature } from './types';
+import { EMAIL_FONTS, googleFontsLink } from './fonts';
 
 export const FONT = "-apple-system, 'Segoe UI', Roboto, Inter, Helvetica, Arial, sans-serif";
 const TEXT = '#1f1f24';
@@ -238,6 +239,8 @@ export function buildEmail(editorHtml: string, opts: BuildOptions = {}): BuiltEm
       if (tag === 'table' && el.getAttribute('role') === 'presentation') return;
       if ((tag === 'td') && el.closest('table[role="presentation"]')) return;
       if (tag === 'p' && el.closest('li')) { addStyle(el, 'margin:0'); return; }
+      // assinatura: linhas sem espaço extra entre parágrafos
+      if (tag === 'p' && el.closest('.gcp-signature')) { addStyle(el, `margin:0;font-family:${FONT};font-size:14px;line-height:1.45;color:${MUTED}`); return; }
       if (tag === 'a' && el.getAttribute('style')?.includes('display:')) return;
       addStyle(el, style);
     });
@@ -277,8 +280,14 @@ export function buildEmail(editorHtml: string, opts: BuildOptions = {}): BuiltEm
   }
 
   const body = headerLogo + root.innerHTML;
-  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><style>@media (max-width:600px){.gcp-col{display:block!important;width:100%!important;padding:0 0 12px 0!important}}${extraCss}</style></head>`
+  const fontsLink = googleFontsLink(webFontsIn(body));
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light">${fontsLink}<style>@media (max-width:600px){.gcp-col{display:block!important;width:100%!important;padding:0 0 12px 0!important}}${extraCss}</style></head>`
     + `<body style="margin:0;padding:0;background:#ffffff"><div style="max-width:640px;padding:8px 4px;font-family:${FONT};font-size:15px;line-height:1.6;color:${TEXT}">${body}</div></body></html>`;
   const text = htmlToText(body.replace(/<img[^>]*>/g, ''));
   return { html, text, attachments };
+}
+
+/** Fontes web (Google Fonts) usadas no HTML, aceitando aspas simples, duplas ou &quot;. */
+export function webFontsIn(html: string) {
+  return EMAIL_FONTS.filter((f) => f.google && [`'${f.name}'`, `"${f.name}"`, `&quot;${f.name}&quot;`, `font-family: ${f.name},`, `font-family:${f.name},`].some((k) => html.includes(k)));
 }

@@ -1,0 +1,23 @@
+{
+  // GCP-Mail · servidor de rastreamento gratuito (Cloudflare Workers + D1)
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gcp-mail-tracking",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gcp_mail_tracking",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Limpeza diária de eventos com mais de 180 dias (gatilhos agendados são gratuitos)
+  "triggers": { "crons": ["17 3 * * *"] },
+  "vars": {
+    "RETENTION_DAYS": "180",
+    "MAX_EVENTS_PER_DAY": "20000",
+    "MAX_CAMPAIGNS_PER_DAY": "50",
+    "MAX_REGISTRATIONS_PER_DAY": "2000"
+  }
+}
