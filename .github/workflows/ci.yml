@@ -35,3 +35,44 @@ jobs:
       - name: Testes do núcleo (IMAP/SMTP/POP3 com TLS local)
         working-directory: src-tauri
         run: cargo test --all-targets
+
+  # APK de teste: instale no celular antes de publicar (Actions → CI → Artifacts → GCP-Mail-android-teste).
+  android:
+    runs-on: ubuntu-22.04
+    env:
+      GCP_MAIL_GOOGLE_CLIENT_ID: ${{ secrets.GCP_MAIL_GOOGLE_CLIENT_ID }}
+      GCP_MAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.GCP_MAIL_GOOGLE_CLIENT_SECRET }}
+      GCP_MAIL_MICROSOFT_CLIENT_ID: ${{ secrets.GCP_MAIL_MICROSOFT_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+      - name: NDK
+        run: sdkmanager "ndk;27.0.12077973" "platforms;android-34" "build-tools;34.0.0"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Compilar APK
+        env:
+          NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/27.0.12077973
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: bash packaging/android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GCP-Mail-android-teste
+          path: GCP-Mail.apk
+          retention-days: 7
