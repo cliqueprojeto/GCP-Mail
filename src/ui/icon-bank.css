@@ -1,0 +1,29 @@
+.ib { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.ib-tabs { align-self: flex-start; }
+.ib-tabs button { display: inline-flex; gap: 6px; align-items: center; }
+.ib-search { position: relative; display: flex; align-items: center; }
+.ib-search svg { position: absolute; left: 11px; color: var(--muted); }
+.ib-search .input { padding-left: 34px; height: 36px; font-size: 13px; }
+.ib-cats { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.ib-cats button { flex: none; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 99px; padding: 3px 10px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.ib-cats button.is-active { background: var(--accent-soft); color: var(--accent-soft-text); border-color: transparent; }
+.ib-icon-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.ib-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-right: 2px; }
+.ib-label:not(:first-child) { margin-left: 8px; }
+.ib-swatch { width: 20px; height: 20px; border-radius: 6px; border: 1px solid var(--border-strong); cursor: pointer; padding: 0; }
+.ib-swatch.is-active { outline: 2px solid var(--accent-text); outline-offset: 1px; }
+.ib-icon-opts input[type='color'] { width: 28px; height: 24px; padding: 1px; }
+.ib-size { height: 28px; width: auto; padding: 0 8px; font-size: 12px; }
+.ib-count { font-size: 11.5px; }
+.ib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 4px; max-height: 340px; overflow-y: auto; padding: 2px; border-radius: var(--radius-sm); }
+.ib-compact .ib-grid { max-height: 240px; }
+.ib-grid.icon { background: #ffffff; border: 1px solid var(--border); padding: 6px; }
+.ib-grid.icon.light { background: #1d1838; }
+.ib-cell { height: 38px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 8px; background: transparent; cursor: pointer; color: var(--text); }
+.ib-grid.icon .ib-cell { color: #1d1838; }
+.ib-grid.icon .ib-cell:hover { background: #f1effa; border-color: #d6cff5; }
+.ib-grid.icon.light .ib-cell:hover { background: #2d2650; }
+.ib-emoji { font-size: 22px; line-height: 1; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
+.ib-emoji:hover { background: var(--hover); border-color: var(--border); }
+.ib-more { align-self: center; }
+.ib-none, .ib-hint { font-size: 12px; margin: 0; }

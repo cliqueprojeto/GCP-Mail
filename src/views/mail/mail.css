@@ -153,8 +153,8 @@ body.is-resizing { user-select: none; cursor: col-resize; }
 .cat-btn:hover { background: color-mix(in srgb, var(--cat) 20%, var(--surface)); box-shadow: var(--shadow-sm); }
 .cat-btn:active { transform: translateY(1px); }
 .cat-btn.is-active { background: var(--cat); border-color: var(--cat); color: var(--cat-fg, #fff); box-shadow: 0 4px 14px color-mix(in srgb, var(--cat) 35%, transparent); }
-.cat-btn .cat-count { background: color-mix(in srgb, var(--cat) 22%, var(--surface)); color: inherit; }
-.cat-btn.is-active .cat-count { background: rgba(255,255,255,.25); color: inherit; }
+.cat-btn .cat-count { background: var(--surface); color: var(--text); border: 1px solid color-mix(in srgb, var(--cat) 40%, var(--border)); }
+.cat-btn.is-active .cat-count { background: var(--surface); color: var(--text); border-color: transparent; }
 .filter-chip-strong { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); color: var(--accent-text); }
 
 /* Ícone de não lido */

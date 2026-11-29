@@ -1,6 +1,8 @@
 // Campos do painel de propriedades do construtor.
-import { useEffect, useRef } from 'react';
-import { AlignCenter, AlignLeft, AlignRight, Bold, ImageUp, Italic, Link2, Underline } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AlignCenter, AlignLeft, AlignRight, Bold, Check, ChevronDown, ImageUp, Italic, Link2, Search, Smile, Underline } from 'lucide-react';
+import { EMAIL_FONTS, FONT_CATEGORIES, loadPreviewFonts } from '../../lib/fonts';
+import { IconBank } from '../../ui/IconBank';
 import type { Align } from '../../lib/blocks/model';
 import { useT } from '../../i18n';
 import '../../i18n/marketing';
@@ -92,6 +94,16 @@ export function ImageField({ label, value, onChange }: { label: string; value: s
 export function RichField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
+  const [emoji, setEmoji] = useState(false);
+  const saved = useRef<Range | null>(null);
+  const keepSelection = () => { const s = window.getSelection(); if (s && s.rangeCount && ref.current?.contains(s.anchorNode)) saved.current = s.getRangeAt(0).cloneRange(); };
+  const insertEmoji = (ch: string) => {
+    ref.current?.focus();
+    if (saved.current) { const s = window.getSelection(); s?.removeAllRanges(); s?.addRange(saved.current); }
+    document.execCommand('insertText', false, ch);
+    onChange(ref.current?.innerHTML ?? '');
+    setEmoji(false);
+  };
   useEffect(() => { if (ref.current && ref.current.innerHTML !== value && document.activeElement !== ref.current) ref.current.innerHTML = value; }, [value]);
   const cmd = (c: string, v?: string) => { ref.current?.focus(); document.execCommand(c, false, v); onChange(ref.current?.innerHTML ?? ''); };
   return (
@@ -102,12 +114,75 @@ export function RichField({ label, value, onChange }: { label: string; value: st
           <button type="button" aria-label={t('mk.italic')} title={t('mk.italic')} onMouseDown={(e) => { e.preventDefault(); cmd('italic'); }}><Italic size={15} /></button>
           <button type="button" aria-label={t('mk.underline')} title={t('mk.underline')} onMouseDown={(e) => { e.preventDefault(); cmd('underline'); }}><Underline size={15} /></button>
           <button type="button" aria-label={t('mk.link')} title={t('mk.link')} onMouseDown={(e) => { e.preventDefault(); const u = prompt('URL', 'https://'); if (u) cmd('createLink', u); }}><Link2 size={15} /></button>
+          <button type="button" aria-label={t('mk.insertEmoji')} title={t('mk.insertEmoji')} className={emoji ? 'is-on' : ''} onMouseDown={(e) => { e.preventDefault(); keepSelection(); setEmoji(!emoji); }}><Smile size={15} /></button>
           <span className="mk-rich-tags">
             {['{{primeiro_nome}}', '{{nome}}', '{{empresa}}'].map((tag) => <button type="button" key={tag} onMouseDown={(e) => { e.preventDefault(); cmd('insertText', tag); }}>{tag}</button>)}
           </span>
         </div>
-        <div ref={ref} className="mk-rich-area" contentEditable suppressContentEditableWarning onInput={() => onChange(ref.current?.innerHTML ?? '')} />
+        {emoji && <div className="mk-rich-emoji"><IconBank mode="emoji" compact onPick={(pk) => insertEmoji(pk.value)} /></div>}
+        <div ref={ref} className="mk-rich-area" contentEditable suppressContentEditableWarning onKeyUp={keepSelection} onMouseUp={keepSelection} onInput={() => onChange(ref.current?.innerHTML ?? '')} />
       </div>
+    </Prop>
+  );
+}
+
+/** Seletor de fontes para e-mail, agrupado por categoria e com prévia de cada fonte. */
+export function FontField({ label, value, onChange, allowInherit }: { label: string; value: string | undefined; onChange: (v: string | undefined) => void; allowInherit?: boolean }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { loadPreviewFonts(); }, []);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
+  const current = EMAIL_FONTS.find((f) => f.stack === value) ?? (value ? EMAIL_FONTS.find((f) => value.includes(f.name)) : undefined);
+  const list = useMemo(() => EMAIL_FONTS.filter((f) => !q || f.name.toLowerCase().includes(q.toLowerCase())), [q]);
+  return (
+    <Prop label={label}>
+      <div className="mk-font" ref={ref}>
+        <button type="button" className="input mk-font-btn" onClick={() => setOpen(!open)} style={{ fontFamily: value }} aria-expanded={open}>
+          <span className="grow ellipsis">{current?.name ?? (value ? value.split(',')[0].replace(/'/g, '') : t('mk.fontInherit'))}</span>
+          <ChevronDown size={15} />
+        </button>
+        {open && (
+          <div className="mk-font-pop">
+            <div className="mk-font-search"><Search size={14} /><input className="input" autoFocus value={q} placeholder={t('mk.searchFont')} onChange={(e) => setQ(e.target.value)} /></div>
+            <div className="mk-font-list">
+              {allowInherit && <button type="button" className={`mk-font-opt ${!value ? 'is-active' : ''}`} onClick={() => { onChange(undefined); setOpen(false); }}><span className="grow">{t('mk.fontInherit')}</span>{!value && <Check size={14} />}</button>}
+              {FONT_CATEGORIES.map((c) => {
+                const items = list.filter((f) => f.category === c.id);
+                if (!items.length) return null;
+                return (
+                  <div key={c.id}>
+                    <div className="mk-font-cat">{t(`mk.fontCat.${c.id}`)}</div>
+                    {items.map((f) => (
+                      <button key={f.id} type="button" className={`mk-font-opt ${current?.id === f.id ? 'is-active' : ''}`} onClick={() => { onChange(f.stack); setOpen(false); }}>
+                        <span className="grow" style={{ fontFamily: f.stack }}>{f.name}</span>
+                        {f.google ? <small>Web</small> : <small>{t('mk.fontSafe')}</small>}
+                        {current?.id === f.id && <Check size={14} />}
+                      </button>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+            <p className="mk-font-note">{t('mk.fontNote')}</p>
+          </div>
+        )}
+      </div>
+    </Prop>
+  );
+}
+
+/** Lista de linhas (um item por linha) editável em textarea. */
+export function LinesField({ label, value, onChange, placeholder }: { label: string; value: string[]; onChange: (v: string[]) => void; placeholder?: string }) {
+  return (
+    <Prop label={label}>
+      <textarea className="input textarea mk-textarea" value={value.join('\n')} placeholder={placeholder} onChange={(e) => onChange(e.target.value.split('\n'))} onBlur={(e) => onChange(e.target.value.split('\n').map((x) => x.trim()).filter(Boolean))} />
     </Prop>
   );
 }

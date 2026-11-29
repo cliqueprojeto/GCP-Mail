@@ -51,10 +51,10 @@ export const useTasks = create<State>((set, get) => ({
   listId: DEFAULT_LIST.id,
   load: async () => {
     if (get().loaded) return;
-    const docs = await api.list<(Task | TaskList) & { id: string }>('tasks').catch(() => []);
-    let lists = docs.filter((d): d is TaskList => d.kind === 'list').sort((a, b) => a.order - b.order);
+    const docs = (await api.list<{ id: string; kind?: string }>('tasks').catch(() => [])) as unknown as (Task | TaskList)[];
+    let lists = (docs.filter((d) => d.kind === 'list') as TaskList[]).sort((a, b) => a.order - b.order);
     if (!lists.length) { lists = [DEFAULT_LIST]; await api.put('tasks', DEFAULT_LIST).catch(() => {}); }
-    const tasks = docs.filter((d): d is Task => d.kind === 'task');
+    const tasks = docs.filter((d) => d.kind === 'task') as Task[];
     set({ loaded: true, lists, tasks, listId: lists.some((l) => l.id === get().listId) ? get().listId : lists[0].id });
   },
   setList: (listId) => set({ listId }),

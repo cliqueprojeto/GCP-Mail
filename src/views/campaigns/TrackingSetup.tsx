@@ -1,7 +1,7 @@
 // Assistente de rastreamento: Comunitário (sem configurar) · Meu servidor grátis (Cloudflare) · Desligado.
 import { useEffect, useState } from 'react';
 import {
-  CheckCircle2, ChevronDown, Cloud, ExternalLink, Info, Loader2, PowerOff, Radar, Rocket, ShieldCheck, UserPlus, Users, XCircle,
+  CheckCircle2, ChevronDown, Cloud, ExternalLink, Eye, Info, Loader2, MousePointerClick, UserMinus, PowerOff, Radar, Rocket, ShieldCheck, UserPlus, Users, XCircle,
 } from 'lucide-react';
 import { Badge, Button, Input, Modal, Select } from '../../ui';
 import { useT } from '../../i18n';
@@ -89,9 +89,9 @@ export function TrackingSetup({ settings, onClose, onSaved }: { settings: Market
       footer={<><span className="trk-foot-status">{chip}</span><Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={saving} disabled={!trk || (mode === 'custom' && !isValidServerUrl(url))} onClick={() => void save()}>{t('common.save')}</Button></>}>
       <div className="col" style={{ gap: 14 }}>
         <div className="trk-measures">
-          <span><strong>👁️ {t('mk.opens')}</strong> {t('mk.trk.mOpens')}</span>
-          <span><strong>🖱️ {t('mk.clicks')}</strong> {t('mk.trk.mClicks')}</span>
-          <span><strong>✋ {t('mk.kpi.unsubs')}</strong> {t('mk.trk.mUnsub')}</span>
+          <span><Eye size={16} /><strong>{t('mk.opens')}</strong> {t('mk.trk.mOpens')}</span>
+          <span><MousePointerClick size={16} /><strong>{t('mk.clicks')}</strong> {t('mk.trk.mClicks')}</span>
+          <span><UserMinus size={16} /><strong>{t('mk.kpi.unsubs')}</strong> {t('mk.trk.mUnsub')}</span>
         </div>
 
         <div className="trk-options" role="radiogroup">

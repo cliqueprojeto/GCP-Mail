@@ -234,6 +234,7 @@ export type Collection =
   | 'campaignRecipients'
   | 'reminders'
   | 'calendarEvents'
+  | 'syncOutbox'
   | 'webapps'
   | 'tasks';
 
@@ -302,6 +303,8 @@ export interface Contact extends Doc {
   createdAt: string;
   lastContact?: string;
   count?: number; // mensagens trocadas
+  /** cópias deste contato em contas Google/Microsoft conectadas */
+  remoteRefs?: { provider: 'google' | 'microsoft'; accountEmail: string; resourceName: string; etag?: string }[];
 }
 
 export interface SegmentRule {

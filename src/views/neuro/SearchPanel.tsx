@@ -79,7 +79,8 @@ export function SearchPanel({ onLink, onGroup, onAdded }: { onLink: (msgs: Messa
   const hover = useRef<number | null>(null);
   const preview = (from?: number) => {
     const ql = useQuickLook.getState();
-    if (from == null && sel.length) { ql.open(sel); return; }
+    if (from == null && sel.length > 1) { ql.open(sel); return; }
+    if (from == null && sel.length === 1) { const k = results.findIndex((m) => m.id === sel[0]); if (k >= 0) { ql.open(results.map((m) => m.id), k); return; } }
     const i = from ?? hover.current ?? last.current ?? 0;
     if (results.length) ql.open(results.map((m) => m.id), i);
   };

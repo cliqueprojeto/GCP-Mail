@@ -36,6 +36,7 @@ async function campaign(ws: string, sec: string, id: string, links: string[]) {
 }
 
 beforeEach(() => {
+  // esquema também é criado pelo próprio worker; aqui aplicamos a migração para testar os dois caminhos
   const db = new DatabaseSync(':memory:');
   db.exec(readFileSync('tracking/migrations/0001_init.sql', 'utf8'));
   env = { DB: d1(db), MAX_EVENTS_PER_DAY: '5', MAX_CAMPAIGNS_PER_DAY: '2' };

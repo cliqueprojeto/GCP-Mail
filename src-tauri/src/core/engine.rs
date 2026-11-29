@@ -55,11 +55,28 @@ impl Core {
     fn password(&self, id: &str) -> String {
         self.secrets.get(&secret_key(id)).unwrap_or_default()
     }
-    fn oauth(&self, acc: &Account) -> Option<String> {
-        if acc.config.auth == AuthKind::Oauth2 {
-            self.secrets.get(&oauth_key(&acc.id))
-        } else {
-            None
+    /// Access token para contas OAuth. A "senha" dessas contas guarda a identidade (`microsoft:email`);
+    /// o token é renovado automaticamente pelo refresh token do cofre. Token antigo em `oauth:<id>` ainda é aceito.
+    async fn oauth(&self, acc: &Account) -> Option<String> {
+        if acc.config.auth != AuthKind::Oauth2 {
+            return None;
+        }
+        if let Some((p, email)) = super::oauth::parse_identity_ref(&self.password(&acc.id)) {
+            return super::oauth::access_token(&self.secrets, p, &email, super::oauth::Purpose::Mail).await.ok();
+        }
+        self.secrets.get(&oauth_key(&acc.id))
+    }
+
+    /// Para testes de conexão: resolve a identidade OAuth informada no lugar da senha.
+    async fn oauth_for_test(&self, cfg: &AccountConfig, password: &str) -> Result<Option<String>, MailError> {
+        if cfg.auth != AuthKind::Oauth2 {
+            return Ok(None);
+        }
+        match super::oauth::parse_identity_ref(password) {
+            Some((p, email)) => super::oauth::access_token(&self.secrets, p, &email, super::oauth::Purpose::Mail).await
+                .map(Some)
+                .map_err(|e| MailError::new(if e == "oauth-required" { "oauth-required" } else { "auth-failed" }, e)),
+            None => Ok(None),
         }
     }
 
@@ -76,7 +93,8 @@ impl Core {
         if !alive {
             *g = None;
             let mut steps = vec![];
-            let s = imap::connect(&acc.config, &self.password(&acc.id), self.oauth(acc).as_deref(), &mut steps).await?;
+            let token = self.oauth(acc).await;
+            let s = imap::connect(&acc.config, &self.password(&acc.id), token.as_deref(), &mut steps).await?;
             *g = Some(s);
         }
         Ok(g)
@@ -86,8 +104,12 @@ impl Core {
     pub async fn test_account(&self, cfg: &AccountConfig, password: &str) -> ConnectionReport {
         let mut steps = vec![];
         let folders;
+        let token = match self.oauth_for_test(cfg, password).await {
+            Ok(t) => t,
+            Err(e) => return report_err(steps, e),
+        };
         match cfg.incoming_protocol {
-            IncomingProtocol::Imap => match imap::connect(cfg, password, None, &mut steps).await {
+            IncomingProtocol::Imap => match imap::connect(cfg, password, token.as_deref(), &mut steps).await {
                 Ok(mut s) => match imap::list_folders(&mut s, "test").await {
                     Ok(f) => {
                         folders = f.len() as u32;
@@ -111,7 +133,7 @@ impl Core {
                 Err(e) => return report_err(steps, e),
             },
         }
-        match smtp::test(cfg, password, None).await {
+        match smtp::test(cfg, password, token.as_deref()).await {
             Ok(()) => steps.push(ConnectionStep { step: "smtp".into(), ok: true, detail: Some(format!("{}:{}", cfg.smtp.host, cfg.smtp.port)) }),
             Err(e) => {
                 steps.push(ConnectionStep { step: "smtp".into(), ok: false, detail: Some(e.detail.clone()) });
@@ -575,7 +597,8 @@ impl Core {
             Err(e) => return SendResult { ok: false, error_code: Some(e.code), error_detail: Some(e.detail), message_id: None },
         };
         let raw = msg.formatted();
-        if let Err(e) = smtp::send(&acc.config, &self.password(&acc.id), self.oauth(&acc).as_deref(), msg).await {
+        let token = self.oauth(&acc).await;
+        if let Err(e) = smtp::send(&acc.config, &self.password(&acc.id), token.as_deref(), msg).await {
             return SendResult { ok: false, error_code: Some(e.code), error_detail: Some(e.detail), message_id: None };
         }
         let gmail = acc.config.provider == "gmail" || acc.config.smtp.host.contains("gmail.com");

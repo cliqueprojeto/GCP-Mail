@@ -212,10 +212,10 @@ function TaskDetails({ task, subs, onOpenMail, onDelete }: { task: Task; subs: T
       <div className="tk-due-row">
         <span className="field-label"><CalendarClock size={14} /> {t('tk.due')}</span>
         <div className="row wrap">
-          <button className="filter-chip" onClick={() => quick(0)}>{t('tk.today')}</button>
-          <button className="filter-chip" onClick={() => quick(1)}>{t('tk.tomorrow')}</button>
-          <button className="filter-chip" onClick={() => quick(7)}>{t('tk.nextWeek')}</button>
-          {task.due && <button className="filter-chip" onClick={() => setDue(null)}>{t('tk.noDue')}</button>}
+          <button className="tk-chip" onClick={() => quick(0)}>{t('tk.today')}</button>
+          <button className="tk-chip" onClick={() => quick(1)}>{t('tk.tomorrow')}</button>
+          <button className="tk-chip" onClick={() => quick(7)}>{t('tk.nextWeek')}</button>
+          {task.due && <button className="tk-chip" onClick={() => setDue(null)}>{t('tk.noDue')}</button>}
         </div>
         <input className="input" type="datetime-local" value={toLocalInput(task.due)} onChange={(e) => setDue(e.target.value ? new Date(e.target.value) : null)} aria-label={t('tk.due')} />
         {task.due && <Toggle checked={!!task.remind} onChange={(v) => void st.update(task.id, { remind: v, notifiedAt: null })} label={<><Bell size={14} /> {t('tk.remind')}</>} />}

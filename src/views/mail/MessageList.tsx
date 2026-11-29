@@ -1,5 +1,10 @@
 import { memo } from 'react';
-import { Archive, Clock, MailOpen, Mail, Paperclip, Star, Trash2 } from 'lucide-react';
+import { Archive, CalendarPlus, Clock, Forward, ListChecks, MailOpen, Mail, Paperclip, Reply, ReplyAll, ShieldAlert, Star, Trash2, Users } from 'lucide-react';
+import { useContextMenu, type ContextItem } from '../../ui/ContextMenu';
+import { NeuroIcon } from '../../ui/NeuroIcon';
+import { api } from '../../lib/api';
+import { snoozePresets } from '../../lib/format';
+import { categoryLabel } from './menus';
 import { useT } from '../../i18n';
 import { useApp } from '../../store/app';
 import { formatListDate } from '../../lib/format';
@@ -39,7 +44,7 @@ export function groupThreads(list: MessageSummary[], enabled: boolean, myEmails:
   return items.sort((a, b) => b.head.date.localeCompare(a.head.date));
 }
 
-const Row = memo(function Row({ item, active, checked, onOpen, onCheck, showAccount }: { item: ListItem; active: boolean; checked: boolean; onOpen: () => void; onCheck: (v: boolean, shift: boolean) => void; showAccount: boolean }) {
+const Row = memo(function Row({ item, active, checked, onOpen, onCheck, showAccount, onContext }: { item: ListItem; active: boolean; checked: boolean; onOpen: () => void; onCheck: (v: boolean, shift: boolean) => void; showAccount: boolean; onContext: (e: React.MouseEvent) => void }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const tags = useApp((s) => s.tags);
@@ -50,7 +55,7 @@ const Row = memo(function Row({ item, active, checked, onOpen, onCheck, showAcco
   const people = item.participants.map((p) => (p === '__me__' ? t('mail.me') : p)).join(', ');
   const msgTags = m.tags.map((id) => tags.find((x) => x.id === id)).filter(Boolean);
   return (
-    <div className={`mrow ${active ? 'is-active' : ''} ${item.unread ? 'is-unread' : ''} ${checked ? 'is-checked' : ''}`} onClick={onOpen} role="option" aria-selected={active} tabIndex={-1}>
+    <div className={`mrow ${active ? 'is-active' : ''} ${item.unread ? 'is-unread' : ''} ${checked ? 'is-checked' : ''}`} onClick={onOpen} onContextMenu={onContext} role="option" aria-selected={active} tabIndex={-1}>
       <div className="mrow-lead" onClick={(e) => { e.stopPropagation(); onCheck(!checked, e.shiftKey); }}>
         <span className="mrow-avatar"><Avatar name={m.from.name} email={m.from.email} size={38} /></span>
         <span className="mrow-check"><input type="checkbox" checked={checked} readOnly aria-label="Selecionar" /></span>
@@ -85,11 +90,59 @@ const Row = memo(function Row({ item, active, checked, onOpen, onCheck, showAcco
 });
 
 export function MessageList({ items, selectedId, checked, onOpen, onCheck, showAccount }: { items: ListItem[]; selectedId: string | null; checked: Set<string>; onOpen: (m: MessageSummary) => void; onCheck: (item: ListItem, v: boolean, shift: boolean) => void; showAccount: boolean }) {
+  const ctx = useContextMenu();
+  const t = useT();
+  const openMenu = (e: React.MouseEvent, it: ListItem) => {
+    const st = useApp.getState();
+    // Ação em lote quando a linha faz parte da seleção marcada
+    const targets = checked.has(it.head.id) ? items.filter((x) => checked.has(x.head.id)) : [it];
+    const msgs = targets.flatMap((x) => x.members);
+    const heads = targets.map((x) => x.head);
+    const one = targets.length === 1;
+    const reply = (mode: 'reply' | 'replyAll' | 'forward') => void api.message(it.head.id).then((full) => st.openComposer({ mode, source: full }));
+    const presets = snoozePresets(st.lang).slice(0, 4);
+    const items2: ContextItem[] = [
+      ...(one ? [
+        { label: t('common.open'), icon: <MailOpen size={15} />, shortcut: 'Enter', onClick: () => onOpen(it.head) },
+        { label: t('mail.reply'), icon: <Reply size={15} />, shortcut: 'R', onClick: () => reply('reply') },
+        { label: t('mail.replyAll'), icon: <ReplyAll size={15} />, onClick: () => reply('replyAll') },
+        { label: t('mail.forward'), icon: <Forward size={15} />, onClick: () => reply('forward') },
+        { divider: true },
+      ] : []),
+      targets.some((x) => x.unread)
+        ? { label: t('mail.markRead'), icon: <MailOpen size={15} />, onClick: () => void mailActions.read(msgs, true) }
+        : { label: t('mail.markUnread'), icon: <Mail size={15} />, shortcut: 'U', onClick: () => void mailActions.read(msgs, false) },
+      targets.every((x) => x.flagged)
+        ? { label: t('mail.unstar'), icon: <Star size={15} />, onClick: () => void mailActions.star(heads, false) }
+        : { label: t('mail.star'), icon: <Star size={15} />, shortcut: 'S', onClick: () => void mailActions.star(heads, true) },
+      { label: t('mail.archive'), icon: <Archive size={15} />, shortcut: 'E', onClick: () => void mailActions.archive(msgs) },
+      { label: t('mail.spam'), icon: <ShieldAlert size={15} />, onClick: () => void mailActions.spam(msgs) },
+      { label: t('mail.delete'), icon: <Trash2 size={15} />, shortcut: '#', danger: true, onClick: () => void mailActions.trash(msgs) },
+      { divider: true },
+      ...presets.map((p) => ({ label: `${t('mail.snooze')}: ${p.label}`, icon: <Clock size={15} />, onClick: () => void mailActions.snooze(heads, p.date) })),
+      { divider: true },
+      ...st.tags.map((tag) => {
+        const has = heads.every((m) => m.tags.includes(tag.id));
+        return { label: `${has ? '✓ ' : ''}${tag.name}`, icon: <span style={{ color: tag.color, display: 'grid' }}><LIcon name={tag.icon ?? 'tag'} size={15} /></span>, onClick: () => void mailActions.tag(heads, tag.id, !has) };
+      }),
+      { divider: true },
+      ...st.categories.filter((c) => c.enabled).map((c) => ({ label: `${t('mail.category')}: ${categoryLabel(c.id, c.name, c.builtin, st.lang)}`, icon: <LIcon name={c.icon} size={15} />, onClick: () => void mailActions.category(heads, c.id) })),
+      { divider: true },
+      { label: t('mail.toNeuro'), icon: <NeuroIcon size={15} />, onClick: () => mailActions.neuro(msgs) },
+      ...(one ? [
+        { label: t('mail.createTask'), icon: <ListChecks size={15} />, onClick: () => void import('../tasks/TasksPanel').then((m) => { m.createTaskFromMessage(it.head as never); st.toast(t('mail.taskCreated'), 'success'); }) },
+        { label: t('mail.createEvent'), icon: <CalendarPlus size={15} />, onClick: () => void api.message(it.head.id).then((full) => import('../../lib/reminders').then((m) => m.createEventFromMessage(full))) },
+        { label: `${t('nav.contacts')}: ${it.head.from.email}`, icon: <Users size={15} />, onClick: () => st.openComposer({ mode: 'new', to: it.head.from.email }) },
+      ] : []),
+    ];
+    ctx.open(e, items2);
+  };
   return (
     <div className="mlist" role="listbox">
       {items.map((it) => (
-        <Row key={it.head.id} item={it} active={it.members.some((m) => m.id === selectedId)} checked={checked.has(it.head.id)} onOpen={() => onOpen(it.head)} onCheck={(v, shift) => onCheck(it, v, shift)} showAccount={showAccount} />
+        <Row key={it.head.id} item={it} active={it.members.some((m) => m.id === selectedId)} checked={checked.has(it.head.id)} onOpen={() => onOpen(it.head)} onCheck={(v, shift) => onCheck(it, v, shift)} showAccount={showAccount} onContext={(e) => openMenu(e, it)} />
       ))}
+      {ctx.element}
     </div>
   );
 }

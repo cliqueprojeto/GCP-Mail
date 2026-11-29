@@ -186,7 +186,7 @@ function Report({ campaign: c, onBack, onChanged, onEdit }: { campaign: Campaign
   const load = async () => setRecipients(await listRecipients(c.id));
   useEffect(() => { void load(); void countReplies(c).then(setReplies); }, [c.id, c.stats.sent]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const refreshStats = async () => {
+  const refreshStats = async (silent = false) => {
     setRefreshing(true);
     try {
       const tr = await fetchTracking(c);
@@ -201,14 +201,14 @@ function Report({ campaign: c, onBack, onChanged, onEdit }: { campaign: Campaign
       }
       await saveCampaign({ ...c, stats: { ...c.stats, ...(tr ? { opens: tr.opens, uniqueOpens: tr.uniqueOpens, clicks: tr.clicks, uniqueClicks: tr.uniqueClicks, unsubscribes: tr.unsubscribes } : {}), replies: rep } });
       await onChanged();
-      toast(tr ? t('mk.statsUpdated') : t('mk.statsNoTracking'), 'success');
+      if (!silent) toast(tr ? t('mk.statsUpdated') : t('mk.statsNoTracking'), 'success');
       if (unsub) toast(t('mk.unsubsProcessed', { n: unsub }), 'info');
-    } catch (e) { toast(String(e instanceof Error ? e.message : e), 'error'); }
+    } catch (e) { if (!silent) toast(String(e instanceof Error ? e.message : e), 'error'); }
     finally { setRefreshing(false); }
   };
 
   // atualiza as métricas sozinho ao abrir o relatório de uma campanha já enviada
-  useEffect(() => { if (c.status === 'sent' || c.status === 'paused') void refreshStats(); }, [c.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (c.status === 'sent' || c.status === 'paused') void refreshStats(true); }, [c.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const s = c.stats;
   const sent = job?.sent ?? s.sent;

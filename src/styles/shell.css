@@ -114,3 +114,4 @@
 .sidebar.is-collapsed .sb-item.is-active::before { left: -10px; }
 .sidebar.is-collapsed .sb-scroll { margin: 0 -4px; padding: 0 4px; }
 @media (max-width: 900px) { .sidebar.is-collapsed { width: min(300px, 86vw); } .sb-collapse { display: none; } }
+.tasks-view { height: 100%; display: flex; justify-content: center; } .tasks-view > * { width: min(720px, 100%); position: static !important; height: 100%; border-left: 1px solid var(--border); border-right: 1px solid var(--border); }

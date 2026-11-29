@@ -8,8 +8,10 @@ export interface Calendar {
   id: string;
   name: string;
   color: string;
-  kind: 'local' | 'ics';
+  kind: 'local' | 'ics' | 'google' | 'microsoft';
   url?: string;
+  /** calendário remoto sincronizado nos dois sentidos (Google Agenda / Outlook) */
+  remote?: { provider: 'google' | 'microsoft'; account: string; id: string; syncToken?: string };
   lastSync?: string;
   lastError?: string;
   visible: boolean;
@@ -32,6 +34,9 @@ export interface CalEvent {
   uid: string;
   readOnly?: boolean;
   color?: string;
+  /** id do evento no Google/Microsoft (eventos de calendários remotos) */
+  remoteId?: string;
+  etag?: string;
 }
 
 /** Uma ocorrência concreta de um evento (eventos recorrentes geram várias). */

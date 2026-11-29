@@ -250,6 +250,7 @@ export function Reader({ onBack }: { onBack: () => void }) {
             { label: t('mail.replyAll'), icon: <ReplyAll size={15} />, onClick: () => s.openComposer({ mode: 'replyAll', source: head }) },
             { label: t('mail.forward'), icon: <Forward size={15} />, onClick: () => s.openComposer({ mode: 'forward', source: head }) },
             { divider: true, label: '' },
+            { label: t('mail.createTask'), icon: <ListChecks size={15} />, onClick: () => void import('../tasks/TasksPanel').then((m) => { m.createTaskFromMessage(head); s.toast(t('mail.taskCreated'), 'success', { label: t('common.open'), run: () => s.go('tasks') }); }) },
             { label: t('mail.createEvent'), icon: <CalendarPlus size={15} />, onClick: () => void import('../../lib/reminders').then((m) => m.createEventFromMessage(head)) },
             ...CategoryMenuItems([head]),
             ...(head.listUnsubscribe ? [{ divider: true, label: '' }, { label: t('mail.unsubscribe'), icon: <MailX size={15} />, onClick: () => void unsubscribe(head) }] : []),

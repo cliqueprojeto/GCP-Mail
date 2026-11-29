@@ -1,8 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissões da janela principal",
-  "windows": ["main"],
+  "description": "Permissões da janela principal. Janelas de WebApps (sites externos) não recebem nenhuma permissão.",
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:default",
     "core:event:default",
@@ -12,6 +14,11 @@
     "dialog:allow-save",
     "notification:default",
     "opener:default",
-    "os:default"
+    "os:default",
+    "core:webview:default",
+    "core:webview:allow-create-webview-window",
+    "core:window:allow-set-focus",
+    "core:window:allow-show",
+    "core:window:allow-unminimize"
   ]
 }

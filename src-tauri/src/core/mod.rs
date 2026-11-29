@@ -6,6 +6,8 @@ pub mod engine;
 pub mod http;
 pub mod imap;
 pub mod net;
+pub mod oauth;
+pub mod oauth_config;
 pub mod parse;
 pub mod pop3;
 pub mod providers;

@@ -270,3 +270,73 @@ pub async fn file_read_text(path: String) -> R<String> {
     let bytes = tokio::fs::read(&p).await.map_err(|e| e.to_string())?;
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
+
+// ---------------- OAuth (Google / Microsoft) e APIs remotas ----------------
+use crate::core::oauth;
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OAuthStatus {
+    pub google_configured: bool,
+    pub microsoft_configured: bool,
+    pub google_mail: bool,
+    pub identities: Vec<oauth::Identity>,
+}
+
+#[tauri::command]
+pub fn oauth_status(state: State<'_, AppState>) -> OAuthStatus {
+    OAuthStatus {
+        google_configured: oauth::configured(oauth::Provider::Google),
+        microsoft_configured: oauth::configured(oauth::Provider::Microsoft),
+        google_mail: oauth::google_mail_enabled(),
+        identities: oauth::identities(&state.core.secrets),
+    }
+}
+
+/// Abre o navegador do sistema, aguarda o login e guarda o refresh token. `purpose`: "mail" ou "api".
+#[tauri::command]
+pub async fn oauth_sign_in(app: AppHandle, state: State<'_, AppState>, provider: String, purpose: Option<String>, login_hint: Option<String>) -> R<oauth::Identity> {
+    let p = oauth::Provider::parse(&provider)?;
+    let purpose = if purpose.as_deref() == Some("mail") { oauth::Purpose::Mail } else { oauth::Purpose::Api };
+    let secrets = state.core.secrets.clone();
+    let id = oauth::sign_in(&secrets, p, purpose, login_hint.as_deref(), |url| {
+        use tauri_plugin_opener::OpenerExt;
+        app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+    })
+    .await?;
+    // Na Microsoft, garante também o token do Graph (agenda/tarefas/contatos) a partir do mesmo login.
+    if p == oauth::Provider::Microsoft {
+        let _ = oauth::access_token(&secrets, p, &id.email, if purpose == oauth::Purpose::Mail { oauth::Purpose::Api } else { oauth::Purpose::Mail }).await;
+    }
+    Ok(id)
+}
+
+#[tauri::command]
+pub fn oauth_sign_out(state: State<'_, AppState>, provider: String, email: String) -> R<()> {
+    oauth::sign_out(&state.core.secrets, oauth::Provider::parse(&provider)?, &email)
+}
+
+#[derive(serde::Serialize)]
+pub struct FetchResult {
+    pub status: u16,
+    pub body: String,
+}
+
+/// Chamada autenticada às APIs do Google (Agenda, Tarefas, Contatos) e Microsoft Graph.
+/// O token nunca chega à interface e só é enviado aos hosts oficiais.
+#[tauri::command]
+pub async fn oauth_fetch(state: State<'_, AppState>, provider: String, email: String, method: String, url: String, body: Option<String>) -> R<FetchResult> {
+    let p = oauth::Provider::parse(&provider)?;
+    if !oauth::api_host_allowed(p, &url) {
+        return Err("Endereço de API não permitido".into());
+    }
+    let token = oauth::access_token(&state.core.secrets, p, &email, oauth::Purpose::Api).await?;
+    let mut headers = std::collections::HashMap::new();
+    headers.insert("Authorization".to_string(), format!("Bearer {token}"));
+    headers.insert("Accept".to_string(), "application/json".to_string());
+    if body.is_some() {
+        headers.insert("Content-Type".to_string(), "application/json".to_string());
+    }
+    let (status, text) = http::request(&method, &url, &headers, body).await?;
+    Ok(FetchResult { status, body: text })
+}

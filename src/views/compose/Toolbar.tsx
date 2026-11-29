@@ -137,7 +137,7 @@ export function SelectionBubble({ editor, onTool, onAi }: { editor: Editor; onTo
   });
   const c = () => editor.chain().focus();
   return (
-    <BubbleMenu editor={editor} className="cmp-bubble" options={{ placement: 'top' }}
+    <BubbleMenu editor={editor} className="cmp-bubble" options={{ placement: 'bottom', offset: 8 }}
       shouldShow={({ editor: e, state }) => {
         const { from, to, empty } = state.selection;
         if (empty || !e.isEditable) return false;

@@ -1,31 +1,78 @@
-# Rastreamento de aberturas e cliques (opcional)
+# Rastreamento gratuito do GCP-Mail
 
-O GCP-Mail envia campanhas direto pela sua conta de e-mail, sem servidor intermediário. Sem servidor, o app mede **envios, falhas, respostas e descadastros por e-mail**. Para medir **aberturas e cliques** e oferecer **descadastro com um clique**, publique este pequeno endpoint gratuito no Cloudflare Workers. Leva cerca de 5 minutos.
+Este servidor mostra, nas campanhas de mail marketing do GCP-Mail, **quem abriu**, **quais links receberam cliques** e **quem pediu para sair da lista** (descadastro com um clique). Ele roda na Cloudflare, no **plano gratuito** — você não paga nada.
 
-## Como publicar
+## Privacidade, em poucas palavras
 
-1. Crie uma conta gratuita em [dash.cloudflare.com](https://dash.cloudflare.com).
-2. Nesta pasta, rode:
-   ```bash
-   npx wrangler login
-   npx wrangler kv namespace create GCP_TRACK
-   ```
-3. Copie o `id` exibido e cole em `wrangler.toml`, no lugar de `COLE_AQUI_O_ID_DO_KV`.
-4. Publique: `npx wrangler deploy`. O comando mostra um endereço como `https://gcp-mail-tracking.SEU-USUARIO.workers.dev`.
-5. No GCP-Mail, abra **Mail marketing → Rastreamento**, cole o endereço, clique em **Teste** e salve.
+- **Nenhum e-mail, nome ou texto das mensagens vai para o servidor.** Cada destinatário recebe um código aleatório. Só o GCP-Mail, no seu computador, sabe a quem cada código pertence.
+- Cada computador com GCP-Mail tem um **espaço isolado**, protegido por uma chave secreta que fica no cofre do sistema. Ninguém mais consegue ler os seus números.
+- Os registros são apagados automaticamente depois de **180 dias**.
+- Aberturas são **aproximadas**: alguns aplicativos (como o Apple Mail) carregam imagens sozinhos e outros bloqueiam.
 
-As estatísticas expõem apenas contadores e tokens aleatórios, sem nomes nem e-mails.
+## Opção A — Servidor comunitário (não precisa fazer nada)
 
-## O que é registrado
+No GCP-Mail, abra **Mail marketing → Rastreamento** e escolha **Servidor comunitário GCP-Mail**. Pronto.
+
+O servidor comunitário é mantido pelo desenvolvedor e compartilhado por todos, com um limite diário por usuário (20 mil eventos e 50 campanhas por dia) para continuar gratuito. Se ele aparecer como “Em breve”, use a Opção B.
+
+## Opção B — Seu próprio servidor grátis (cerca de 3 minutos)
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cliqueprojeto/CGP-Mail/tree/main/tracking)
+
+1. Crie uma conta gratuita em [dash.cloudflare.com/sign-up](https://dash.cloudflare.com/sign-up) (pule se já tiver).
+2. Clique no botão **Deploy to Cloudflare** acima (o mesmo botão existe dentro do app, em **Rastreamento → Meu próprio servidor**).
+3. Entre na Cloudflare e, se pedir, autorize o GitHub. Não precisa mudar nenhuma opção: clique em **Create and deploy** / **Implantar**. O banco de dados é criado sozinho.
+4. Ao terminar, a Cloudflare mostra um endereço parecido com `https://gcp-mail-tracking.seu-nome.workers.dev`. Copie esse endereço.
+5. No GCP-Mail, em **Rastreamento → Meu próprio servidor**, cole o endereço, clique em **Testar** e depois em **Salvar**.
+
+Se o teste falhar, confira se o endereço termina em `.workers.dev` e se abrir `…workers.dev/v1/health` no navegador mostra `"ok": true`.
+
+## Quanto custa?
+
+Nada. O plano gratuito da Cloudflare inclui, por dia, **100 mil acessos** ao servidor e **100 mil gravações** no banco de dados (D1), além de 5 GB de armazenamento. Uma campanha para 2.000 pessoas usa, em geral, menos de 5 mil acessos. Se o limite do dia acabar, os e-mails continuam funcionando normalmente (links e imagens abrem); só deixam de ser contados até o dia seguinte.
+
+---
+
+## Para o desenvolvedor: publicar o servidor comunitário
+
+Requisitos: Node 20+ e uma conta Cloudflare (gratuita).
+
+```sh
+cd tracking
+npm install
+npx wrangler login
+npx wrangler d1 create gcp_mail_tracking
+```
+
+O comando `d1 create` imprime um `database_id`. Copie-o para `tracking/wrangler.jsonc`, dentro de `d1_databases`, como `"database_id": "…"` (o botão de implantação da Opção B faz isso sozinho).
+
+```sh
+npx wrangler d1 migrations apply DB --remote
+npx wrangler deploy
+```
+
+(As tabelas também são criadas automaticamente na primeira requisição, então a migração é uma garantia extra.)
+
+O `deploy` mostra o endereço publicado (ex.: `https://gcp-mail-tracking.SEU-USUARIO.workers.dev`). Cole-o em `src/lib/tracking.ts`, na constante:
+
+```ts
+export const COMMUNITY_TRACKING_URL = 'https://gcp-mail-tracking.SEU-USUARIO.workers.dev';
+```
+
+Gere uma nova versão do app. A partir dela, a opção **Servidor comunitário** fica disponível e marcada como recomendada.
+
+Limites por usuário do servidor comunitário (ajustáveis em `wrangler.jsonc → vars`): `MAX_EVENTS_PER_DAY` (20000), `MAX_CAMPAIGNS_PER_DAY` (50), `MAX_REGISTRATIONS_PER_DAY` (2000 novos espaços por dia) e `RETENTION_DAYS` (180). A limpeza roda todo dia às 03:17 UTC (gatilho agendado, gratuito).
+
+### Como funciona (técnico)
 
 | Rota | Uso |
 | --- | --- |
-| `/o/<token>.gif` | Pixel de abertura (1×1). |
-| `/c/<token>?u=<link>` | Conta o clique e redireciona para o link original. |
-| `/u/<token>` | Página de descadastro (GET) e descadastro com um clique (POST, cabeçalho `List-Unsubscribe-Post`). |
-| `/stats/<campanha>` | Totais e tokens descadastrados, lidos pelo app em **Atualizar estatísticas**. |
-| `/health` | Verificação usada pelo botão **Teste**. |
+| `GET /v1/health` | Teste de conexão |
+| `POST /v1/register` | Registra o espaço: `{workspaceId, secretHash}` (SHA-256 do segredo; o segredo nunca sai do app) |
+| `POST /v1/campaigns` | Registra os links da campanha (com `Authorization: Bearer <segredo>`) |
+| `GET /o/<código>.gif` | Imagem invisível de abertura (repetições na mesma hora são ignoradas) |
+| `GET /c/<código>/<n>` | Clique: redireciona **apenas** para o link nº *n* registrado na campanha |
+| `GET` / `POST /u/<código>` | Página de descadastro (PT/EN/ES) e descadastro com um clique (RFC 8058) |
+| `GET /v1/stats` · `GET /v1/unsubscribes` · `DELETE /v1/campaigns/<id>` | Consultas e exclusão, somente com o segredo do espaço |
 
-O endpoint guarda apenas tokens aleatórios e contadores por campanha. Nomes e e-mails ficam somente no seu computador. O app cruza os tokens descadastrados com seus contatos e os marca como descadastrados.
-
-**Limitações:** aberturas são aproximadas. Alguns aplicativos bloqueiam imagens (abertura não contada) e outros, como o Apple Mail com Proteção de Privacidade, baixam as imagens automaticamente (abertura contada sem leitura). Use cliques e respostas como sinais mais confiáveis.
+Código do destinatário: `<workspaceId>.<campaignId>.<aleatório>`. O servidor recusa códigos de espaços ou campanhas não registrados. Testes: `npx vitest run tests/unit/tracking-worker.test.ts` na raiz do repositório.

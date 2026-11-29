@@ -186,6 +186,13 @@ function ComposerInner({ init }: { init: ComposerInit }) {
   const [previewAtt, setPreviewAtt] = useState<LocalAttachment | null>(null);
   const cw = useComposerWindow(init.mode !== 'new');
   const routeFilesRef = useRef<(files: File[]) => void>(() => {});
+  const sectionRef = useRef<HTMLElement>(null);
+  // No modo "na mesma tela", mostra o editor inteiro no topo do leitor ao abrir.
+  useEffect(() => {
+    if (!cw.inline || win !== 'normal') return;
+    const id = setTimeout(() => sectionRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120);
+    return () => clearTimeout(id);
+  }, [cw.inline, win]);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [loadingFwd, setLoadingFwd] = useState(false);
@@ -408,7 +415,12 @@ function ComposerInner({ init }: { init: ComposerInit }) {
     for (const f of files) {
       try {
         const src = await imageForEmail(f);
-        editorRef.current?.chain().focus().setImage({ src, alt: f.name }).run();
+        const ed = editorRef.current;
+        if (!ed) return;
+        const sel = ed.state.selection as typeof ed.state.selection & { node?: unknown };
+        // com uma imagem selecionada, insere depois dela (setImage substituiria a seleção)
+        if (sel.node) ed.chain().focus().insertContentAt(sel.to, { type: 'image', attrs: { src, alt: f.name } }).run();
+        else ed.chain().focus().setImage({ src, alt: f.name }).run();
       } catch { toast(t('sig.badImage'), 'error'); }
     }
   };
@@ -699,7 +711,7 @@ function ComposerInner({ init }: { init: ComposerInit }) {
   ) : null;
 
   const sectionEl = (
-      <section className={`composer ${win === 'max' ? 'is-max' : ''} ${inlineNow ? 'is-inline' : ''} ${floating ? 'is-float' : ''} ${cw.moving ? 'is-moving' : ''} ${dragOver ? 'is-drag' : ''}`} role="dialog" aria-label={t(`editor.mode.${mode}`)} onKeyDown={onKeyDown}
+      <section ref={sectionRef} className={`composer ${win === 'max' ? 'is-max' : ''} ${inlineNow ? 'is-inline' : ''} ${floating ? 'is-float' : ''} ${cw.moving ? 'is-moving' : ''} ${dragOver ? 'is-drag' : ''}`} role="dialog" aria-label={t(`editor.mode.${mode}`)} onKeyDown={onKeyDown}
         style={floatStyle}
         onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragOver(true); } }}
         onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(false); }}

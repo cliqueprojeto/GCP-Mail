@@ -21,6 +21,9 @@ const SupportView = lazy(() => import('./views/support/SupportView'));
 const AboutView = lazy(() => import('./views/support/AboutView'));
 const Composer = lazy(() => import('./views/compose/Composer'));
 const AssistantPanel = lazy(() => import('./shell/AssistantPanel'));
+const WebAppsView = lazy(() => import('./views/webapps/WebAppsView'));
+const WebAppsDock = lazy(() => import('./views/webapps/WebAppsView').then((m) => ({ default: m.WebAppsDock })));
+const TasksPanel = lazy(() => import('./views/tasks/TasksPanel').then((m) => ({ default: m.TasksPanel })));
 const EventEditorHost = lazy(() => import('./views/calendar/EventEditor').then((m) => ({ default: m.EventEditorHost })));
 
 export default function App() {
@@ -57,6 +60,7 @@ export default function App() {
 
   return (
     <div className={`shell ${drawer ? 'drawer-open' : ''}`}>
+      <Suspense fallback={null}><WebAppsDock onManage={() => useApp.getState().go('webapps')} /></Suspense>
       <Sidebar onNavigate={() => setDrawer(false)} />
       <div className="drawer-scrim" onClick={() => setDrawer(false)} />
       <main className="main">
@@ -69,6 +73,8 @@ export default function App() {
             {view === 'contacts' && <ContactsView />}
             {view === 'campaigns' && <CampaignsView />}
             {view === 'templates' && <TemplatesView />}
+            {view === 'webapps' && <WebAppsView />}
+            {view === 'tasks' && <div className="tasks-view"><TasksPanel onClose={() => useApp.getState().go('mail')} /></div>}
             {view === 'settings' && <SettingsView />}
             {view === 'support' && <SupportView />}
             {view === 'about' && <AboutView />}
