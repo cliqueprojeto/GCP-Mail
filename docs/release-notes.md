@@ -1,5 +1,16 @@
 # Notas de versão do GCP-Mail
 
+## 1.1.1 — E-mails viram tarefas na lista certa
+
+### Tarefas
+- **Corrigido:** tarefas criadas a partir de e-mails eram salvas sem lista e não apareciam em Tarefas. Agora aparecem na lista escolhida — e as que já tinham sido criadas assim são recuperadas automaticamente na lista principal.
+- **Criar tarefa** (botão direito na lista de e-mails ou menu do leitor) pergunta **em qual lista salvar**, permite **criar uma lista nova** na hora, lembra a última lista usada e funciona com **vários e-mails selecionados** de uma vez.
+- O aviso de confirmação traz o botão **Abrir**, que leva direto à lista em Tarefas.
+
+### Repositório
+- O projeto agora se chama **GCP-Mail** também no GitHub: [github.com/cliqueprojeto/GCP-Mail](https://github.com/cliqueprojeto/GCP-Mail). O app busca atualizações no novo endereço.
+- Página do projeto reescrita com todos os recursos, lista de comandos “/”, atalhos, telas claras, escuras e do Android.
+
 ## 1.1.0 — WebApps integrados, atualização no app e produtividade
 
 ### Atualização direto no app

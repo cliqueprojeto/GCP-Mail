@@ -9,7 +9,7 @@ import { useApp } from '../store/app';
 declare const __APP_VERSION__: string;
 /** Versão do package.json (a mesma do tauri.conf.json e do Cargo.toml). */
 export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0';
-export const REPO = 'cliqueprojeto/CGP-Mail';
+export const REPO = 'cliqueprojeto/GCP-Mail';
 export const RELEASES_URL = `https://github.com/${REPO}/releases`;
 
 export interface ReleaseInfo {

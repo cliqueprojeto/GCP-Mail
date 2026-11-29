@@ -17,7 +17,7 @@ O servidor comunitário é mantido pelo desenvolvedor e compartilhado por todos,
 
 ## Opção B — Seu próprio servidor grátis (cerca de 3 minutos)
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cliqueprojeto/CGP-Mail/tree/main/tracking)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cliqueprojeto/GCP-Mail/tree/main/tracking)
 
 1. Crie uma conta gratuita em [dash.cloudflare.com/sign-up](https://dash.cloudflare.com/sign-up) (pule se já tiver).
 2. Clique no botão **Deploy to Cloudflare** acima (o mesmo botão existe dentro do app, em **Rastreamento → Meu próprio servidor**).

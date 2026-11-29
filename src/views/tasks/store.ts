@@ -77,7 +77,15 @@ export const useTasks = create<State>((set, get) => ({
     let lists = (docs.filter((d) => d.kind === 'list') as TaskList[]).sort((a, b) => a.order - b.order);
     if (!lists.length) { lists = [DEFAULT_LIST]; await api.put('tasks', DEFAULT_LIST).catch(() => {}); }
     // Migração: status derivado de done para documentos antigos
-    const tasks = (docs.filter((d) => d.kind === 'task') as Task[]).map((t) => ({ ...t, status: t.done ? 'done' as const : (t.status && t.status !== 'done' ? t.status : 'todo' as const) }));
+    const known = new Set(lists.map((l) => l.id));
+    const orphans: Task[] = [];
+    const tasks = (docs.filter((d) => d.kind === 'task') as Task[]).map((t) => {
+      const x = { ...t, status: t.done ? 'done' as const : (t.status && t.status !== 'done' ? t.status : 'todo' as const) };
+      // Recupera tarefas salvas sem lista (criadas a partir de e-mails em versões anteriores)
+      if (!x.listId || !known.has(x.listId)) { x.listId = lists[0].id; orphans.push(x); }
+      return x;
+    });
+    if (orphans.length) void Promise.all(orphans.map((t) => api.put('tasks', t))).catch(() => {});
     set({ loaded: true, lists, tasks, listId: lists.some((l) => l.id === get().listId) ? get().listId : lists[0].id });
   },
   setList: (listId) => set({ listId }),
@@ -100,9 +108,11 @@ export const useTasks = create<State>((set, get) => ({
     set({ lists: get().lists.filter((l) => l.id !== id), tasks: get().tasks.filter((t) => t.listId !== id), listId: DEFAULT_LIST.id });
   },
   add: async (p) => {
-    const listId = p.listId ?? get().listId;
+    const wanted = p.listId ?? get().listId;
+    const listId = get().lists.some((l) => l.id === wanted) ? wanted : (get().lists[0]?.id ?? DEFAULT_LIST.id);
     const siblings = get().tasks.filter((t) => t.listId === listId && (t.parentId ?? null) === (p.parentId ?? null));
-    const task: Task = { kind: 'task', listId, order: siblings.length ? Math.min(...siblings.map((s) => s.order)) - 1 : 0, createdAt: new Date().toISOString(), ...p, id: newId('task') };
+    // listId vem por último: um `listId: undefined` em `p` não pode apagar a lista escolhida
+    const task: Task = { kind: 'task', order: siblings.length ? Math.min(...siblings.map((s) => s.order)) - 1 : 0, createdAt: new Date().toISOString(), ...p, listId, id: newId('task') };
     await api.put('tasks', task);
     set({ tasks: [...get().tasks, task] });
     return task;
@@ -181,7 +191,7 @@ export const useTasks = create<State>((set, get) => ({
 const tr = (k: string, v?: Record<string, string | number>) => translate(useApp.getState().lang, k, v);
 
 /** Cria uma tarefa a partir de um e-mail (assunto como título, remetente e trecho nos detalhes). */
-export async function createTaskFromMessage(m: MessageSummary, listId?: string): Promise<Task> {
+export async function createTaskFromMessage(m: MessageSummary, listId?: string, quiet = false): Promise<Task> {
   await useTasks.getState().load();
   const task = await useTasks.getState().add({
     listId,
@@ -190,7 +200,7 @@ export async function createTaskFromMessage(m: MessageSummary, listId?: string):
     sourceMessageId: m.id,
     sourceSubject: m.subject,
   });
-  useApp.getState().toast(tr('tk.created', { s: task.title }), 'success');
+  if (!quiet) useApp.getState().toast(tr('tk.created', { s: task.title }), 'success', { label: tr('common.open'), run: () => { useTasks.getState().setList(task.listId); useApp.getState().go('tasks'); } });
   return task;
 }
 

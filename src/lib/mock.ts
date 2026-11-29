@@ -293,7 +293,7 @@ export async function mockInvoke<T>(cmd: string, args: Record<string, any> = {})
       return r(mockTracking(String(args.method), String(args.url), h, args.body as string | null));
     }
     case 'http_get_text': {
-      if (String(args.url).includes('api.github.com')) return r(JSON.stringify({ tag_name: 'v1.0.0', html_url: 'https://github.com/cliqueprojeto/CGP-Mail/releases', body: '## GCP-Mail 1.0.0\n- Primeira versão estável.' }));
+      if (String(args.url).includes('api.github.com')) return r(JSON.stringify({ tag_name: 'v1.0.0', html_url: 'https://github.com/cliqueprojeto/GCP-Mail/releases', body: '## GCP-Mail 1.0.0\n- Primeira versão estável.' }));
       throw new Error('Sem rede no modo demonstração.');
     }
     case 'backup_export': case 'backup_import': return r(undefined);

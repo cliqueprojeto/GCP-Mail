@@ -10,6 +10,7 @@ import { Spinner } from './ui';
 import { MailView } from './views/mail/MailView';
 import { Onboarding } from './views/onboarding/Onboarding';
 import { checkForUpdates } from './lib/updates';
+const TaskListPicker = lazy(() => import('./views/tasks/TaskListPicker').then((m) => ({ default: m.TaskListPicker })));
 
 const NeuroView = lazy(() => import('./views/neuro/NeuroView'));
 const CalendarView = lazy(() => import('./views/calendar/CalendarView'));
@@ -84,6 +85,7 @@ export default function App() {
       {aiPanel && <Suspense fallback={null}><AssistantPanel /></Suspense>}
       {composer && <Suspense fallback={null}><Composer /></Suspense>}
       <Suspense fallback={null}><EventEditorHost /></Suspense>
+      <Suspense fallback={null}><TaskListPicker /></Suspense>
       <Toasts />
     </div>
   );

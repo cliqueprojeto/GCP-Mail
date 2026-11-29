@@ -137,8 +137,8 @@ export function MessageList({ items, selectedId, checked, onOpen, onCheck, showA
       ...st.categories.filter((c) => c.enabled).map((c) => ({ label: `${t('mail.category')}: ${categoryLabel(c.id, c.name, c.builtin, st.lang)}`, icon: <LIcon name={c.icon} size={15} />, onClick: () => void mailActions.category(heads, c.id) })),
       { divider: true },
       { label: t('mail.toNeuro'), icon: <NeuroIcon size={15} />, onClick: () => mailActions.neuro(msgs) },
+      { label: t('mail.createTask'), icon: <ListChecks size={15} />, onClick: () => void import('../tasks/TaskListPicker').then((m) => m.askTaskList(heads as never)) },
       ...(one ? [
-        { label: t('mail.createTask'), icon: <ListChecks size={15} />, onClick: () => void import('../tasks/TasksPanel').then((m) => { m.createTaskFromMessage(it.head as never); st.toast(t('mail.taskCreated'), 'success'); }) },
         { label: t('mail.createEvent'), icon: <CalendarPlus size={15} />, onClick: () => void api.message(it.head.id).then((full) => import('../../lib/reminders').then((m) => m.createEventFromMessage(full))) },
         { label: `${t('nav.contacts')}: ${it.head.from.email}`, icon: <Users size={15} />, onClick: () => st.openComposer({ mode: 'new', to: it.head.from.email }) },
       ] : []),

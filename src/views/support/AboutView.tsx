@@ -36,9 +36,9 @@ export default function AboutView() {
         <Card icon={<Info size={20} />} title={t('about.title')}>
           <div className="links-col">
             <p style={{ margin: 0 }}>{t('app.developedBy')} <strong>Bruno Albertini</strong> | <a href={SITE_URL} onClick={(e) => { e.preventDefault(); open(SITE_URL); }}>Gestão Cultural Pro</a></p>
-            <Button variant="ghost" icon={<GitBranch size={16} />} iconRight={<ExternalLink size={13} />} onClick={() => open('https://github.com/cliqueprojeto/CGP-Mail')}>{t('about.repo')}</Button>
+            <Button variant="ghost" icon={<GitBranch size={16} />} iconRight={<ExternalLink size={13} />} onClick={() => open('https://github.com/cliqueprojeto/GCP-Mail')}>{t('about.repo')}</Button>
             <Button variant="ghost" icon={<FileText size={16} />} iconRight={<ExternalLink size={13} />} onClick={() => open(RELEASES_URL)}>{t('about.releases')}</Button>
-            <Button variant="ghost" icon={<Scale size={16} />} iconRight={<ExternalLink size={13} />} onClick={() => open('https://github.com/cliqueprojeto/CGP-Mail/blob/main/LICENSE')}>{t('about.license')}</Button>
+            <Button variant="ghost" icon={<Scale size={16} />} iconRight={<ExternalLink size={13} />} onClick={() => open('https://github.com/cliqueprojeto/GCP-Mail/blob/main/LICENSE')}>{t('about.license')}</Button>
             <Button variant="soft" icon={<Heart size={16} />} onClick={() => go('support')}>{t('nav.support')}</Button>
           </div>
         </Card>

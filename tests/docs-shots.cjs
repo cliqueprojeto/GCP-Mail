@@ -43,23 +43,35 @@ const shots = [
   ['webapps', async (p) => { await p.click('.wa-dock-btn[aria-label="WhatsApp Web"]'); await p.waitForTimeout(400); await p.click('.sb-item:has-text("WebApps")'); }],
   ['temas', async (p) => { await p.click('.sb-item:has-text("Configurações")'); await p.waitForTimeout(300); await p.click('.settings-nav-item >> nth=1'); }],
   ['conta', null],
+  // Temas escuros
+  ['escuro-caixa', async (p) => { await p.click('.mrow >> nth=0'); }, { theme: 'gcp-dark' }],
+  ['escuro-neuro', async (p) => { await p.click('.mrow >> nth=0'); await p.waitForTimeout(700); await p.click('[aria-label="Enviar ao Neuro Mails"] >> nth=0').catch(() => {}); await p.waitForTimeout(400); await p.click('.sb-item:has-text("Neuro Mails")'); await p.waitForTimeout(1600); await p.click('button:has-text("Criar sinapse") >> nth=0').catch(() => {}); await p.waitForTimeout(700); await p.click('.modal button.btn-primary').catch(() => {}); await p.waitForTimeout(1200); await p.mouse.click(1100, 1000); await p.keyboard.press('f'); }, { theme: 'tokyo-night' }],
+  ['escuro-tarefas', async (p) => { await p.click('.sb-item:has-text("Tarefas")'); await p.waitForTimeout(500); await p.click('button:has-text("Tabela")'); }, { theme: 'catppuccin' }],
+  // Android (celular)
+  ['android/01-caixa', null, { mobile: true, act: async () => {} }],
+  ['android/02-leitor', null, { mobile: true, act: async (p) => { await p.click('.mrow >> nth=0'); } }],
+  ['android/03-editor', null, { mobile: true, act: async (p) => { await p.click('.topbar-menu'); await p.waitForTimeout(400); await p.click('.sb-compose'); await p.waitForTimeout(800); await p.click('[contenteditable=true]').catch(() => {}); await p.keyboard.type('Olá, Marina! Segue o cronograma atualizado.'); } }],
+  ['android/04-tarefas', null, { mobile: true, act: async (p) => { await p.evaluate(() => { const s = window.__gcpStore; }); await p.click('[aria-label="Menu"], .topbar-menu').catch(() => {}); await p.waitForTimeout(400); await p.click('.sb-item:has-text("Tarefas")').catch(() => {}); } }],
+  ['android/05-calendario', null, { mobile: true, act: async (p) => { await p.click('[aria-label="Menu"], .topbar-menu').catch(() => {}); await p.waitForTimeout(400); await p.click('.sb-item:has-text("Calendário")').catch(() => {}); await p.waitForTimeout(400); await p.click('button:has-text("Agenda")').catch(() => {}); } }],
+  ['android/06-contatos', null, { mobile: true, act: async (p) => { await p.click('.topbar-menu'); await p.waitForTimeout(400); await p.click('.sb-item:has-text("Contatos")'); await p.waitForTimeout(500); await p.addStyleTag({ content: '.toasts{display:none!important}' }); } }],
 ];
 
 (async () => {
   const only = process.argv[4]?.split(',');
   const b = await chromium.launch();
-  for (const [name, act] of shots) {
+  for (const [name, act0, opt = {}] of shots) {
     if (only && !only.includes(name)) continue;
-    const p = await b.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+    const act = act0 ?? opt.act ?? null;
+    const p = await b.newPage(opt.mobile ? { viewport: { width: 400, height: 860 }, deviceScaleFactor: 2.5, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
     p.on('pageerror', (e) => console.log(name, 'PAGEERROR', e.message));
     await p.addInitScript(([t, ob, tasks, events]) => {
       localStorage.setItem('gcp-mock:settings', JSON.stringify([{ id: 'app', onboarded: ob, theme: t, lang: 'pt' }]));
       localStorage.setItem('gcp-mock:tasks', JSON.stringify(tasks));
       localStorage.setItem('gcp-mock:events', JSON.stringify(events));
-    }, [THEME, name !== 'conta', TASKS, EVENTS]);
+    }, [opt.theme ?? THEME, name !== 'conta', TASKS, EVENTS]);
     await p.goto(BASE); await p.waitForTimeout(1000);
     if (act) await act(p);
-    else { await p.click('text=Contas'); await p.waitForTimeout(300); await p.click('.provider-card >> nth=0'); await p.fill('input[type=email]', 'ana.demo@gmail.com'); await p.fill('input[type=password]', 'errada'); await p.click('button[type=submit]'); await p.waitForTimeout(1500); }
+    else if (name === 'conta') { await p.click('text=Contas'); await p.waitForTimeout(300); await p.click('.provider-card >> nth=0'); await p.fill('input[type=email]', 'ana.demo@gmail.com'); await p.fill('input[type=password]', 'errada'); await p.click('button[type=submit]'); await p.waitForTimeout(1500); }
     await p.waitForTimeout(1000);
     await p.addStyleTag({ content: '.toasts{display:none!important}' });
     await p.screenshot({ path: `docs/screenshots/${name}.png` });

@@ -1,110 +1,275 @@
-<p align="center"><img src="public/icon.svg" width="112" alt="GCP-Mail"></p>
+<div align="center">
 
-<h1 align="center">GCP-Mail</h1>
+<img src="docs/branding/icon-256.png" width="128" alt="GCP-Mail" />
 
-<p align="center"><strong>Cliente de e-mail premium da Gestão Cultural Pro</strong><br>
-Várias contas numa caixa unificada, Neuro Mails para ligar conversas, tarefas e modelos, editor com “/”, IA embarcada, calendário, contatos, mail marketing e WebApps integrados.<br>
-Linux · Windows · Android — Português, English, Español</p>
+# GCP-Mail
 
-<p align="center">
-  <a href="https://github.com/cliqueprojeto/CGP-Mail/releases/latest"><strong>Baixar a última versão</strong></a> ·
-  <a href="docs/release-notes.md">Notas de versão</a> ·
-  <a href="docs/conectar-contas.md">Como conectar sua conta</a> ·
-  <a href="#apoie-o-projeto">Apoie o projeto</a>
-</p>
+**Cliente de e-mail premium: várias contas numa caixa unificada, Neuro Mails, editor com “/”, IA, tarefas, calendário, contatos, mail marketing e WebApps integrados — nativo e com os seus dados no seu computador.**
 
-![Caixa de entrada do GCP-Mail](docs/screenshots/caixa.png)
+Gratuito · Sem anúncios · Linux, Windows e Android · Português, English e Español
 
-> As imagens usam o modo de demonstração, com pessoas, endereços e projetos fictícios.
+[![Última versão](https://img.shields.io/github/v/release/cliqueprojeto/GCP-Mail?label=vers%C3%A3o&color=7c5cff)](https://github.com/cliqueprojeto/GCP-Mail/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/cliqueprojeto/GCP-Mail/total?color=4cc3f5)](https://github.com/cliqueprojeto/GCP-Mail/releases)
+![Plataformas](https://img.shields.io/badge/Linux%20%C2%B7%20Windows%20%C2%B7%20Android-ec4899)
+![Idiomas](https://img.shields.io/badge/PT%20%C2%B7%20EN%20%C2%B7%20ES-34d399)
 
-## Instalar com dois cliques
+**[⬇️ Baixar](#️-download-e-instalação)** · **[✨ Recursos](#-recursos)** · **[⌨️ Comandos /](#️-todos-os-comandos-)** · **[🖼️ Telas](#️-telas)** · **[🔐 Segurança](#-segurança-e-privacidade)** · **[📜 Versões](docs/release-notes.md)** · **[❤️ Apoie](#️-apoie-o-projeto)**
 
-| Sistema | Arquivo na [release](https://github.com/cliqueprojeto/CGP-Mail/releases/latest) | Como instalar |
-| --- | --- | --- |
-| Arch Linux, Manjaro, BigLinux, Omarchy | `gcp-mail-x.y.z-1-x86_64.pkg.tar.zst` | Dois cliques no arquivo (instalador de pacotes) ou `sudo pacman -U gcp-mail-*.pkg.tar.zst` |
-| Ubuntu, Debian, Mint, Pop!_OS | `GCP-Mail_x.y.z_amd64.deb` | Dois cliques no arquivo ou `sudo apt install ./GCP-Mail_*.deb` |
-| Fedora, openSUSE | `GCP-Mail-x.y.z-1.x86_64.rpm` | Dois cliques no arquivo ou `sudo dnf install ./GCP-Mail-*.rpm` |
-| Qualquer Linux | `GCP-Mail_x.y.z_amd64.AppImage` | Torne executável e abra |
-| Windows 10/11 | `GCP-Mail_x.y.z_x64-setup.exe` ou `.msi` | Dois cliques no instalador |
-| Android | `GCP-Mail_x.y.z_android.apk` | Abra o arquivo no celular e permita a instalação |
+🇧🇷 Português · [🇺🇸 English](#-english) · [🇪🇸 Español](#-español)
 
-### Atualizar direto no app
+<img src="docs/screenshots/caixa.png" width="900" alt="Caixa de entrada do GCP-Mail" />
 
-Quem já tem o GCP-Mail instalado não precisa baixar nada à mão: quando sai uma versão nova, aparece o aviso no topo. Em **Atualizar agora**, o app baixa o instalador certo para a sua instalação (pacote Arch, `.deb`, `.rpm`, AppImage ou instalador do Windows), confere a assinatura SHA-256 publicada pelo GitHub, instala — o sistema pede a senha de administrador numa janela própria — e reinicia já na versão nova. A frequência da verificação (ao abrir, semanal, mensal ou nunca) fica em **Configurações → Atualizações**.
+</div>
 
-## O que você encontra
+---
 
-### Contas e caixa de entrada
+## Sobre
 
-**Contas prontas com ícones.** Gmail, Outlook/Hotmail, Microsoft 365, Yahoo, iCloud, Zoho, Proton Bridge, UOL, BOL, Terra, Locaweb, Hostinger, KingHost, GMX, AOL, Yandex, Fastmail, IMAP ou POP3 próprio. Digite o e-mail e o GCP-Mail detecta os servidores; o teste mostra cada etapa (servidor, TLS, login, pastas, envio) e explica o que fazer quando algo falha.
+O **GCP-Mail** faz parte da série de aplicativos **GCP** da [Gestão Cultural Pro](https://www.gestaoculturalpro.com.br). Ele reúne em um único aplicativo nativo:
 
-![Conectar uma conta](docs/screenshots/conta.png)
+- **Cliente de e-mail completo** (no estilo do Gmail): todas as suas contas — Gmail, Outlook, Yahoo, iCloud, Hostinger, KingHost, provedores brasileiros, IMAP ou POP3 — numa caixa unificada, com categorias, marcadores, regras, adiamento e pesquisa avançada.
+- **Neuro Mails**: um mapa em rede onde e-mails, tarefas e modelos viram nós ligados por **sinapses**, com grupos e contadores que se atualizam sozinhos.
+- **Produtividade ao redor do e-mail**: editor com comandos `/`, tarefas no estilo Google Tarefas, calendário, contatos inteligentes, **mail marketing** com construtor de modelos (no estilo Mailchimp/Brevo) e **WebApps** (WhatsApp, Agenda, Drive, ChatGPT, Gemini…) encaixados ao lado do e-mail, no estilo do Opera.
 
-**Organizada do seu jeito.** Caixa unificada ou por conta (troca rápida com Alt+1…9 e modo privacidade que oculta os endereços), espaços por projeto, categorias coloridas no estilo Gmail, regras e filtros, marcadores com cor e ícone, pastas do servidor com cores próprias, favoritos, **Arquivados** (inclusive os do Gmail), caixa **Anexos** com filtros por tipo de arquivo, adiamento com data e hora, conversas agrupadas, marcar tudo como lido e ordenação.
+As mensagens ficam **no seu computador** (SQLite embutido), as senhas no **chaveiro do sistema** e a leitura do servidor não altera nada até você agir. A IA é opcional: você usa a sua própria chave.
 
-**Pesquisa avançada.** Painel no estilo Gmail com remetente e destinatário sugeridos enquanto você digita, assunto, palavras a incluir e excluir, período, tamanho, pasta, anexos, não lidos e favoritos — além dos operadores `from:`, `to:`, `subject:`, `tag:`, `has:attachment`, `is:unread`.
+## 🆕 Novidades recentes
 
-![Pesquisa avançada](docs/screenshots/busca.png)
+| Versão | Destaques |
+|---|---|
+| **1.1.1** | **E-mail → tarefa** pergunta em qual lista salvar (ou cria uma nova), lembra a última escolhida e funciona com vários e-mails de uma vez; tarefas antigas sem lista são recuperadas |
+| **1.1.0** | **Atualização dentro do app** com verificação SHA-256; **WebApps** encaixados ao lado da barra, com recolher/expandir pelo ícone, tamanhos com ímã e **reordenação por arrastar**; arrastar arquivos do computador para o editor; **Arquivados** do Gmail; seletor de hora próprio; pesquisa avançada com sugestões |
+| **1.0.0** | Reconstrução completa em Tauri 2 + React + Rust: contas com ícones e teste em etapas, Neuro Mails, editor com “/”, mail marketing, calendário, contatos, IA, 38 temas, backup criptografado |
 
-### Neuro Mails
+O histórico completo está nas [notas de versão](docs/release-notes.md).
 
-Um ambiente em rede para os seus e-mails, **tarefas e modelos**: busque, selecione um ou vários e crie sinapses. Cada nó mostra remetente, endereço, assunto, data e conta; grupos por conversa, remetente, domínio ou marcador exibem contadores que se atualizam sozinhos. Visualização rápida, painéis redimensionáveis e exportação em imagem.
+## ✨ Recursos
 
-![Neuro Mails](docs/screenshots/neuro.png)
+### 📬 Contas e caixa de entrada
 
-### Editor com “/”
+| | Recurso | Detalhes |
+|---|---|---|
+| 🔌 | **Contas prontas** | Gmail, Outlook/Hotmail, Microsoft 365, Yahoo, iCloud, Zoho, Proton Bridge, UOL, BOL, Terra, Locaweb, Hostinger, KingHost, GMX, AOL, Yandex, Fastmail, IMAP e POP3 próprios — com o ícone de cada provedor |
+| 🧪 | **Teste em etapas** | Servidor, conexão, TLS, autenticação, pastas e envio; mensagens de erro que dizem o que fazer (ex.: gerar a **senha de app** do Google com um botão) |
+| 🗃️ | **Caixa unificada** | Todas as contas juntas ou uma por vez (Alt + 1…9), **espaços** por projeto e **modo privacidade** que oculta os endereços |
+| 🏷️ | **Organização** | Categorias coloridas no estilo Gmail, marcadores com cor e ícone, **regras e filtros**, pastas do servidor com cores próprias, favoritos, conversas agrupadas |
+| ⏰ | **Adiar** | Hoje mais tarde, amanhã, fim de semana, próxima semana ou data e hora à escolha — o e-mail volta com notificação |
+| 🗄️ | **Arquivados e Anexos** | Arquivados de todas as contas (inclusive o "Todos os e-mails" do Gmail) e uma caixa só de anexos, com filtros por tipo de arquivo |
+| 🔎 | **Pesquisa avançada** | Remetente e destinatário sugeridos enquanto você digita, assunto, palavras a incluir e excluir, período, tamanho, pasta, anexos; operadores `from:` `to:` `subject:` `tag:` `has:attachment` `is:unread` |
+| 🛡️ | **Leitor seguro** | HTML isolado, imagens externas bloqueadas até você permitir, prévia de anexos, descadastro com um clique, enquetes que respondem sozinhas |
+| 🔔 | **Notificações** | Do sistema e do celular, com **foco inteligente** (só a categoria Principal) |
 
-Títulos, listas, checklist, destaques, tabelas completas (mesclar células, cores e gráficos), imagens com tamanhos prontos, botões, colunas, enquetes que o destinatário responde com um clique, convites de reunião com ícones de videochamada, vídeos do YouTube, gravação de áudio e vídeo, ícones e emojis com tons de pele, variáveis, modelos e IA. Arraste arquivos do computador para anexar ou incorporar, destinatários sugeridos pelo histórico (com sugestões fixadas por você), assinatura por conta, fonte padrão, desfazer envio, agendamento e prévia no celular.
+### 🧠 Neuro Mails
 
-![Editor com comandos “/”](docs/screenshots/editor.png)
+- **Rede de e-mails, tarefas e modelos**: busque, selecione um ou vários e crie **sinapses** (em cadeia, todos com todos ou ligados a um nó central).
+- Cada nó mostra **remetente, endereço, assunto**, data, conta e marcadores; visualização rápida no estilo *Quick Look*.
+- **Grupos dinâmicos** por conversa, remetente, domínio, marcador ou conta, com contadores de e-mails e não lidos que se atualizam sozinhos.
+- Vários mapas, layouts (força, radial, linha do tempo), painéis redimensionáveis e exportação em imagem.
 
-### Mail marketing e modelos
+### ✍️ Editor de e-mails
 
-Construtor por blocos no estilo Mailchimp/Brevo — blocos, layouts e estilos, zoom do canvas, prévia por dispositivo — e uma galeria com dezenas de modelos para produção cultural, editais, convites, pesquisas, vendas e relacionamento. Campanhas por segmento com personalização, descadastro, envio com ritmo controlado, agendamento e relatório de aberturas e cliques.
+| | Recurso | Detalhes |
+|---|---|---|
+| ⌨️ | **Comando `/`** | Mais de 35 blocos em grupos, com busca: veja a [lista completa](#️-todos-os-comandos-) |
+| 👥 | **Destinatários inteligentes** | Sugestões pelo histórico (Para, Cc e Cco), sugestões **fixadas por você**, contatos frequentes e `@menção` |
+| 📎 | **Anexos** | Botão **Anexar** destacado, **arrastar arquivos do computador** e colar; imagens perguntam se devem ir no corpo ou como anexo |
+| 🖼️ | **Mídia** | Imagens com tamanhos prontos, YouTube com capa, **gravação de áudio e vídeo**, banco de ícones e emojis com tom de pele |
+| 📊 | **Tabelas e gráficos** | Mesclar células, linhas e colunas, cores e gráficos a partir da tabela |
+| 📅 | **Reuniões e enquetes** | Convites com layout próprio e ícones de Meet, Teams, Zoom e Jitsi; enquetes respondidas com um clique |
+| 🔤 | **Tipografia** | Fontes seguras para e-mail, fonte padrão com prévia ao vivo, assinatura por conta com logo |
+| ⏱️ | **Envio** | Desfazer envio, agendar, prévia no computador e no celular, salvar como modelo, janela solta, maximizada ou embutida no leitor |
 
-![Galeria de modelos](docs/screenshots/templates.png)
+### 📣 Mail marketing e modelos
 
-![Construtor de e-mails](docs/screenshots/construtor.png)
+- **Construtor por blocos** no estilo Mailchimp/Brevo: blocos, layouts e estilos, zoom do canvas, propriedades por bloco, prévia por dispositivo.
+- **Galeria com dezenas de modelos** para produção cultural, editais, convites, pesquisas, aulas, vendas, orçamentos e relacionamento; modelos com nome, ícone e cor.
+- **Campanhas** por segmento com personalização (`{{nome}}`), descadastro, envio com ritmo controlado, agendamento e relatório de aberturas e cliques — com um [servidor de rastreamento gratuito](tracking/README.md) no Cloudflare.
 
-![Nova campanha](docs/screenshots/campanhas.png)
+### ✅ Tarefas, 📅 calendário e 👥 contatos
 
-### Tarefas, calendário e contatos
+- **Tarefas no estilo Google Tarefas**: listas, **Kanban** e **tabela**; data e hora, lembretes, repetição, subtarefas, estrela; **transformar e-mails em tarefas** escolhendo a lista; visualização padrão à sua escolha.
+- **Calendário**: mês, semana, dia e agenda; lembretes por notificação e por e-mail; convites `.ics`; calendários do Google, Outlook e iCloud por endereço ICS.
+- **Contatos**: coletados dos e-mails, salvos e editados direto da mensagem recebida, **segmentos**, sincronização com as contas, importação e exportação CSV e vCard.
 
-**Tarefas no estilo Google Tarefas.** Listas, Kanban (a fazer, fazendo, concluído) e tabela; data e hora, lembretes, repetição, subtarefas, estrela e transformar e-mails em tarefas. Escolha qual visualização abre por padrão.
+### 🌐 WebApps integrados
 
-![Tarefas em Kanban](docs/screenshots/tarefas.png)
+WhatsApp, Telegram, Google, Agenda, Keep, Drive, Tradutor, Maps, ChatGPT, Gemini, Claude, Spotify, YouTube, Netflix, Prime Video, Instagram, Facebook, Discord, X, TikTok, Teams, Jitsi e outros — **com os ícones originais** — numa barra lateral no estilo do Opera.
 
-**Calendário.** Mês, semana, dia e agenda; lembretes por notificação e por e-mail; convites `.ics` com layout personalizado; calendários do Google/Outlook/iCloud por endereço ICS.
+- O WebApp abre **encaixado ao lado da barra**, sem cobrir os ícones nem o e-mail; clique no ícone para **expandir ou recolher**; abrir outro recolhe o atual.
+- Os recolhidos continuam **logados em segundo plano**; o × fecha e libera memória.
+- Tamanhos com **ímã** (compacto, padrão, metade, máximo), barra de carregamento, voltar/avançar, copiar link, abrir em janela ou no navegador e `Ctrl + Shift + E`.
+- **Arraste os ícones** para mudar a ordem; adicione os seus próprios WebApps.
 
-![Calendário](docs/screenshots/calendario.png)
+### 🤖 Inteligência artificial (opcional)
 
-**Contatos inteligentes.** Coletados dos e-mails, salvos e editados direto da mensagem recebida, segmentos, sincronização com as contas e importação/exportação CSV e vCard.
+Resumo, tarefas, marcadores e categorias automáticas, respostas, tradução, mudança de tom, assuntos sugeridos, geração de modelos e um **assistente** que também age no app. Provedores: **Anthropic Claude, OpenAI, Google Gemini, OpenRouter, Groq e Ollama (local)** — com a sua própria chave.
 
-![Contatos](docs/screenshots/contatos.png)
+### 🎨 Interface
 
-### WebApps integrados
+- **38 temas**: Gestão Cultural Pro, premium claros e escuros, paletas de editores no estilo Omarchy (Tokyo Night, Catppuccin, Gruvbox, Nord, Dracula, Rosé Pine…), retrôs (Fósforo CRT, Âmbar 1984, Synthwave, Clássico 95), tema personalizado e seguir o sistema — **contraste do texto calculado automaticamente** em todos.
+- **Português, inglês e espanhol**, com troca rápida PT · EN · ES.
+- Painéis redimensionáveis que lembram o tamanho, barra lateral recolhível, menus de botão direito e responsivo para celular e tablet.
+- **Atualizações dentro do app** a partir das [Releases](https://github.com/cliqueprojeto/GCP-Mail/releases), com verificação SHA-256.
 
-WhatsApp, Google Agenda, Keep, Drive, Tradutor, ChatGPT, Gemini, Claude, Spotify, YouTube, Netflix, Instagram, Discord e muitos outros, com os ícones originais, numa barra lateral no estilo Opera. O WebApp abre encaixado ao lado da barra, sem cobrir os ícones nem o e-mail: clique no ícone para expandir ou recolher, arraste a borda com encaixe em tamanhos prontos e feche quando quiser liberar memória. Os recolhidos continuam logados em segundo plano. **Arraste os ícones fixados para mudar a ordem.**
+## ⌨️ Todos os comandos `/`
 
-![WebApps](docs/screenshots/webapps.png)
+Digite `/` em qualquer linha do editor e continue digitando para filtrar (ex.: `/tab`, `/enquete`, `/youtube`).
 
-### IA, temas e segurança
+<img src="docs/screenshots/editor.png" width="760" alt="Menu do comando /" />
 
-**IA com a sua chave.** Claude, OpenAI, Gemini, OpenRouter, Groq ou Ollama local. Resumo, tarefas, marcadores, classificação, respostas, tradução e um assistente que também age no app.
+| Grupo | Comando | O que faz |
+|---|---|---|
+| 🔤 **Texto** | Texto · Título 1 · Título 2 · Título 3 | Parágrafo e títulos |
+| 📋 **Listas** | Lista · Lista numerada · Checklist | Marcadores, passos em ordem e caixas de seleção |
+| 🧱 **Blocos** | Citação | Destaca uma fala ou trecho |
+| | Destaque: informação · atenção · sucesso · ideia | Caixas coloridas para avisos, prazos, confirmações e sugestões |
+| | Divisor · Bloco de código | Linha separadora e texto monoespaçado |
+| | Tabela | Tabela 3×3 com cabeçalho, mesclar células e cores |
+| | Duas colunas | Conteúdo lado a lado (empilha no celular) |
+| | Gráfico | Gráfico a partir da tabela onde está o cursor |
+| 🖼️ **Mídia e anexos** | Imagem · Anexar arquivo | Imagem do computador (no corpo ou anexada) e PDF, planilhas, fotos… |
+| | Gravar áudio · Gravar vídeo | Pelo microfone ou pela câmera, com capa no e-mail |
+| | YouTube · Incorporar | Capa do vídeo com play; Forms, Calendly, Figma, Loom, código… |
+| | Ícones e emojis | Banco com milhares de ícones coloridos e emojis com tom de pele |
+| 🧩 **Interativos** | Botão · Link | Chamada para ação e texto com endereço |
+| | Enquete / pesquisa | Pergunta com opções respondidas com um clique |
+| | Agendar reunião | Cartão com data e link de videochamada, cria o evento no calendário |
+| ➕ **Inserir** | Data e hora · Mencionar contato | Data atual; `@` insere o nome e adiciona aos destinatários |
+| | Variável: nome · Variável: e-mail | `{{nome}}` e `{{email}}` para personalizar |
+| | Assinatura · Modelo · Salvar como modelo | Assinatura da conta, modelo salvo ou guardar este e-mail em Modelos |
+| 🤖 **IA** | Escrever com IA · Continuar escrevendo | Redige a partir de um pedido ou continua do cursor |
+| | Resumir · Traduzir · Mudar tom | Resumo em tópicos, tradução e tom formal, amigável, persuasivo… |
+| | Gerar modelo | Cria um modelo de e-mail completo |
 
-**Do seu jeito.** 38 temas — Gestão Cultural Pro, premium claros e escuros, paletas de editores no estilo Omarchy (Tokyo Night, Catppuccin, Gruvbox, Nord, Dracula…), retrôs (Fósforo CRT, Âmbar 1984, Synthwave, Clássico 95) — além de tema personalizado e acompanhamento do tema do sistema. O contraste do texto é calculado automaticamente em todos eles.
+**Outros atalhos de escrita:** selecione um trecho para formatar ou pedir à IA · `@` menciona um contato · arraste arquivos para anexar · cole um link do YouTube sozinho para virar cartão de vídeo.
 
-![Temas](docs/screenshots/temas.png)
+## ⬇️ Download e instalação
 
-**Seguro e seu.** Senhas no chaveiro do sistema, senha para abrir o app (digital no Android), backup criptografado para restaurar após formatar, imagens externas bloqueadas por padrão e leitura do servidor sem alterações até você agir.
+Baixe o arquivo do seu sistema na [página da última versão](https://github.com/cliqueprojeto/GCP-Mail/releases/latest). **Dois cliques e pronto** — nada mais precisa ser instalado.
 
-## Desenvolvimento
+| Sistema | Arquivo | Como instalar |
+|---|---|---|
+| **Arch, Omarchy, BigLinux, Manjaro, EndeavourOS** | `gcp-mail-x.y.z-1-x86_64.pkg.tar.zst` | Dê dois cliques (abre no gerenciador de pacotes) e confirme. |
+| **Debian, Ubuntu, Mint, Pop!_OS, Zorin** | `GCP-Mail_x.y.z_amd64.deb` | Dê dois cliques e escolha **Instalar**. |
+| **Fedora, openSUSE, RHEL** | `GCP-Mail-x.y.z-1.x86_64.rpm` | Dê dois cliques e escolha **Instalar**. |
+| **Qualquer Linux** | `GCP-Mail_x.y.z_amd64.AppImage` | Torne executável e abra. |
+| **Windows 10/11** | `GCP-Mail_x.y.z_x64-setup.exe` ou `.msi` | Dê dois cliques e avance. |
+| **Android 7.0+ (celular e tablet)** | `GCP-Mail_x.y.z_android.apk` | Baixe pelo celular, toque no arquivo, permita *Instalar apps desconhecidos* e confirme. |
 
-Requisitos: Node 22, Rust estável e as dependências do Tauri 2 para o seu sistema ([guia](https://v2.tauri.app/start/prerequisites/)).
+<details>
+<summary><b>Instalar pelo terminal (Linux)</b></summary>
 
-```sh
-git clone https://github.com/cliqueprojeto/CGP-Mail.git
-cd CGP-Mail
+```bash
+# Arch / Omarchy / BigLinux / Manjaro
+sudo pacman -U gcp-mail-*-x86_64.pkg.tar.zst
+
+# Debian / Ubuntu / Mint
+sudo apt install ./GCP-Mail_*_amd64.deb
+
+# Fedora
+sudo dnf install ./GCP-Mail-*.x86_64.rpm
+```
+
+Depois, abra pelo menu de aplicativos ou rode `gcp-mail`.
+</details>
+
+<details>
+<summary><b>Atualizar direto no app</b></summary>
+
+Quando sai uma versão nova, aparece um aviso no topo do app. Em **Atualizar agora**, o GCP-Mail baixa o instalador certo para a forma como você o instalou (pacote Arch, `.deb`, `.rpm`, AppImage ou instalador do Windows), **confere o SHA-256** publicado pelo GitHub, instala — o sistema pede a senha de administrador numa janela própria — e reinicia já na versão nova. A frequência da verificação (ao abrir, semanal, mensal ou nunca) fica em **Configurações → Atualizações**.
+</details>
+
+<details>
+<summary><b>Avisos de segurança no primeiro uso (Windows)</b></summary>
+
+O GCP-Mail ainda não usa certificado pago de assinatura de código, por isso o Windows pode exibir um aviso na primeira vez: clique em **Mais informações → Executar assim mesmo**.
+</details>
+
+<details>
+<summary><b>Verificar a integridade do download</b></summary>
+
+Cada arquivo da release mostra o seu SHA-256 na página do GitHub. Para conferir:
+
+```bash
+sha256sum GCP-Mail_*_amd64.deb
+```
+</details>
+
+<details>
+<summary><b>Conectar Gmail, Outlook e outros</b></summary>
+
+Veja o passo a passo em [docs/conectar-contas.md](docs/conectar-contas.md) — inclusive como gerar a **senha de app** do Google, da Microsoft e do Yahoo.
+</details>
+
+### Tudo embutido
+
+O instalador já traz o núcleo nativo (Rust), o banco de dados SQLite, as fontes e todas as bibliotecas. No Windows, o WebView2 (já presente no Windows 10/11 atualizados) é instalado automaticamente se faltar; no Linux, o gerenciador de pacotes resolve as dependências do sistema sozinho.
+
+## 🖼️ Telas
+
+> As telas usam apenas dados fictícios do modo de demonstração.
+
+| Neuro Mails | Editor com comando `/` |
+|---|---|
+| <img src="docs/screenshots/neuro.png" alt="Neuro Mails" /> | <img src="docs/screenshots/editor.png" alt="Editor" /> |
+| **Pesquisa avançada** | **WebApps integrados** |
+| <img src="docs/screenshots/busca.png" alt="Pesquisa avançada" /> | <img src="docs/screenshots/webapps.png" alt="WebApps" /> |
+| **Galeria de modelos** | **Construtor de e-mails** |
+| <img src="docs/screenshots/templates.png" alt="Modelos" /> | <img src="docs/screenshots/construtor.png" alt="Construtor" /> |
+| **Tarefas em Kanban** | **Calendário** |
+| <img src="docs/screenshots/tarefas.png" alt="Tarefas" /> | <img src="docs/screenshots/calendario.png" alt="Calendário" /> |
+| **Contatos** | **Nova campanha** |
+| <img src="docs/screenshots/contatos.png" alt="Contatos" /> | <img src="docs/screenshots/campanhas.png" alt="Campanhas" /> |
+| **Conectar uma conta** | **38 temas** |
+| <img src="docs/screenshots/conta.png" alt="Conectar conta" /> | <img src="docs/screenshots/temas.png" alt="Temas" /> |
+| **Tema Violeta Noturno** | **Neuro Mails no Tokyo Night** |
+| <img src="docs/screenshots/escuro-caixa.png" alt="Tema escuro" /> | <img src="docs/screenshots/escuro-neuro.png" alt="Neuro Mails no tema escuro" /> |
+| **Tarefas em tabela no Catppuccin** | |
+| <img src="docs/screenshots/escuro-tarefas.png" alt="Tarefas no tema escuro" /> | |
+
+## 🔐 Segurança e privacidade
+
+- **Seus dados ficam no seu computador**: mensagens, contatos, tarefas e configurações num banco SQLite local; nada passa por servidores do GCP-Mail.
+- **Senhas e chaves** (contas, IA, rastreamento) no **chaveiro do sistema**; sem chaveiro, num cofre local cifrado com **AES-256-GCM**.
+- **Senha para abrir o app** (e digital no Android), com bloqueio manual.
+- **Backup criptografado** (Argon2 + AES-256-GCM) para restaurar tudo depois de formatar ou trocar de computador.
+- **Leitura sem alterações**: o app não move, apaga nem marca nada no servidor até você agir; imagens externas bloqueadas por padrão para evitar rastreadores.
+- Conexões sempre com **TLS**; atualizações com verificação **SHA-256**.
+- Detalhes em [docs/privacidade.md](docs/privacidade.md).
+
+## ⌨️ Atalhos
+
+| Atalho | Ação |
+|---|---|
+| `C` ou `Ctrl/⌘ + N` | Escrever e-mail |
+| `/` ou `Ctrl/⌘ + K` | Buscar e-mails |
+| `Ctrl/⌘ + R` | Sincronizar todas as contas |
+| `J` / `K` ou `↓` / `↑` | Próximo / anterior |
+| `R` | Responder |
+| `E` | Arquivar |
+| `#` ou `Delete` | Excluir |
+| `S` | Favoritar |
+| `U` | Marcar como não lido |
+| `Esc` | Fechar o e-mail aberto |
+| `Alt + 1…9` | Trocar de conta |
+| `Ctrl + Shift + E` | Recolher ou reabrir o WebApp |
+| `Ctrl/⌘ + Enter` | Enviar (no editor) |
+
+## 📱 Android (celular e tablet)
+
+App **nativo**, com os mesmos recursos do computador e uma interface pensada para toque: menu em gaveta, leitor em tela cheia, editor com barra de envio fixa, tarefas, calendário em agenda, contatos e **digital** para abrir o app.
+
+| Caixa de entrada | Leitor | Editor |
+|---|---|---|
+| <img src="docs/screenshots/android/01-caixa.png" width="220" alt="Caixa de entrada no Android" /> | <img src="docs/screenshots/android/02-leitor.png" width="220" alt="Leitor no Android" /> | <img src="docs/screenshots/android/03-editor.png" width="220" alt="Editor no Android" /> |
+| **Tarefas** | **Agenda** | **Contatos** |
+| <img src="docs/screenshots/android/04-tarefas.png" width="220" alt="Tarefas no Android" /> | <img src="docs/screenshots/android/05-calendario.png" width="220" alt="Agenda no Android" /> | <img src="docs/screenshots/android/06-contatos.png" width="220" alt="Contatos no Android" /> |
+
+## 🛠️ Desenvolvimento
+
+```bash
+git clone https://github.com/cliqueprojeto/GCP-Mail.git
+cd GCP-Mail
 npm install
 npm run tauri dev        # app nativo com recarga automática
 npm run dev              # só a interface no navegador, com dados de demonstração
@@ -113,19 +278,55 @@ cd src-tauri && cargo test   # núcleo IMAP/SMTP/POP3 contra servidor TLS local
 npm run tauri build      # instaladores do seu sistema
 ```
 
-Estrutura: `src/` interface (React + TypeScript), `src-tauri/` núcleo nativo (Rust: IMAP, POP3, SMTP, SQLite, cofre de senhas, IA, backup, atualizador), `tracking/` endpoint opcional de métricas de campanhas, `packaging/arch/` pacote Arch. As capturas desta página são geradas por `tests/docs-shots.cjs` a partir do modo de demonstração. Releases são publicadas pelo GitHub Actions ao criar uma tag `vX.Y.Z`.
+Requisitos: Node 22, Rust estável e, no Linux, `libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev`. Para lançar uma versão: atualize `version` em `package.json`, `src-tauri/Cargo.toml` e `src-tauri/tauri.conf.json`, escreva as notas em [docs/release-notes.md](docs/release-notes.md) e crie a tag `vX.Y.Z` — ou use **Actions → Release → Run workflow** informando a versão. O [release.yml](.github/workflows/release.yml) compila e publica os instaladores de Linux (Arch, deb, rpm, AppImage), Windows e Android. As capturas desta página são geradas por `tests/docs-shots.cjs`.
 
-## Apoie o projeto
+Estrutura: `src/` interface (React + TypeScript), `src-tauri/` núcleo nativo (Rust: IMAP, POP3, SMTP, SQLite, cofre de senhas, IA, backup, atualizador, WebApps), `tracking/` servidor opcional de métricas de campanhas, `packaging/arch/` pacote Arch.
 
-O GCP-Mail é gratuito e sem anúncios. Se ele ajuda no seu dia a dia, considere apoiar o desenvolvimento — também pelo menu **Apoie o projeto** dentro do app.
+**Tecnologias:** Tauri 2 · Rust · SQLite (FTS5) · React · TypeScript · TipTap/ProseMirror · async-imap · lettre · rustls · d3-force · Lucide · ical.js · Argon2 · AES-256-GCM.
 
-- **PIX (Brasil):** abra o app em **Apoie o projeto** para ler o QR Code ou copiar o código.
-- **Stripe (internacional):** [donate.stripe.com/fZu4gzeBSfhbd7451F6Ri00](https://donate.stripe.com/fZu4gzeBSfhbd7451F6Ri00)
+## ❤️ Apoie o projeto
 
-## Licença
+O GCP-Mail é gratuito e sem anúncios. Se ele ajuda no seu trabalho, considere apoiar o desenvolvimento — também pelo menu **Apoie o projeto** dentro do app:
 
-Copyright © 2026 Bruno Albertini | Gestão Cultural Pro. Todos os direitos reservados. Veja [LICENSE](LICENSE).
+| PIX (Brasil) | Stripe (internacional) |
+|---|---|
+| <img src="docs/pix-qrcode.png" width="200" alt="QR Code PIX" /> | [**Contribuir via Stripe →**](https://donate.stripe.com/fZu4gzeBSfhbd7451F6Ri00) |
+| <details><summary>Código PIX copia e cola</summary><code>00020126850014br.gov.bcb.pix0136e474b71b-7491-4eac-992f-632652e5a4eb0223DEV GESTAO CULTURAL PRO5204000053039865802BR5915BRUNO ALBERTINI6006BRASIL62200516ChromeExtensions63042B27</code></details> | Qualquer valor, checkout seguro. |
+
+O apoio é voluntário: todas as funções estão disponíveis sem contribuição.
+
+## 📄 Licença
+
+Copyright © 2026 Bruno Albertini | Gestão Cultural Pro. Todos os direitos reservados. Veja [LICENSE](LICENSE). Desenvolvido por **Bruno Albertini** · [Gestão Cultural Pro](https://www.gestaoculturalpro.com.br).
 
 ---
 
-Desenvolvido por **Bruno Albertini** | [Gestão Cultural Pro](https://gestaoculturalpro.com.br)
+## 🇺🇸 English
+
+**GCP-Mail** is a premium email client that brings all your accounts into one unified inbox, with **Neuro Mails** (a network map linking emails, tasks and templates through synapses), a `/` command editor, built-in AI, tasks, calendar, contacts, email marketing and integrated **web apps** — native for Linux, Windows and Android, with your data stored on your own device.
+
+- **Accounts:** Gmail, Outlook/Microsoft 365, Yahoo, iCloud, Zoho, Proton Bridge, Hostinger, Brazilian providers, IMAP and POP3, with a step-by-step connection test and actionable errors.
+- **Inbox:** unified or per account (Alt+1…9), privacy mode, color categories, labels, rules, snooze, Archived and Attachments boxes, Gmail-style advanced search with contact suggestions.
+- **Neuro Mails:** synapses between emails, tasks and templates; dynamic groups with live counters.
+- **Editor:** 35+ `/` commands, smart recipients, drag-and-drop attachments, tables and charts, polls, meeting invites, audio/video recording, YouTube, icons and emojis, undo send, scheduling.
+- **Email marketing:** Mailchimp/Brevo-style block builder, dozens of templates, segmented campaigns with open/click tracking.
+- **Tasks, calendar and contacts:** Google Tasks-style lists, Kanban and table; turn emails into tasks; ICS calendars; smart contacts and segments.
+- **Web apps:** WhatsApp, Google apps, ChatGPT, Gemini, Claude, Spotify and more, docked Opera-style next to your email, collapsible and reorderable.
+- **AI (optional, your own key):** Claude, OpenAI, Gemini, OpenRouter, Groq, Ollama.
+- **38 themes** with automatic text contrast, Portuguese/English/Spanish, in-app updates with SHA-256 verification, encrypted backup and app lock.
+
+Download the installer for your system from the [latest release](https://github.com/cliqueprojeto/GCP-Mail/releases/latest). Developed by **Bruno Albertini** · [Gestão Cultural Pro](https://www.gestaoculturalpro.com.br).
+
+## 🇪🇸 Español
+
+**GCP-Mail** es un cliente de correo premium que reúne todas tus cuentas en una bandeja unificada, con **Neuro Mails** (un mapa en red que conecta correos, tareas y plantillas mediante sinapsis), editor con comandos `/`, IA integrada, tareas, calendario, contactos, email marketing y **web apps** integradas — nativo para Linux, Windows y Android, con tus datos en tu propio dispositivo.
+
+- **Cuentas:** Gmail, Outlook/Microsoft 365, Yahoo, iCloud, Zoho, Proton Bridge, Hostinger, IMAP y POP3, con prueba de conexión paso a paso.
+- **Bandeja:** unificada o por cuenta, modo privacidad, categorías, etiquetas, reglas, posponer, Archivados y Adjuntos, búsqueda avanzada con sugerencias.
+- **Neuro Mails:** sinapsis entre correos, tareas y plantillas; grupos con contadores en vivo.
+- **Editor:** más de 35 comandos `/`, destinatarios inteligentes, adjuntos arrastrando, tablas y gráficos, encuestas, invitaciones, grabación de audio y video.
+- **Email marketing:** constructor por bloques, decenas de plantillas y campañas segmentadas con métricas.
+- **Tareas, calendario y contactos**, **web apps** acopladas al estilo Opera e **IA opcional** con tu propia clave.
+- **38 temas** con contraste automático, portugués/inglés/español y actualizaciones dentro de la app.
+
+Descarga el instalador de tu sistema en la [última versión](https://github.com/cliqueprojeto/GCP-Mail/releases/latest). Desarrollado por **Bruno Albertini** · [Gestão Cultural Pro](https://www.gestaoculturalpro.com.br).

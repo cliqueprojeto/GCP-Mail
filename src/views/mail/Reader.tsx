@@ -5,6 +5,7 @@ import {
   Archive, ArrowLeft, Bot, CalendarPlus, ChevronDown, Download, FileText, Forward, Inbox, ListChecks, MailOpen, MoreHorizontal,
   Paperclip, Reply, ReplyAll, ShieldAlert, BrainCircuit, Star, Tags, Trash2, Languages, MailX, Folders,
 } from 'lucide-react';
+import '../../i18n/tasks';
 import { useT } from '../../i18n';
 import { useApp } from '../../store/app';
 import { api, isTauri } from '../../lib/api';
@@ -265,7 +266,7 @@ export function Reader({ onBack }: { onBack: () => void }) {
             { label: t('mail.replyAll'), icon: <ReplyAll size={15} />, onClick: () => s.openComposer({ mode: 'replyAll', source: head }) },
             { label: t('mail.forward'), icon: <Forward size={15} />, onClick: () => s.openComposer({ mode: 'forward', source: head }) },
             { divider: true, label: '' },
-            { label: t('mail.createTask'), icon: <ListChecks size={15} />, onClick: () => void import('../tasks/TasksPanel').then((m) => { m.createTaskFromMessage(head); s.toast(t('mail.taskCreated'), 'success', { label: t('common.open'), run: () => s.go('tasks') }); }) },
+            { label: t('mail.createTask'), icon: <ListChecks size={15} />, onClick: () => void import('../tasks/TaskListPicker').then((m) => m.askTaskList([head])) },
             { label: t('mail.createEvent'), icon: <CalendarPlus size={15} />, onClick: () => void import('../../lib/reminders').then((m) => m.createEventFromMessage(head)) },
             ...CategoryMenuItems([head]),
             ...(head.listUnsubscribe ? [{ divider: true, label: '' }, { label: t('mail.unsubscribe'), icon: <MailX size={15} />, onClick: () => void unsubscribe(head) }] : []),
@@ -335,7 +336,8 @@ function TaskListMenu({ msg }: { msg: MessageSummary }) {
   return (
     <Menu align="right" width={240} trigger={(o) => <IconButton label={t('mail.createTask')} icon={<ListPlus size={18} />} onClick={o} />}
       items={[
-        ...lists.map((l) => ({ label: l.name, icon: <ListChecks size={15} />, onClick: () => add(l.id) })),
+        ...lists.map((l) => ({ label: l.name || t('tk.defaultList'), icon: <ListChecks size={15} />, onClick: () => add(l.id) })),
+        { label: t('tk.pickNew'), icon: <ListPlus size={15} />, onClick: () => void import('../tasks/TaskListPicker').then((m) => m.askTaskList([msg])) },
         { divider: true, label: '' },
         { label: t('mail.openTasks'), icon: <ListChecks size={15} />, onClick: () => useApp.getState().go('tasks') },
       ]} />
