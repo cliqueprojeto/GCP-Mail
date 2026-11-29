@@ -5,6 +5,7 @@ pkgver=1.1.0
 pkgrel=1
 pkgdesc='GCP-Mail — cliente de e-mail premium da Gestão Cultural Pro'
 arch=('x86_64')
+options=('!debug')
 url='https://github.com/cliqueprojeto/CGP-Mail'
 license=('custom')
 depends=('webkit2gtk-4.1' 'gtk3' 'libsoup3' 'openssl' 'hicolor-icon-theme')

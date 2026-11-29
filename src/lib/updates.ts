@@ -47,7 +47,7 @@ export function bestAsset(info: ReleaseInfo, platform: string) {
   if (platform === 'windows') return by(/setup\.exe$/i) ?? by(/\.msi$/i);
   if (platform === 'android') return by(/\.apk$/i);
   if (platform === 'macos') return by(/\.dmg$/i);
-  return by(/\.pkg\.tar\.zst$/i) ?? by(/\.deb$/i) ?? by(/\.AppImage$/i) ?? by(/\.rpm$/i);
+  return by(/^gcp-mail-(?!debug)[^/]*\.pkg\.tar\.zst$/i) ?? by(/\.deb$/i) ?? by(/\.AppImage$/i) ?? by(/\.rpm$/i);
 }
 
 /** Verifica conforme a frequência escolhida (ou sempre, se manual). */
@@ -88,7 +88,7 @@ export async function installKind(): Promise<InstallKind> {
 export function assetForKind(info: ReleaseInfo, kind: InstallKind) {
   const by = (re: RegExp) => info.assets.find((a) => re.test(a.name));
   switch (kind) {
-    case 'pacman': return by(/\.pkg\.tar\.zst$/i);
+    case 'pacman': return by(/^gcp-mail-(?!debug)[^/]*\.pkg\.tar\.zst$/i);
     case 'deb': return by(/\.deb$/i);
     case 'rpm': return by(/\.rpm$/i);
     case 'appimage': return by(/\.AppImage$/i);
