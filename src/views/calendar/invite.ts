@@ -285,7 +285,10 @@ export function inviteDesign(ev: CalEvent, o: InviteOptions): EmailDesign {
   head.padding = 28;
 
   const event = newRow(1, [[b('event', {
-    title: ev.title, date: when.date, time: when.time, place: ev.location ?? (vp?.name ?? ''),
+    title: ev.title,
+    date: new Date(ev.start).toLocaleDateString(locales[o.lang], { day: '2-digit', month: 'short' }).replace('.', ''),
+    time: `${new Date(ev.start).toLocaleDateString(locales[o.lang], { weekday: 'long' })} · ${when.time}`,
+    place: ev.location ?? (vp?.name ?? ''),
     buttonLabel: vp && ev.url ? t('inv.join') : 'Google Agenda', buttonUrl: vp && ev.url ? ev.url : googleCalendarUrl(ev), accent: o.accent,
   })]]);
 
@@ -300,8 +303,8 @@ export function inviteDesign(ev: CalEvent, o: InviteOptions): EmailDesign {
   ]]);
 
   const cal = newRow(2, [
-    [btn('Google Agenda', googleCalendarUrl(ev), p.card, p.text)],
-    [btn('Outlook', outlookCalendarUrl(ev), p.card, p.text)],
+    [btn('Google Agenda', googleCalendarUrl(ev), p.soft, p.text)],
+    [btn('Outlook', outlookCalendarUrl(ev), p.soft, p.text)],
   ]);
 
   const rsvpTitle = newRow(1, [[b('heading', { text: t('inv.rsvp'), level: 3, align: 'center', color: p.text, size: 17 })]]);

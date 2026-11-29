@@ -29,11 +29,11 @@ const T = (id: string, name: string, group: ThemeGroup, bg: string, sidebar: str
 export const THEMES: ThemeBase[] = [
   // Marca Gestão Cultural Pro
   T('gcp', 'Gestão Cultural Pro', 'brand', '#ffffff', '#f6f4fe', '#ffffff', '#1d1838', '#625c7f', '#5e3feb', ['#5e3feb', '#ec4899', '#22c55e']),
-  T('gcp-dark', 'Violeta Noturno', 'brand', '#14111f', '#0f0c18', '#1c1830', '#ece9fb', '#a49ec4', '#8b6cff', ['#8b6cff', '#f472b6', '#34d399']),
+  T('gcp-dark', 'Violeta Noturno', 'brand', '#0f0d17', '#0a0911', '#191626', '#f1effa', '#a9a4c4', '#7c5cff', ['#8b6cff', '#f472b6', '#34d399']),
 
   // Premium escuros
-  T('nebula', 'Nebula', 'premium-dark', '#0f1020', '#0b0c18', '#171931', '#e8e9ff', '#9a9cc6', '#7c83ff', ['#7c83ff', '#f472b6', '#22d3ee']),
-  T('carbon', 'Carbon', 'premium-dark', '#161616', '#101010', '#1f1f1f', '#f2f2f2', '#a3a3a3', '#f59e0b', ['#f59e0b', '#ef4444', '#3b82f6']),
+  T('nebula', 'Nebula', 'premium-dark', '#0c0d1a', '#080913', '#161834', '#eef0ff', '#a3a6cf', '#6d75ff', ['#7c83ff', '#f472b6', '#22d3ee']),
+  T('carbon', 'Carbon', 'premium-dark', '#121212', '#0b0b0b', '#1c1c1c', '#f5f5f5', '#a8a8a8', '#f59e0b', ['#f59e0b', '#ef4444', '#3b82f6']),
   T('emerald', 'Emerald', 'premium-dark', '#0c1714', '#08110e', '#12211c', '#e3f5ee', '#8fb5a7', '#10b981', ['#10b981', '#f472b6', '#38bdf8']),
   T('noir', 'Noir Edition', 'premium-dark', '#0a0a0b', '#000000', '#141416', '#f5f5f5', '#9b9ba1', '#e5e5e5', ['#ffffff', '#f87171', '#60a5fa']),
   T('cyber', 'Cyber', 'premium-dark', '#0a0b1a', '#06071a', '#121433', '#e6f7ff', '#8ea3c7', '#00e5ff', ['#00e5ff', '#ff2bd6', '#fffb00']),
@@ -70,7 +70,7 @@ export const THEMES: ThemeBase[] = [
   T('retro-terminal', 'Terminal', 'retro', '#0c0c0c', '#000000', '#161616', '#e5e5e5', '#9a9a9a', '#22c55e', ['#22c55e', '#facc15', '#38bdf8'], { font: 'mono', radius: 3 }),
 
   // Escuros e claros clássicos
-  T('midnight', 'Midnight', 'dark', '#0d1117', '#090c10', '#161b22', '#e6edf3', '#8d96a0', '#58a6ff', ['#58a6ff', '#f778ba', '#3fb950']),
+  T('midnight', 'Midnight', 'dark', '#0d1117', '#080b10', '#161c25', '#e9eef5', '#93a0ae', '#4b9bff', ['#58a6ff', '#f778ba', '#3fb950']),
   T('graphite', 'Grafite', 'dark', '#1c1c1e', '#161618', '#2c2c2e', '#f2f2f7', '#a1a1a8', '#0a84ff', ['#0a84ff', '#ff375f', '#30d158']),
   T('deep-ocean', 'Deep Ocean', 'dark', '#0b1526', '#08101d', '#12213a', '#e3edf9', '#8ea6c4', '#38bdf8', ['#38bdf8', '#f472b6', '#4ade80']),
   T('snow', 'Snow', 'light', '#ffffff', '#f5f6f8', '#ffffff', '#16181d', '#5e6470', '#4f46e5', ['#4f46e5', '#e11d48', '#059669']),
@@ -99,11 +99,12 @@ export function resolveTheme(base: ThemeBase): ResolvedTheme {
   let muted = base.muted;
   for (const s of [bg, sidebar, surface, surface2, hover, selectedBg, selectedBg]) muted = ensureContrast(muted, s, 4.5);
 
-  const accent = base.accent;
-  const accentFg = bestText(accent);
-  const accentHover = mix(accent, dark ? '#ffffff' : '#000000', 0.1);
+  // Botões e itens ativos: fundo do acento escurecido até o texto BRANCO ficar legível (regra visual do app).
+  const accent = ensureContrast(base.accent, '#ffffff', 4.6);
+  const accentFg = '#ffffff';
+  const accentHover = ensureContrast(mix(accent, '#000000', 0.12), '#ffffff', 4.6);
   // Acento usado como texto (links, abas ativas, ícones) precisa ser legível sobre fundos.
-  let accentText = accent;
+  let accentText = base.accent;
   for (const s of [bg, sidebar, surface, surface2]) accentText = ensureContrast(accentText, s, 4.5);
   const accentSoft = mix(surface, accent, dark ? 0.2 : 0.11);
   const accentSoftText = ensureContrast(ensureContrast(accentText, accentSoft, 4.5), mix(sidebar, accent, dark ? 0.2 : 0.11), 4.5);
@@ -146,8 +147,8 @@ export function resolveTheme(base: ThemeBase): ResolvedTheme {
     '--radius': `${base.radius ?? 10}px`,
     '--radius-sm': `${Math.max(0, (base.radius ?? 10) - 4)}px`,
     '--font': base.font === 'mono' || base.font === 'retro'
-      ? "'JetBrains Mono', 'Fira Code', 'Cascadia Code', ui-monospace, monospace"
-      : "'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif",
+      ? "'JetBrains Mono Variable', 'JetBrains Mono', 'Fira Code', ui-monospace, monospace"
+      : "'Inter Variable', 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif",
     '--color-scheme': dark ? 'dark' : 'light',
   };
   return { id: base.id, dark, vars };

@@ -1,6 +1,6 @@
 // Painel de propriedades de cada bloco do construtor.
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, BrainCircuit, Trash2 } from 'lucide-react';
 import { Button, IconButton, Modal, Select, Spinner, Toggle } from '../../ui';
 import { useApp } from '../../store/app';
 import { aiRun } from '../../lib/ai';
@@ -144,7 +144,7 @@ export function BlockProps({ block: b, onPatch, t }: { block: Block; onPatch: (p
       <RichField label={t('mk.text')} value={b.html} onChange={(v) => p({ html: v })} />
       <Prop label={t('mk.writeWithAi')}>
         <div className="mk-ai-row">
-          {aiBusy ? <Spinner /> : <Sparkles size={15} className="accent-text" />}
+          {aiBusy ? <Spinner /> : <BrainCircuit size={15} className="accent-text" />}
           <button type="button" disabled={aiBusy} onClick={() => void runAi('rewrite')}>{t('mk.ai.improve')}</button>
           <button type="button" disabled={aiBusy} onClick={() => void runAi('shorten')}>{t('mk.ai.shorten')}</button>
           <button type="button" disabled={aiBusy} onClick={() => void runAi('expand')}>{t('mk.ai.expand')}</button>

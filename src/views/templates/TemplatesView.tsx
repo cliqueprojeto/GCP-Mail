@@ -1,6 +1,6 @@
 // Galeria de modelos + construtor de blocos.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Copy, Download, FileUp, LayoutTemplate, Mail, Megaphone, MoreHorizontal, Pencil, Plus, Search, Sparkles, Tag, Trash2 } from 'lucide-react';
+import { Copy, Download, FileUp, LayoutTemplate, Mail, Megaphone, MoreHorizontal, Pencil, Plus, Search, BrainCircuit, Tag, Trash2 } from 'lucide-react';
 import { Button, Empty, IconButton, Input, Menu, Modal, Select } from '../../ui';
 import { useT } from '../../i18n';
 import '../../i18n/marketing';
@@ -229,7 +229,7 @@ export default function TemplatesView() {
 
       {filter !== 'mine' && (
         <>
-          <h2 className="mk-h2"><Sparkles size={16} className="accent-text" /> {t('mk.gallery')}</h2>
+          <h2 className="mk-h2"><BrainCircuit size={16} className="accent-text" /> {t('mk.gallery')}</h2>
           {presets.length === 0 && <Empty icon={<Search size={26} />} title={t('mk.noResults')} />}
           <div className="mk-grid">
             {presets.map((p) => (

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bot, Eraser, Mail, Send, Sparkles, X, Wand2 } from 'lucide-react';
+import { Bot, Eraser, Mail, Send, BrainCircuit, X, Wand2 } from 'lucide-react';
 import { defineBundle } from '../i18n/define';
 import { registerBundle, useT } from '../i18n';
 import { useApp, type View } from '../store/app';
@@ -98,7 +98,7 @@ export default function AssistantPanel() {
       <div className="as-scroll" ref={scroller}>
         {!msgs.length && (
           <div className="as-hello">
-            <Sparkles size={22} />
+            <BrainCircuit size={22} />
             <p>{t('as.hello')}</p>
             {['as.q1', 'as.q2', 'as.q3', 'as.q4'].map((k) => <button key={k} className="as-suggestion" onClick={() => void send(t(k))}><Wand2 size={14} /> {t(k)}</button>)}
           </div>

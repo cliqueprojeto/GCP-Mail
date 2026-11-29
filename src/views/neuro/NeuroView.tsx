@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { NeuroIcon } from '../../ui/NeuroIcon';
 import {
-  ChartGantt, Download, Eye, Filter, Layers, Lightbulb, Link2, Maximize, Minus, Network, Orbit, PanelLeft, PanelRight, Pencil, Pin, PinOff,
-  Plus, Search, Sparkles, Trash2, Waypoints, ExternalLink, Palette as PaletteIcon, X, Eraser, Unlink,
+  ChartGantt, Download, Eye, Filter, Layers, Lightbulb, Link2, Maximize, Minus, Orbit, PanelLeft, PanelRight, Pencil, Pin, PinOff,
+  Plus, Search, BrainCircuit, Trash2, Waypoints, ExternalLink, Palette as PaletteIcon, X, Eraser, Unlink,
 } from 'lucide-react';
 import '../../i18n/neuro';
 import './neuro.css';
@@ -317,7 +318,7 @@ export default function NeuroView() {
         <div className="nm-toolbar">
           <IconButton className="nm-desk" label={t('neuro.searchTitle')} icon={<PanelLeft size={18} />} active={showSearch} onClick={() => setShowSearch(!showSearch)} />
           <div className="nm-mapsel">
-            <Network size={16} className="accent-text" />
+            <NeuroIcon size={16} className="accent-text" />
             <Select value={st.mapId} onChange={(v) => void st.setMap(v)} options={st.maps.map((m) => ({ value: m.id, label: mapName(m) }))} />
             <Menu align="left" width={210} trigger={(open) => <IconButton size="sm" label={t('neuro.map')} icon={<Pencil size={15} />} onClick={open} />} items={[
               { label: t('neuro.newMap'), icon: <Plus size={15} />, onClick: () => setPrompt({ title: t('neuro.newMap'), label: t('neuro.mapName'), submit: (v) => void st.createMap(v) }) },
@@ -332,7 +333,7 @@ export default function NeuroView() {
           </div>
           <span className="grow" />
           <Button size="sm" variant="soft" title={t('neuro.newTopic')} icon={<Lightbulb size={15} />} onClick={() => setPrompt({ title: t('neuro.newTopic'), label: t('neuro.topicName'), submit: (v) => void st.addTopic(v, canvasControls.worldCenter()).then((n) => st.select([n.id])) })}><span className="nm-hide-sm">{t('neuro.newTopic')}</span></Button>
-          <Menu align="right" width={240} trigger={(open) => <Button size="sm" title={t('neuro.autoGroup')} icon={<Sparkles size={15} />} onClick={open}><span className="nm-hide-sm">{t('neuro.autoGroup')}</span></Button>} items={[
+          <Menu align="right" width={240} trigger={(open) => <Button size="sm" title={t('neuro.autoGroup')} icon={<BrainCircuit size={15} />} onClick={open}><span className="nm-hide-sm">{t('neuro.autoGroup')}</span></Button>} items={[
             { label: t('neuro.by.thread'), icon: <LIcon name="messages-square" size={15} />, onClick: () => void autoGroup('thread') },
             { label: t('neuro.by.sender'), icon: <LIcon name="user" size={15} />, onClick: () => void autoGroup('sender') },
             { label: t('neuro.by.domain'), icon: <LIcon name="globe" size={15} />, onClick: () => void autoGroup('domain') },
@@ -366,7 +367,7 @@ export default function NeuroView() {
 
           {!st.nodes.length && (
             <div className="nm-empty">
-              <span className="nm-empty-icon"><Network size={30} /></span>
+              <span className="nm-empty-icon"><NeuroIcon size={30} /></span>
               <h3>{t('neuro.empty.title')}</h3>
               <ol>
                 <li><span>1</span>{t('neuro.empty.step1')}</li>
@@ -374,7 +375,7 @@ export default function NeuroView() {
                 <li><span>3</span>{t('neuro.empty.step3')}</li>
               </ol>
               <div className="row wrap" style={{ justifyContent: 'center' }}>
-                <Button variant="primary" icon={<Sparkles size={16} />} onClick={() => void startWithRecent()}>{t('neuro.empty.cta')}</Button>
+                <Button variant="primary" icon={<BrainCircuit size={16} />} onClick={() => void startWithRecent()}>{t('neuro.empty.cta')}</Button>
                 <Button className="nm-mobile-only" icon={<Search size={16} />} onClick={() => setPanel('search')}>{t('neuro.tabSearch')}</Button>
               </div>
             </div>
@@ -427,7 +428,7 @@ export default function NeuroView() {
 
         <nav className="nm-tabs">
           <button className={panel === 'search' ? 'is-on' : ''} onClick={() => setPanel(panel === 'search' ? null : 'search')}><Search size={18} />{t('neuro.tabSearch')}</button>
-          <button className={!panel ? 'is-on' : ''} onClick={() => setPanel(null)}><Network size={18} />{t('neuro.map')}</button>
+          <button className={!panel ? 'is-on' : ''} onClick={() => setPanel(null)}><NeuroIcon size={18} />{t('neuro.map')}</button>
           <button className={panel === 'details' ? 'is-on' : ''} onClick={() => setPanel(panel === 'details' ? null : 'details')}><PanelRight size={18} />{t('neuro.tabDetails')}</button>
         </nav>
       </section>

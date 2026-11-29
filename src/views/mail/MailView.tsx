@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { NeuroIcon } from '../../ui/NeuroIcon';
 import {
-  Archive, CheckSquare, SlidersHorizontal, MailCheck, ArrowDownUp, PanelBottom, PanelRight, Square, Columns2, Clock, FileText, Inbox, Layers, MailOpen, MailPlus, Network, Paperclip, Search, Server, Star, Trash2, X, Mail,
+  Archive, CheckSquare, SlidersHorizontal, MailCheck, ArrowDownUp, PanelBottom, PanelRight, Square, Columns2, Clock, FileText, Inbox, Layers, MailOpen, MailPlus, Paperclip, Search, Server, Star, Trash2, X, Mail,
 } from 'lucide-react';
 import '../../i18n/mail';
 import { useT } from '../../i18n';
@@ -14,7 +15,7 @@ import { AccountDialog } from '../onboarding/AccountDialog';
 import { accountLabel } from '../../lib/accountLabel';
 import { AdvancedSearch, EMPTY_CRITERIA, criteriaActive, criteriaToQuery, type AdvancedCriteria } from './AdvancedSearch';
 import { AttachmentFilters, extsFor } from './AttachmentFilters';
-import { bestText } from '../../theme/color';
+import { forWhiteText } from '../../theme/color';
 import { MessageList, groupThreads, type ListItem } from './MessageList';
 import { Reader } from './Reader';
 import { mailActions } from './actions';
@@ -253,7 +254,7 @@ export function MailView() {
           {showCats && (
             <div className="cat-btns" role="tablist">
               {s.categories.filter((c) => c.enabled).map((c) => (
-                <button key={c.id} role="tab" aria-selected={mb.category === c.id} className={`cat-btn ${mb.category === c.id ? 'is-active' : ''}`} style={{ ['--cat' as string]: c.color, ['--cat-fg' as string]: bestText(c.color) }} onClick={() => s.setMailbox({ category: c.id })}>
+                <button key={c.id} role="tab" aria-selected={mb.category === c.id} className={`cat-btn ${mb.category === c.id ? 'is-active' : ''}`} style={{ ['--cat' as string]: c.color, ['--cat-on' as string]: forWhiteText(c.color) }} onClick={() => s.setMailbox({ category: c.id })}>
                   <LIcon name={c.icon} size={16} />
                   <span>{categoryLabel(c.id, c.name, c.builtin, s.lang)}</span>
                   {!!catCounts[c.id] && <span className="cat-count">{catCounts[c.id]}</span>}
@@ -273,7 +274,7 @@ export function MailView() {
             <IconButton size="sm" label={t('mail.star')} icon={<Star size={16} />} onClick={() => void mailActions.star(checkedMsgs, true)} />
             <SnoozeButton msgs={checkedMsgs} size="sm" />
             <TagButton msgs={checkedMsgs} size="sm" />
-            <IconButton size="sm" label={t('mail.toNeuro')} icon={<Network size={16} />} onClick={() => mailActions.neuro(checkedMsgs)} />
+            <IconButton size="sm" label={t('mail.toNeuro')} icon={<NeuroIcon size={16} />} onClick={() => mailActions.neuro(checkedMsgs)} />
             <Menu align="right" width={230} trigger={(o) => <IconButton size="sm" label={t('mail.category')} icon={<Inbox size={16} />} onClick={o} />} items={CategoryMenuItems(checkedMsgs)} />
           </div>
         )}

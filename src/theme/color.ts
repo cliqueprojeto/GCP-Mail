@@ -97,3 +97,8 @@ export function alpha(hex: string, a: number): string {
   const [r, g, b] = parseHex(hex);
   return `rgba(${r}, ${g}, ${b}, ${a})`;
 }
+
+/** Escurece uma cor até o texto branco atingir o contraste pedido (fundos de botões ativos). */
+export function forWhiteText(color: string, ratio = 4.6): string {
+  return ensureContrast(color, '#ffffff', ratio);
+}

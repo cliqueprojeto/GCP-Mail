@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { NeuroIcon } from '../../ui/NeuroIcon';
 import {
   ArrowLeft, BookUser, Building2, CalendarPlus, Check, Download, FileSpreadsheet, HelpCircle, Inbox, Layers, Mail, MailX, MoreHorizontal, Network,
   Pencil, Phone, Plus, Search, Send, StickyNote, Tag as TagIcon, Trash2, Upload, UserPlus, Users, Wand2, X,
@@ -359,7 +360,7 @@ function ContactDetail({ c, onBack, onEdit, onSave, onDelete, segments, reloadSe
       </div>
       <div className="ct-actions">
         <Button variant="primary" icon={<Mail size={16} />} onClick={() => useApp.getState().openComposer({ mode: 'new', to: c.name ? `${c.name} <${c.email}>` : c.email })}>{t('ct.compose')}</Button>
-        <Button icon={<Network size={16} />} disabled={!history?.length} onClick={() => useApp.getState().sendToNeuro((history ?? []).map((m) => m.id))}>{t('ct.neuro')}</Button>
+        <Button icon={<NeuroIcon size={16} />} disabled={!history?.length} onClick={() => useApp.getState().sendToNeuro((history ?? []).map((m) => m.id))}>{t('ct.neuro')}</Button>
         <Button icon={<CalendarPlus size={16} />} onClick={() => openEventEditor({ attendees: [c.email], title: c.name })}>{t('ct.event')}</Button>
       </div>
 

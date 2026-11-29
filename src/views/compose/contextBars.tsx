@@ -57,6 +57,23 @@ export function ImageBar({ editor, onReplace, onAlt, onLink }: { editor: Editor;
   );
 }
 
+/** Remove larguras fixas de todas as células da tabela atual (colunas voltam a dividir o espaço igualmente). */
+function evenColumns(editor: Editor) {
+  const { $from } = editor.state.selection;
+  for (let d = $from.depth; d > 0; d--) {
+    const node = $from.node(d);
+    if (node.type.name !== 'table') continue;
+    const start = $from.before(d);
+    const tr = editor.state.tr;
+    node.descendants((child, pos) => {
+      if ((child.type.name === 'tableCell' || child.type.name === 'tableHeader') && child.attrs.colwidth) tr.setNodeMarkup(start + 1 + pos, undefined, { ...child.attrs, colwidth: null });
+      return child.type.name !== 'tableCell' && child.type.name !== 'tableHeader';
+    });
+    editor.view.dispatch(tr);
+    return;
+  }
+}
+
 function cellAttr(editor: Editor, name: string, value: string | null) {
   editor.chain().focus().setCellAttribute(name, value).run();
 }
@@ -134,7 +151,7 @@ export function TableBar({ editor, onChart }: { editor: Editor; onChart: () => v
       <ColorPick editor={editor} attr="backgroundColor" colors={CELL_COLORS} icon={<PaintBucket size={15} />} label={t('tbl.cellBg')} />
       <ColorPick editor={editor} attr="textColor" colors={TEXT_COLORS2} icon={<Baseline size={15} />} label={t('tbl.textColor')} />
       <Menu width={180} items={alignItems} trigger={(open) => <button type="button" className="tb-btn" title={t('tbl.align')} aria-label={t('tbl.align')} onMouseDown={(e) => e.preventDefault()} onClick={open}><AlignCenter size={15} /></button>} />
-      <B label={t('tbl.evenCols')} onClick={() => { editor.chain().focus().setCellAttribute('colwidth', null).run(); }}><Columns3 size={15} /></B>
+      <B label={t('tbl.evenCols')} onClick={() => evenColumns(editor)}><Columns3 size={15} /></B>
       <span className="tb-sep" />
       <button type="button" className="tb-ai" onMouseDown={(e) => e.preventDefault()} onClick={onChart}><ChartColumn size={15} /><span>{t('tbl.chart')}</span></button>
       <span className="grow" />

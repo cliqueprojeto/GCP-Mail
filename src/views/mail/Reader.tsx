@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
+import { NeuroIcon } from '../../ui/NeuroIcon';
 import {
   Archive, ArrowLeft, Bot, CalendarPlus, ChevronDown, Download, FileText, Forward, Inbox, ListChecks, MailOpen, MoreHorizontal,
-  Network, Paperclip, Reply, ReplyAll, ShieldAlert, Sparkles, Star, Tags, Trash2, Languages, MailX, Folders,
+  Paperclip, Reply, ReplyAll, ShieldAlert, BrainCircuit, Star, Tags, Trash2, Languages, MailX, Folders,
 } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useApp } from '../../store/app';
@@ -91,7 +92,7 @@ function AiBox({ msg, onClose }: { msg: MessageFull; onClose: () => void }) {
     const ids: string[] = [];
     for (const n of names) {
       let tag = s.tags.find((x) => x.name.toLowerCase() === n);
-      if (!tag) { tag = { id: `tag-${Date.now().toString(36)}-${ids.length}`, name: n, color: '#5e3feb', icon: 'sparkles' } as Tag; await api.put('tags', tag); }
+      if (!tag) { tag = { id: `tag-${Date.now().toString(36)}-${ids.length}`, name: n, color: '#5e3feb', icon: 'tag' } as Tag; await api.put('tags', tag); }
       ids.push(tag.id);
     }
     await api.updateLocal([msg.id], { addTags: ids });
@@ -105,7 +106,7 @@ function AiBox({ msg, onClose }: { msg: MessageFull; onClose: () => void }) {
     if (s.categories.some((x) => x.id === c)) { await api.updateLocal([msg.id], { category: c }); s.refresh(); onClose(); }
   };
   const actions: [Parameters<typeof run>[0], string, React.ReactNode][] = [
-    ['summarize', t('ai.summarize'), <Sparkles size={15} />],
+    ['summarize', t('ai.summarize'), <BrainCircuit size={15} />],
     ['tasks', t('ai.tasks'), <ListChecks size={15} />],
     ['tags', t('ai.suggestTags'), <Tags size={15} />],
     ['reply', t('ai.smartReply'), <Reply size={15} />],
@@ -248,9 +249,9 @@ export function Reader({ onBack }: { onBack: () => void }) {
         <IconButton label={t('mail.markUnread')} icon={<MailOpen size={18} />} onClick={() => { void mailActions.read([head], false); s.select(null); }} />
         <SnoozeButton msgs={[head]} />
         <TagButton msgs={[head]} />
-        <IconButton label={t('mail.toNeuro')} icon={<Network size={18} />} onClick={() => mailActions.neuro(msgs)} />
+        <IconButton label={t('mail.toNeuro')} icon={<NeuroIcon size={18} />} onClick={() => mailActions.neuro(msgs)} />
         <span className="grow" />
-        <Button size="sm" variant={aiOpen ? 'soft' : 'secondary'} icon={<Sparkles size={15} />} onClick={() => setAiOpen(!aiOpen)}>IA</Button>
+        <Button size="sm" variant={aiOpen ? 'soft' : 'secondary'} icon={<BrainCircuit size={15} />} onClick={() => setAiOpen(!aiOpen)}>IA</Button>
         <Menu align="right" width={250} trigger={(o) => <IconButton label={t('mail.more')} icon={<MoreHorizontal size={18} />} onClick={o} />}
           items={[
             { label: t('mail.reply'), icon: <Reply size={15} />, onClick: () => s.openComposer({ mode: 'reply', source: head }) },

@@ -1,7 +1,7 @@
 /** Ícone do Neuro Mails: cérebro com um envelope no pensamento (traço no estilo lucide). */
-export function NeuroIcon({ size = 18, strokeWidth = 1.9 }: { size?: number; strokeWidth?: number }) {
+export function NeuroIcon({ size = 18, strokeWidth = 1.9, className }: { size?: number; strokeWidth?: number; className?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       {/* hemisférios */}
       <path d="M12 5.2a3 3 0 0 0-5.6-1.3A3 3 0 0 0 3.6 7.6a3.2 3.2 0 0 0-.4 5.3 3.3 3.3 0 0 0 1.9 5A3 3 0 0 0 12 19.5" />
       <path d="M12 5.2a3 3 0 0 1 5.6-1.3 3 3 0 0 1 2.8 3.7 3.2 3.2 0 0 1 .4 5.3 3.3 3.3 0 0 1-1.9 5A3 3 0 0 1 12 19.5" />

@@ -47,7 +47,7 @@ export function buildSlashItems(onAction: (a: SlashAction, editor: Editor) => vo
     ui('iconBank', 'insert', 'shapes', 'emoji emoticon carinha icone icon icono simbolo banco tons pele skin'),
     ui('recordAudio', 'media2', 'mic', 'gravar audio record voz voice microfone microphone grabar mensagem'),
     ui('recordVideo', 'media2', 'video', 'gravar video record camera webcam grabar camara'),
-    ui('youtube', 'media2', 'square-play', 'youtube video incorporar embed play'),
+    ui('youtube', 'media2', 'square-play', 'youtube video play assistir'),
     ui('embed', 'media2', 'plug', 'incorporar embed forms typeform calendly figma loom vimeo spotify codigo code iframe'),
     ui('chart', 'blocks', 'chart-column', 'grafico chart barras pizza linha bi dados data tabela'),
     ui('saveTemplate', 'insert', 'bookmark-plus', 'salvar modelo save template plantilla guardar'),

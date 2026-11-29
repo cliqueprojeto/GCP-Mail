@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, Bot, Check, Layers, Megaphone, Network, Palette, Rows3, Sparkles, Users } from 'lucide-react';
+import { NeuroIcon } from '../../ui/NeuroIcon';
+import { ArrowLeft, ArrowRight, Bot, Check, Layers, Megaphone, Palette, Rows3, BrainCircuit, Users } from 'lucide-react';
 import '../../i18n/onboarding';
 import '../../i18n/accounts';
 import { useT, type Lang } from '../../i18n';
@@ -24,7 +25,7 @@ export function Onboarding() {
   const finish = () => s.patchSettings({ onboarded: true });
   const next = () => (idx < STEPS.length - 1 ? setStep(STEPS[idx + 1]) : finish());
   const prev = () => idx > 0 && setStep(STEPS[idx - 1]);
-  const icons = [<Sparkles size={16} />, <Palette size={16} />, <Rows3 size={16} />, <Users size={16} />];
+  const icons = [<BrainCircuit size={16} />, <Palette size={16} />, <Rows3 size={16} />, <Users size={16} />];
 
   return (
     <div className="ob">
@@ -49,7 +50,7 @@ export function Onboarding() {
               <p className="muted">{t('ob.welcome.text')}</p>
               <ul className="ob-features">
                 <li><span><Layers size={18} /></span>{t('ob.f.accounts')}</li>
-                <li><span><Network size={18} /></span>{t('ob.f.neuro')}</li>
+                <li><span><NeuroIcon size={18} /></span>{t('ob.f.neuro')}</li>
                 <li><span><Bot size={18} /></span>{t('ob.f.ai')}</li>
                 <li><span><Megaphone size={18} /></span>{t('ob.f.marketing')}</li>
               </ul>

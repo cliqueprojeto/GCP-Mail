@@ -15,6 +15,8 @@
     "audit:contrast": "node tests/contrast-audit.cjs http://localhost:1420"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@tauri-apps/api": "~2.12.0",
     "@tauri-apps/plugin-biometric": "^2.5.0",
     "@tauri-apps/plugin-dialog": "^2.8.4",

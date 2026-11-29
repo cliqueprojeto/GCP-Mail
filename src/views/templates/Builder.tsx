@@ -4,7 +4,7 @@ import {
   AlignJustify, ArrowDown, ArrowLeft, ArrowUp, BarChart3, CalendarDays, ChevronLeft, ChevronRight, CircleDot, ClipboardList, Code2, Copy,
   Download, GripVertical, Hand, Heading, Image as ImageIcon, LayoutGrid, LayoutTemplate, Maximize, Menu as MenuIcon, Minus, Monitor,
   MousePointerClick, MoveVertical, Paintbrush, PanelTop, Pilcrow, Plus, Quote, Redo2, Save, Send, Settings2, Share2, Shapes, ShoppingBag,
-  Smartphone, Sparkles, Stamp, Table, Tablet, Trash2, Type, Undo2, Video, Wand2, Layers, Columns3,
+  Smartphone, BrainCircuit, Stamp, Table, Tablet, Trash2, Type, Undo2, Video, Wand2, Layers, Columns3,
 } from 'lucide-react';
 import { Button, IconButton, Input, Modal, Select, Spinner } from '../../ui';
 import { useT } from '../../i18n';
@@ -534,7 +534,7 @@ export function Builder({ initial, name: initialName, onSave, onClose, saveLabel
         )}
         {sel.kind === 'global' && (
           <div className="mk-props-empty">
-            <span className="mk-props-empty-icon"><Sparkles size={26} /></span>
+            <span className="mk-props-empty-icon"><BrainCircuit size={26} /></span>
             <strong>{t('mk.selectBlock')}</strong>
             <p>{t('mk.selectBlockHint')}</p>
             <div className="mk-quick">
@@ -733,7 +733,7 @@ function AiTemplateModal({ onClose, onResult }: { onClose: () => void; onResult:
   const ideas = [t('mk.ai.idea1'), t('mk.ai.idea2'), t('mk.ai.idea3')];
   return (
     <Modal open onClose={onClose} title={t('mk.aiTemplate')} subtitle={t('mk.aiTemplateHint')} icon={<Wand2 size={20} />}
-      footer={<><Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" icon={busy ? <Spinner size={15} /> : <Sparkles size={15} />} loading={busy} onClick={() => void run()}>{t('mk.generate')}</Button></>}>
+      footer={<><Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" icon={busy ? <Spinner size={15} /> : <BrainCircuit size={15} />} loading={busy} onClick={() => void run()}>{t('mk.generate')}</Button></>}>
       <textarea className="input textarea" rows={5} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={t('mk.aiPlaceholder')} autoFocus />
       <div className="mk-ideas">{ideas.map((i) => <button key={i} type="button" className="chip" onClick={() => setPrompt(i)}>{i}</button>)}</div>
     </Modal>

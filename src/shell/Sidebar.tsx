@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Archive, CalendarDays, ChevronDown, ChevronRight, Clock, Eye, EyeOff, ExternalLink, FileText, Heart, Inbox, Info, Layers, Megaphone,
   PanelLeftClose, PanelLeftOpen, PenSquare, Pencil, Plus, Send, Settings as SettingsIcon, ShieldAlert, Star, Trash2, Users,
-  Folder as FolderIcon, LayoutGrid, AppWindow, ListChecks,
+  Folder as FolderIcon, LayoutGrid, AppWindow, ListChecks, ChevronsUpDown, Check, Paperclip, FolderOpen,
 } from 'lucide-react';
 import { useApp, type Mailbox, type View } from '../store/app';
 import { useT } from '../i18n';
@@ -22,6 +23,7 @@ function useCounts(scopeIds: string[] | undefined) {
   const accounts = useApp((s) => s.accounts);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const key = scopeIds?.join(',') ?? 'all';
+  const tagsKey = useApp((s) => s.tags.map((t) => t.id).join(','));
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -32,41 +34,105 @@ function useCounts(scopeIds: string[] | undefined) {
       next.drafts = scopeIds ? drafts.filter((d) => !d.accountId || scopeIds.includes(d.accountId)).length : drafts.length;
       next.spam = await api.count({ accountIds: scopeIds, folderRole: 'spam', unread: true }).catch(() => 0);
       for (const a of accounts) next[`acc:${a.id}`] = await api.count({ accountIds: [a.id], folderRole: 'inbox', unread: true }).catch(() => 0);
-      if (alive) setCounts(next);
+      for (const tg of useApp.getState().tags) next[`tag:${tg.id}`] = await api.count({ accountIds: scopeIds, folderRole: 'all', tag: tg.id }).catch(() => 0);
+      // Evita redesenhar (e piscar) quando nada mudou
+      if (alive) setCounts((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
     })();
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tick, accounts, key]);
+  }, [tick, accounts, key, tagsKey]);
   return counts;
 }
 
-/** Seletor global de contas: isola caixa de entrada, enviados, rascunhos, adiados etc. na conta escolhida. */
+/**
+ * Seletor global de contas: um botão com a conta atual (abre a lista completa com busca e contadores)
+ * e uma fileira compacta de ícones para alternar com um clique. Isola Entrada, Enviados, Rascunhos, Adiados etc.
+ */
 function AccountSwitcher({ collapsed, counts, onAdd }: { collapsed: boolean; counts: Record<string, number>; onAdd: () => void }) {
   const t = useT();
   const s = useApp();
   const label = useAccountLabel();
   const active = s.settings.activeAccountId ?? null;
+  const current = s.accounts.find((a) => a.id === active);
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const btnRef = useRef<HTMLButtonElement>(null);
   const pick = (id: string | null) => {
     s.patchSettings({ activeAccountId: id, defaultAccountId: id ?? s.settings.defaultAccountId });
-    const mb = s.mailbox;
-    s.setMailbox({ ...mb, scope: id ? 'account' : 'all', id: id ?? undefined, folder: undefined }, true);
+    s.setMailbox({ ...s.mailbox, scope: id ? 'account' : 'all', id: id ?? undefined, folder: undefined }, true);
+    setOpen(false);
   };
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest('.acc-pop, .acc-current')) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', close);
+    window.addEventListener('keydown', key);
+    return () => { document.removeEventListener('mousedown', close); window.removeEventListener('keydown', key); };
+  }, [open]);
+  const totalUnread = s.accounts.reduce((n, a) => n + (counts[`acc:${a.id}`] ?? 0), 0);
+  const filtered = s.accounts.filter((a) => !q || label(a).toLowerCase().includes(q.toLowerCase()) || (a.name ?? '').toLowerCase().includes(q.toLowerCase()));
+  const rect = btnRef.current?.getBoundingClientRect();
+
+  if (collapsed) {
+    return (
+      <div className="acc-rail">
+        <button className={`acc-rail-btn ${!active ? 'is-active' : ''}`} title={t('nav.unified')} onClick={() => pick(null)}><LayoutGrid size={16} /></button>
+        {s.accounts.map((a) => (
+          <button key={a.id} className={`acc-rail-btn ${active === a.id ? 'is-active' : ''}`} title={label(a)} onClick={() => pick(a.id)}>
+            <ProviderIcon id={a.provider} size={20} />{!!counts[`acc:${a.id}`] && <i className="acc-dot" />}
+          </button>
+        ))}
+      </div>
+    );
+  }
   return (
-    <div className={`acc-switch ${collapsed ? 'is-collapsed' : ''}`} role="tablist" aria-label={t('nav.accounts')}>
-      <button role="tab" aria-selected={!active} className={`acc-chip ${!active ? 'is-active' : ''}`} onClick={() => pick(null)} title={t('nav.unified')}>
-        <span className="acc-chip-icon all"><LayoutGrid size={15} /></span>
-        {!collapsed && <span className="acc-chip-label">{t('nav.unifiedShort')}</span>}
+    <div className="acc-switch2">
+      <button ref={btnRef} className="acc-current" onClick={() => setOpen(!open)} aria-expanded={open} title={t('nav.switchAccount')}>
+        <span className="acc-current-icon">{current ? <ProviderIcon id={current.provider} size={22} /> : <LayoutGrid size={17} />}</span>
+        <span className="acc-current-text">
+          <strong className="ellipsis">{current ? (current.name && !s.settings.hideAccountNames ? current.name : label(current).split('@')[0]) : t('nav.unified')}</strong>
+          <small className="ellipsis">{current ? label(current) : t('nav.accountsCount', { n: s.accounts.length })}</small>
+        </span>
+        {!!(current ? counts[`acc:${current.id}`] : totalUnread) && <span className="sb-count">{current ? counts[`acc:${current.id}`] : totalUnread}</span>}
+        <ChevronsUpDown size={15} className="acc-current-caret" />
       </button>
-      {s.accounts.map((a) => (
-        <button key={a.id} role="tab" aria-selected={active === a.id} className={`acc-chip ${active === a.id ? 'is-active' : ''}`} onClick={() => pick(a.id)} title={label(a)}>
-          <span className="acc-chip-icon" style={{ ['--acc' as string]: a.color ?? '#5e3feb' }}>
-            <ProviderIcon id={a.provider} size={18} />
-            {!!counts[`acc:${a.id}`] && <i className="acc-chip-dot" />}
-          </span>
-          {!collapsed && <span className="acc-chip-label">{label(a).split('@')[0]}</span>}
-        </button>
-      ))}
-      <button className="acc-chip acc-chip-add" onClick={onAdd} title={t('nav.addAccount')} aria-label={t('nav.addAccount')}><span className="acc-chip-icon all"><Plus size={15} /></span></button>
+      {s.accounts.length > 1 && (
+        <div className="acc-strip" role="tablist" aria-label={t('nav.accounts')}>
+          <button role="tab" aria-selected={!active} className={`acc-strip-btn ${!active ? 'is-active' : ''}`} title={t('nav.unified')} onClick={() => pick(null)}><LayoutGrid size={15} /></button>
+          {s.accounts.map((a, i) => (
+            <button key={a.id} role="tab" aria-selected={active === a.id} className={`acc-strip-btn ${active === a.id ? 'is-active' : ''}`} title={`${label(a)}${i < 9 ? ` · Alt+${i + 1}` : ''}`} onClick={() => pick(a.id)} style={{ ['--acc' as string]: a.color ?? '#5e3feb' }}>
+              <ProviderIcon id={a.provider} size={18} />
+              {!!counts[`acc:${a.id}`] && <i className="acc-dot" />}
+            </button>
+          ))}
+        </div>
+      )}
+      {open && rect && createPortal(
+        <div className="acc-pop" style={{ top: rect.bottom + 6, left: rect.left, width: Math.max(rect.width, 280) }}>
+          {s.accounts.length > 4 && <input className="input acc-pop-search" autoFocus placeholder={t('nav.searchAccounts')} value={q} onChange={(e) => setQ(e.target.value)} />}
+          <button className={`acc-pop-item ${!active ? 'is-active' : ''}`} onClick={() => pick(null)}>
+            <span className="acc-pop-icon"><LayoutGrid size={16} /></span>
+            <span className="grow"><strong>{t('nav.unified')}</strong><small>{t('nav.accountsCount', { n: s.accounts.length })}</small></span>
+            {!!totalUnread && <span className="sb-count">{totalUnread}</span>}
+            {!active && <Check size={15} />}
+          </button>
+          <div className="acc-pop-sep" />
+          {filtered.map((a, i) => (
+            <button key={a.id} className={`acc-pop-item ${active === a.id ? 'is-active' : ''}`} onClick={() => pick(a.id)}>
+              <span className="acc-pop-icon"><ProviderIcon id={a.provider} size={22} /></span>
+              <span className="grow"><strong className="ellipsis">{a.name && !s.settings.hideAccountNames ? a.name : label(a).split('@')[0]}</strong><small className="ellipsis">{label(a)}</small></span>
+              {!!counts[`acc:${a.id}`] && <span className="sb-count">{counts[`acc:${a.id}`]}</span>}
+              {i < 9 && <kbd className="kbd">Alt+{i + 1}</kbd>}
+              {active === a.id && <Check size={15} />}
+            </button>
+          ))}
+          <div className="acc-pop-sep" />
+          <button className="acc-pop-item" onClick={() => { setOpen(false); onAdd(); }}><span className="acc-pop-icon"><Plus size={16} /></span><span className="grow"><strong>{t('nav.addAccount')}</strong></span></button>
+          <button className="acc-pop-item" onClick={() => s.patchSettings({ hideAccountNames: !s.settings.hideAccountNames })}><span className="acc-pop-icon">{s.settings.hideAccountNames ? <Eye size={16} /> : <EyeOff size={16} />}</span><span className="grow"><strong>{s.settings.hideAccountNames ? t('nav.showNames') : t('nav.hideNames')}</strong></span></button>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }
@@ -88,6 +154,32 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
   const [accountDialog, setAccountDialog] = useState(false);
   const mb = s.mailbox;
   const inMail = s.view === 'mail';
+  // Pastas próprias do servidor (não as de sistema) como marcadores coloridos pela conta
+  const [remote, setRemote] = useState<Record<string, Folder[]>>({});
+  const scopeAccs = s.accounts.filter((a) => !active || a.id === active);
+  useEffect(() => {
+    let alive = true;
+    void Promise.all(s.accounts.map(async (a) => [a.id, await api.folders(a.id).catch(() => [])] as const)).then((pairs) => { if (alive) setRemote(Object.fromEntries(pairs)); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.accounts.length, s.refreshTick]);
+  const remoteFolders = scopeAccs.flatMap((acc) => (remote[acc.id] ?? []).filter((f) => f.role === 'other' && !/^\[(gmail|google mail)\]$/i.test(f.path) && !/^(notes|notas|outbox|caixa de saída|conversation history|histórico de conversa)$/i.test(f.name)).map((f) => ({ acc, f })));
+
+  // Atalhos Alt+1..9 para alternar entre contas
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey) return;
+      const n = Number(e.key);
+      if (!n) return;
+      const acc = useApp.getState().accounts[n - 1];
+      if (!acc) return;
+      e.preventDefault();
+      useApp.getState().patchSettings({ activeAccountId: acc.id });
+      useApp.getState().setMailbox({ ...useApp.getState().mailbox, scope: 'account', id: acc.id, folder: undefined }, true);
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, []);
 
   const scopeOf = (): Partial<Mailbox> => (active ? { scope: 'account', id: active } : { scope: 'all', id: undefined });
   const goMailbox = (m: Partial<Mailbox>) => { s.setMailbox({ category: m.role === 'inbox' && !m.special && !m.tag && !m.folder ? 'principal' : undefined, ...scopeOf(), ...m }, true); onNavigate(); };
@@ -107,6 +199,7 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
     { role: 'sent', label: t('nav.sent'), icon: <Send size={18} /> },
     { role: 'drafts', label: t('nav.drafts'), icon: <FileText size={18} />, count: counts.drafts },
     { role: 'archive', label: t('nav.archive'), icon: <Archive size={18} /> },
+    { role: 'all', special: 'attachments', label: t('nav.attachments'), icon: <Paperclip size={18} /> },
     { role: 'spam', label: t('nav.spam'), icon: <ShieldAlert size={18} />, count: counts.spam },
     { role: 'trash', label: t('nav.trash'), icon: <Trash2 size={18} /> },
   ];
@@ -181,7 +274,7 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
                 <button className="sb-account-main" onClick={() => { s.patchSettings({ activeAccountId: a.id }); goMailbox({ scope: 'account', id: a.id, role: 'inbox' }); }} title={label(a)}>
                   <ProviderIcon id={a.provider} size={20} />
                   <span className="sb-label">{label(a)}</span>
-                  {s.syncing[a.id] ? <span className="sb-sync" /> : a.status === 'error' ? <span className="sb-dot-error" title={a.lastError} /> : !!counts[`acc:${a.id}`] && <span className="sb-count">{counts[`acc:${a.id}`]}</span>}
+                  {a.status === 'error' ? <span className="sb-dot-error" title={a.lastError} /> : !!counts[`acc:${a.id}`] && <span className="sb-count">{counts[`acc:${a.id}`]}</span>}
                 </button>
               </div>
               {openAcc[a.id] && (
@@ -208,11 +301,20 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
             {s.spaces.map((sp) => item(sp.id, inMail && mb.scope === 'space' && mb.id === sp.id, <span style={{ color: sp.color, display: 'grid' }}><LIcon name={sp.icon} size={18} /></span>, sp.name, () => goMailbox({ scope: 'space', id: sp.id, role: 'inbox' }), undefined,
               <button className="sb-edit" aria-label={t('common.edit')} title={t('common.edit')} onClick={() => setSpaceDialog(sp)}><Pencil size={13} /></button>))}
 
+            {remoteFolders.length > 0 && (
+              <>
+                <div className="sb-section"><span>{t('nav.serverFolders')}</span></div>
+                {remoteFolders.map(({ acc, f }) => item(`${acc.id}:${f.path}`, inMail && mb.id === acc.id && mb.folder === f.path,
+                  <span className="sb-folder-tag" style={{ ['--acc' as string]: acc.color ?? '#5e3feb' }}><FolderOpen size={15} /></span>,
+                  f.name.split(/[/.]/).pop() || f.name, () => goMailbox({ scope: 'account', id: acc.id, role: f.role, folder: f.path }), f.unread || undefined))}
+              </>
+            )}
+
             <div className="sb-section">
               <span>{t('nav.tags')}</span>
               <button className="sb-section-add" aria-label={t('nav.addTag')} title={t('nav.addTag')} onClick={() => setTagDialog(null)}><Plus size={14} /></button>
             </div>
-            {s.tags.map((tag) => item(tag.id, inMail && mb.tag === tag.id, <span style={{ color: tag.color, display: 'grid' }}><LIcon name={tag.icon ?? 'tag'} size={17} /></span>, tag.name, () => goMailbox({ role: 'all', tag: tag.id }), undefined,
+            {s.tags.map((tag) => item(tag.id, inMail && mb.tag === tag.id, <span style={{ color: tag.color, display: 'grid' }}><LIcon name={tag.icon && tag.icon !== 'sparkles' ? tag.icon : 'tag'} size={17} /></span>, tag.name, () => goMailbox({ role: 'all', tag: tag.id }), counts[`tag:${tag.id}`],
               <button className="sb-edit" aria-label={t('common.edit')} title={t('common.edit')} onClick={() => setTagDialog(tag)}><Pencil size={13} /></button>))}
           </>
         )}

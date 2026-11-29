@@ -186,3 +186,13 @@ input[type='checkbox'] { accent-color: var(--accent); width: 16px; height: 16px;
 .ctx-kbd { margin-left: 12px; font-family: inherit; font-size: 11px; color: var(--muted); border: 1px solid var(--border); border-radius: 5px; padding: 0 5px; line-height: 17px; }
 .avatar-img { object-fit: cover; background: #fff; border: 1px solid var(--border); }
 .provider-brand { display: inline-grid; place-items: center; background: #ffffff; border: 1px solid rgba(0,0,0,.08); flex: none; overflow: hidden; }
+
+/* Regra global: botões primários e itens ativos com texto branco em negrito */
+.btn-primary { font-weight: 700; }
+.segmented button.is-active { font-weight: 800; }
+
+/* Acabamento premium nos temas escuros: elevação sutil e bordas suaves */
+:root[data-mode='dark'] .card, :root[data-mode='dark'] .modal, :root[data-mode='dark'] .menu, :root[data-mode='dark'] .acc-pop { box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 12px 32px rgba(0,0,0,.45); }
+:root[data-mode='dark'] .input { background: color-mix(in srgb, var(--surface) 85%, #000); }
+:root[data-mode='dark'] .btn-primary { box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 35%, transparent), 0 1px 0 rgba(255,255,255,.12) inset; }
+body { font-feature-settings: 'cv11', 'ss01', 'ss03'; letter-spacing: -0.003em; }

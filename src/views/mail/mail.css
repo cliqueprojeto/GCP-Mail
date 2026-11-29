@@ -25,7 +25,7 @@
 .bulk-bar .icon-btn { color: var(--accent-soft-text); }
 .bulk-bar .icon-btn:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .bulk-clear { border: 0; background: none; color: inherit; cursor: pointer; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; }
-.list-meta { display: flex; align-items: center; justify-content: space-between; padding: 6px 14px 2px; color: var(--muted); }
+.list-meta { display: flex; align-items: center; gap: 12px; padding: 6px 14px 2px; color: var(--muted); }
 .list-meta-btn { border: 0; background: none; color: var(--muted); font-size: 12px; display: inline-flex; gap: 5px; align-items: center; cursor: pointer; padding: 2px 0; }
 .list-meta-btn:hover { color: var(--text); }
 .mail-list-scroll { flex: 1; overflow-y: auto; min-height: 0; padding: 4px 6px 16px; }
@@ -152,7 +152,7 @@ body.is-resizing { user-select: none; cursor: col-resize; }
   color: color-mix(in srgb, var(--cat) 50%, var(--text)); transition: transform .08s, box-shadow .15s, background .15s; }
 .cat-btn:hover { background: color-mix(in srgb, var(--cat) 20%, var(--surface)); box-shadow: var(--shadow-sm); }
 .cat-btn:active { transform: translateY(1px); }
-.cat-btn.is-active { background: var(--cat); border-color: var(--cat); color: var(--cat-fg, #fff); box-shadow: 0 4px 14px color-mix(in srgb, var(--cat) 35%, transparent); }
+.cat-btn.is-active { background: var(--cat-on, var(--cat)); border-color: var(--cat-on, var(--cat)); color: #ffffff; font-weight: 800; box-shadow: 0 4px 14px color-mix(in srgb, var(--cat) 35%, transparent); }
 .cat-btn .cat-count { background: var(--surface); color: var(--text); border: 1px solid color-mix(in srgb, var(--cat) 40%, var(--border)); }
 .cat-btn.is-active .cat-count { background: var(--surface); color: var(--text); border-color: transparent; }
 .filter-chip-strong { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); color: var(--accent-text); }
@@ -207,3 +207,7 @@ body.is-resizing { user-select: none; cursor: col-resize; }
 .mrow-file { display: inline-flex; align-items: center; gap: 4px; max-width: 200px; height: 22px; padding: 0 7px 0 3px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); font-size: 11.5px; color: var(--text); }
 .mrow-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drafts-server-label { padding: 14px 8px 6px; }
+
+/* Estados ativos: fundo escuro com fonte branca em negrito */
+.filter-chip.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 800; }
+.filter-chip-strong.on { color: var(--accent-fg); }

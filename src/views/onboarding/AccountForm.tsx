@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle, ArrowLeft, AtSign, CheckCircle2, ChevronDown, ChevronUp, Circle, Download, ExternalLink, Eye, EyeOff, KeyRound,
-  Loader2, Lock, Search, Server, ShieldCheck, Sparkles, User, XCircle,
+  Loader2, Lock, Search, Server, ShieldCheck, Send as SendIcon, User, XCircle,
 } from 'lucide-react';
 import '../../i18n/accounts';
 import { useT } from '../../i18n';
@@ -266,7 +266,7 @@ export function AccountForm({ preset, initialEmail, onBack, onDone }: { preset: 
                 <Select value={cfg.incoming.security} onChange={(v) => set({ incoming: { ...cfg.incoming, security: v, port: portFor(v, 'in') } })} options={(['tls', 'starttls', 'none'] as Security[]).map((s) => ({ value: s, label: t(`acc.sec.${s}`) }))} />
               </div>
               <div className="server-row">
-                <span className="server-row-label"><Sparkles size={15} /> {t('acc.outgoing')}</span>
+                <span className="server-row-label"><SendIcon size={15} /> {t('acc.outgoing')}</span>
                 <Input aria-label={t('acc.host')} placeholder="smtp.exemplo.com" value={cfg.smtp.host} onChange={(e) => set({ smtp: { ...cfg.smtp, host: e.target.value.trim() } })} />
                 <Input aria-label={t('acc.port')} type="number" value={cfg.smtp.port} onChange={(e) => set({ smtp: { ...cfg.smtp, port: Number(e.target.value) } })} className="port" />
                 <Select value={cfg.smtp.security} onChange={(v) => set({ smtp: { ...cfg.smtp, security: v, port: portFor(v, 'smtp') } })} options={(['tls', 'starttls', 'none'] as Security[]).map((s) => ({ value: s, label: t(`acc.sec.${s}`) }))} />

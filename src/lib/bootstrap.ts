@@ -19,6 +19,8 @@ export async function reloadAccounts() {
 
 export async function reloadTags() {
   const tags = await api.list<Tag>('tags');
+  // Marcadores antigos criados pela IA usavam o ícone de brilho: viram marcadores comuns.
+  for (const tg of tags) if (tg.icon === 'sparkles') { tg.icon = 'tag'; void api.put('tags', tg); }
   useApp.setState({ tags });
 }
 

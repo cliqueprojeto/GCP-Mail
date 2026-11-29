@@ -2,17 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import Image from '@tiptap/extension-image';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
 import Placeholder from '@tiptap/extension-placeholder';
 import TextAlign from '@tiptap/extension-text-align';
 import Highlight from '@tiptap/extension-highlight';
 import { Color, FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-style';
-import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
+import { Table, TableRow } from '@tiptap/extension-table';
 import {
   AppWindow, PanelTop, CalendarClock, ChevronDown, ChevronUp, Clock, Eye, File as FileIcon, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Forward,
-  Mail, Maximize2, Minimize2, Minus, Monitor, PenLine, Reply, ReplyAll, Send, Smartphone, Sparkles, Trash2, TriangleExclamationPoint, Upload, X,
+  Mail, Maximize2, Minimize2, Minus, Monitor, PenLine, Reply, ReplyAll, Send, Smartphone, Bot, Trash2, TriangleExclamationPoint, Upload, X, Type, Link2,
 } from 'lucide-react';
 import { useApp, type ComposerInit } from '../../store/app';
 import { locales, translate, useT } from '../../i18n';
@@ -26,8 +25,17 @@ import { Button, IconButton, Menu, Modal, Segmented, Spinner, type MenuItem } fr
 import { ProviderIcon } from '../../ui/ProviderIcon';
 import {
   Callout, Column, Columns, EmailButton, MentionCommand, Meeting, Poll, Quoted, RawHtml, SignatureNode, SlashCommand,
-  setMentionHandler, setMentionSource, setSlashSource,
+  setMentionHandler, setMentionSource, setSlashSource, EmailImage, StyledCell, StyledHeader, MediaCard, YouTubeCard, EmbedCard,
 } from './extensions';
+import { ImageBar, TableBar, tableContextItems } from './contextBars';
+import { ChartDialog, EmbedDialog, IconBankDialog, RecordDialog, SaveTemplateDialog, YouTubeDialog, type Recording } from './dialogs2';
+import { tableAtSelection, type TableData } from './chart';
+import { blobToBase64, fmtDuration, youtubeId, youtubePoster } from './mediaTools';
+import { loadRecipientIndex, type RecipientIndex } from './recipientIndex';
+import { cachedComposerStyle, fontStack, loadComposerStyle, onComposerStyle, styleVars, type ComposerStyle } from './composerStyle';
+import { useContextMenu } from '../../ui/ContextMenu';
+import { CellSelection } from '@tiptap/pm/tables';
+import { Input } from '../../ui';
 import { buildSlashItems, type SlashAction } from './slashItems';
 import { MentionMenu, SlashMenu } from './SuggestionMenu';
 import { RecipientField, tokenize, type Recipient } from './RecipientField';
@@ -155,6 +163,8 @@ export default function Composer() {
 
 type Dialog =
   | { kind: 'link' } | { kind: 'button' } | { kind: 'poll' } | { kind: 'meeting' } | { kind: 'emoji' } | { kind: 'template' }
+  | { kind: 'iconBank' } | { kind: 'record'; media: 'audio' | 'video' } | { kind: 'youtube'; url?: string } | { kind: 'embed' } | { kind: 'chart'; data: TableData }
+  | { kind: 'saveTemplate' } | { kind: 'imgAlt'; value: string } | { kind: 'imgLink'; value: string }
   | { kind: 'aiWrite' } | { kind: 'aiTemplate' } | { kind: 'schedule' } | { kind: 'scheduled' } | { kind: 'close' } | { kind: 'noSubject'; schedule?: Date } | null;
 
 function ComposerInner({ init }: { init: ComposerInit }) {
@@ -210,14 +220,14 @@ function ComposerInner({ init }: { init: ComposerInit }) {
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ link: { openOnClick: false, autolink: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' } } }),
-      Image.configure({ allowBase64: true }),
+      EmailImage.configure({ allowBase64: true }),
       TaskList, TaskItem.configure({ nested: true }),
       Placeholder.configure({ placeholder: () => translate(useApp.getState().lang, 'editor.placeholder') }),
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       Highlight.configure({ multicolor: true }),
       TextStyle, Color, FontFamily, FontSize,
-      Table.configure({ resizable: false }), TableRow, TableHeader, TableCell,
-      Callout, Columns, Column, EmailButton, Poll, Meeting, RawHtml, SignatureNode, Quoted,
+      Table.configure({ resizable: true, cellMinWidth: 48 }), TableRow, StyledHeader, StyledCell,
+      Callout, Columns, Column, EmailButton, Poll, Meeting, RawHtml, SignatureNode, Quoted, MediaCard, YouTubeCard, EmbedCard,
       SlashCommand, MentionCommand,
     ],
     content: '',
@@ -234,15 +244,45 @@ function ComposerInner({ init }: { init: ComposerInit }) {
       },
       handlePaste: (_view, event) => {
         const files = Array.from(event.clipboardData?.files ?? []);
-        if (!files.length) return false;
-        event.preventDefault();
-        routeFilesRef.current(files);
-        return true;
+        if (files.length) {
+          event.preventDefault();
+          routeFilesRef.current(files);
+          return true;
+        }
+        // Link do YouTube colado sozinho vira cartão de vídeo
+        const text = event.clipboardData?.getData('text/plain')?.trim() ?? '';
+        if (text && !/\s/.test(text) && youtubeId(text)) {
+          event.preventDefault();
+          void insertYouTubeRef.current({ url: text, id: youtubeId(text)!, title: '', poster: '' }, true);
+          return true;
+        }
+        return false;
+      },
+      handleDOMEvents: {
+        contextmenu: (view, event) => {
+          const target = event.target as HTMLElement;
+          if (!target.closest('td, th')) return false;
+          const pos = view.posAtCoords({ left: event.clientX, top: event.clientY });
+          const ed = editorRef.current;
+          if (!ed) return false;
+          // mantém a seleção de várias células (para mesclar); senão posiciona o cursor na célula clicada
+          const multi = ed.state.selection instanceof CellSelection;
+          if (pos && !multi) ed.chain().focus().setTextSelection(pos.pos).run();
+          tableMenuRef.current(event);
+          return true;
+        },
       },
     },
   });
   const editorRef = useRef<Editor | null>(null);
   editorRef.current = editor;
+  const ctx = useContextMenu();
+  const replaceImageInput = useRef<HTMLInputElement>(null);
+  const tableMenuRef = useRef<(e: MouseEvent) => void>(() => {});
+  const insertYouTubeRef = useRef<(y: { url: string; id: string; title: string; poster: string }, pasted?: boolean) => Promise<void>>(async () => {});
+  const [cstyle, setCstyle] = useState<ComposerStyle>(cachedComposerStyle());
+  useEffect(() => { void loadComposerStyle().then(setCstyle); return onComposerStyle(setCstyle); }, []);
+  const [rindex, setRindex] = useState<RecipientIndex | null>(null);
 
   // ---------- rascunho
   const hasContent = useCallback(() => {
@@ -279,25 +319,14 @@ function ComposerInner({ init }: { init: ComposerInit }) {
   useEffect(() => { markDirty(); }, [to, cc, bcc, subject, accountId, attachments, markDirty]);
   useEffect(() => () => clearTimeout(saveTimer.current), []);
 
-  // ---------- sugestões de destinatários
+  // ---------- sugestões de destinatários: contatos + todos os endereços vistos, por frequência e recência
   useEffect(() => {
     let alive = true;
-    (async () => {
-      const map = new Map<string, Recipient>();
-      try { for (const c of await api.list<Contact>('contacts')) if (!c.unsubscribed) map.set(c.email.toLowerCase(), { name: c.name, email: c.email }); } catch { /* */ }
-      try {
-        const own = new Set(useApp.getState().accounts.map((a) => a.email.toLowerCase()));
-        for (const m of await api.query({ folderRole: 'all', limit: 300 })) {
-          for (const a of [m.from, ...m.to, ...(m.cc ?? [])]) {
-            const k = a.email.toLowerCase();
-            if (!own.has(k) && !map.has(k) && !/no-?reply|naoresponda|nao-responda|mailer-daemon/i.test(k)) map.set(k, { name: a.name, email: a.email });
-          }
-        }
-      } catch { /* */ }
-      if (alive) setSuggestions([...map.values()]);
-    })();
+    void loadRecipientIndex().then((idx) => { if (!alive) return; setRindex(idx); setSuggestions(idx.all); }).catch(() => {});
     return () => { alive = false; };
   }, []);
+  const toQuick = useMemo(() => (rindex ? rindex.recentFor(accountId, 8) : []), [rindex, accountId]);
+  const ccQuick = useMemo(() => (rindex && to.length ? rindex.coFor(to.map((r) => r.email), 6) : []), [rindex, to]);
 
   // ---------- integração com os menus "/" e "@"
   useEffect(() => {
@@ -532,13 +561,67 @@ function ComposerInner({ init }: { init: ComposerInit }) {
     applySignature(e, sig);
   };
 
+  const openChart = (e: Editor) => {
+    const data = tableAtSelection(e);
+    if (!data) { toast(t('tbl.selectFirst')); return; }
+    setDialog({ kind: 'chart', data });
+  };
+  const openSaveTemplate = (e: Editor) => {
+    if (!e.getText().trim() && !/<img|data-(poll|meeting|youtube|embed|media)/.test(e.getHTML())) { toast(t('tpl.empty')); return; }
+    setDialog({ kind: 'saveTemplate' });
+  };
+  tableMenuRef.current = (event: MouseEvent) => {
+    const e = editorRef.current;
+    if (!e) return;
+    ctx.open(event, tableContextItems(e, t, () => openChart(e)));
+  };
+  const insertYouTube = async (y: { url: string; id: string; title: string; poster: string }, pasted = false) => {
+    const e = editorRef.current;
+    if (!e) return;
+    const poster = y.poster || (pasted ? await youtubePoster(y.id) : '');
+    e.chain().focus().insertContent({ type: 'youtube', attrs: { data: JSON.stringify({ url: y.url, id: y.id, title: y.title, poster, cta: t('yt.cta') }) } }).run();
+    if (pasted) toast(t('yt.pasted'), 'success');
+  };
+  insertYouTubeRef.current = insertYouTube;
+  const insertRecording = async (r: Recording) => {
+    const e = editorRef.current;
+    if (!e) return;
+    const data = await blobToBase64(r.blob);
+    const att: LocalAttachment = { id: `rec-${Date.now().toString(36)}`, filename: r.filename, mime: r.mime, data, size: r.blob.size };
+    setAttachments((cur) => [...cur, att]);
+    const kind = r.mime.startsWith('video') ? 'video' : 'audio';
+    e.chain().focus().insertContent({ type: 'mediaCard', attrs: { data: JSON.stringify({ kind, filename: r.filename, duration: fmtDuration(r.durationMs), poster: r.poster, wave: r.wave, label: t(kind === 'video' ? 'media.video' : 'media.audio'), hint: t('media.hint') }) } }).run();
+    if (r.blob.size > MAX_TOTAL * 0.8) toast(t('rec.big'), 'info');
+  };
+  const saveAsTemplate = async (m: { name: string; description: string; category: string; icon: string; color: string }) => {
+    const e = editorRef.current;
+    if (!e) return;
+    // salva sem assinatura nem citação (modelo reutilizável)
+    const r = userRange(e);
+    const slice = e.state.doc.cut(r.from, r.to);
+    const tmp = document.createElement('div');
+    const { DOMSerializer } = await import('@tiptap/pm/model');
+    tmp.appendChild(DOMSerializer.fromSchema(e.schema).serializeFragment(slice.content));
+    const built = buildEmail(tmp.innerHTML, { preview: true, base: baseStyle() });
+    const body = built.html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? built.html;
+    await api.put<EmailTemplate>('templates', { id: `tpl-${Date.now().toString(36)}`, kind: 'email', name: m.name, description: m.description, category: m.category, icon: m.icon, color: m.color, html: body, updatedAt: new Date().toISOString() });
+    toast(t('tpl.saved', { n: m.name }), 'success', { label: t('nav.templates'), run: () => { setWin('min'); useApp.getState().go('templates'); } });
+  };
+  const baseStyle = () => ({ font: fontStack(cstyle), fontSize: cstyle.fontSize, lineHeight: cstyle.lineHeight, color: cstyle.color });
+
   const onTool = (a: ToolAction) => {
     if (!editor) return;
     switch (a) {
       case 'link': setDialog({ kind: 'link' }); break;
       case 'image': imageInput.current?.click(); break;
       case 'attach': fileInput.current?.click(); break;
-      case 'emoji': setDialog({ kind: 'emoji' }); break;
+      case 'emoji': case 'iconBank': setDialog({ kind: 'iconBank' }); break;
+      case 'recordAudio': setDialog({ kind: 'record', media: 'audio' }); break;
+      case 'recordVideo': setDialog({ kind: 'record', media: 'video' }); break;
+      case 'youtube': setDialog({ kind: 'youtube' }); break;
+      case 'embed': setDialog({ kind: 'embed' }); break;
+      case 'chart': openChart(editor); break;
+      case 'saveTemplate': openSaveTemplate(editor); break;
       case 'signature': insertSignature(editor); break;
       case 'template': setDialog({ kind: 'template' }); break;
       case 'divider': editor.chain().focus().setHorizontalRule().run(); break;
@@ -558,7 +641,13 @@ function ComposerInner({ init }: { init: ComposerInit }) {
       case 'attach': fileInput.current?.click(); break;
       case 'button': setDialog({ kind: 'button' }); break;
       case 'link': setDialog({ kind: 'link' }); break;
-      case 'emoji': setDialog({ kind: 'emoji' }); break;
+      case 'emoji': case 'iconBank': setDialog({ kind: 'iconBank' }); break;
+      case 'recordAudio': setDialog({ kind: 'record', media: 'audio' }); break;
+      case 'recordVideo': setDialog({ kind: 'record', media: 'video' }); break;
+      case 'youtube': setDialog({ kind: 'youtube' }); break;
+      case 'embed': setDialog({ kind: 'embed' }); break;
+      case 'chart': openChart(e); break;
+      case 'saveTemplate': openSaveTemplate(e); break;
       case 'signature': insertSignature(e); break;
       case 'template': setDialog({ kind: 'template' }); break;
       case 'poll': setDialog({ kind: 'poll' }); break;
@@ -590,7 +679,7 @@ function ComposerInner({ init }: { init: ComposerInit }) {
     const all = [...to, ...cc, ...bcc];
     if (all.some((r) => r.invalid)) { toast(t('editor.fixInvalid'), 'error'); return null; }
     if (!all.length) { toast(t('editor.needRecipient'), 'error'); return null; }
-    const built = buildEmail(editor.getHTML());
+    const built = buildEmail(editor.getHTML(), { base: baseStyle() });
     return {
       accountId: account.id, to: toAddr(to), cc: toAddr(cc), bcc: toAddr(bcc), subject: subject.trim(),
       html: built.html, text: built.text,
@@ -648,7 +737,7 @@ function ComposerInner({ init }: { init: ComposerInit }) {
     else if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('.slash-menu, .menu')) { e.preventDefault(); setWin('min'); }
   };
 
-  const preview = useMemo(() => (tab !== 'edit' && editor ? buildEmail(editor.getHTML(), { preview: true }) : null), [tab, editor]);
+  const preview = useMemo(() => (tab !== 'edit' && editor ? buildEmail(editor.getHTML(), { preview: true, base: baseStyle() }) : null), [tab, editor, cstyle]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const modeIcon = mode === 'reply' ? <Reply size={16} /> : mode === 'replyAll' ? <ReplyAll size={16} /> : mode === 'forward' ? <Forward size={16} /> : <PenLine size={16} />;
   const title = subject.trim() || t(`editor.mode.${mode}`);
@@ -740,27 +829,31 @@ function ComposerInner({ init }: { init: ComposerInit }) {
               )} />
             ) : <span className="field-error">{t('editor.noAccount')}</span>}
           </div>
-          <RecipientField label={t('editor.to')} value={to} onChange={setTo} suggestions={suggestions}
+          <RecipientField label={t('editor.to')} value={to} onChange={setTo} suggestions={suggestions} quick={toQuick} quickAlways
             extra={<span className="cmp-ccbtns">
               {!showCc && <button type="button" onClick={() => setShowCc(true)}>{t('editor.cc')}</button>}
               {!showBcc && <button type="button" onClick={() => setShowBcc(true)}>{t('editor.bcc')}</button>}
             </span>} />
-          {showCc && <RecipientField label={t('editor.cc')} value={cc} onChange={setCc} suggestions={suggestions} />}
-          {showBcc && <RecipientField label={t('editor.bcc')} value={bcc} onChange={setBcc} suggestions={suggestions} />}
+          {showCc && <RecipientField label={t('editor.cc')} value={cc} onChange={setCc} suggestions={suggestions} quick={ccQuick} />}
+          {showBcc && <RecipientField label={t('editor.bcc')} value={bcc} onChange={setBcc} suggestions={suggestions} quick={ccQuick} />}
           <div className="cmp-row">
             <span className="cmp-label">{t('editor.subject')}</span>
             <input className="cmp-subject" value={subject} onChange={(e) => setSubject(e.target.value)} aria-label={t('editor.subject')} />
-            <IconButton size="sm" label={t('editor.suggestSubject')} icon={<Sparkles size={15} />} onClick={() => void suggestSubject()} className="cmp-ai-subject" />
+            <IconButton size="sm" label={t('editor.suggestSubject')} icon={<Bot size={15} />} onClick={() => void suggestSubject()} className="cmp-ai-subject" />
           </div>
         </div>
 
         {editor && tab === 'edit' && <Toolbar editor={editor} onTool={onTool} onAi={aiOnSelection} />}
+        {editor && tab === 'edit' && <TableBar editor={editor} onChart={() => openChart(editor)} />}
 
         <div className="cmp-body">
-          <div className={`cmp-editor ${tab !== 'edit' ? 'is-hidden' : ''}`}>
+          <div className={`cmp-editor ${tab !== 'edit' ? 'is-hidden' : ''} ${cstyle.fontId ? 'has-font' : ''}`} style={styleVars(cstyle)}>
             {!ready && <div className="cmp-loading"><Spinner /></div>}
             <EditorContent editor={editor} />
             {editor && <SelectionBubble editor={editor} onTool={onTool} onAi={aiOnSelection} />}
+            {editor && <ImageBar editor={editor} onReplace={() => replaceImageInput.current?.click()}
+              onAlt={() => setDialog({ kind: 'imgAlt', value: (editor.getAttributes('image').alt as string) ?? '' })}
+              onLink={() => setDialog({ kind: 'imgLink', value: (editor.getAttributes('image').href as string) ?? '' })} />}
           </div>
           {tab !== 'edit' && preview && (
             <div className="cmp-preview">
@@ -772,7 +865,7 @@ function ComposerInner({ init }: { init: ComposerInit }) {
             </div>
           )}
           {dragOver && <div className="cmp-drop"><Upload size={28} /><span>{t('editor.dropFiles')}</span></div>}
-          {aiBusy && <div className="cmp-ai-busy"><Sparkles size={14} /> {t('ai.working')}</div>}
+          {aiBusy && <div className="cmp-ai-busy"><Bot size={14} /> {t('ai.working')}</div>}
         </div>
 
         {(attachments.length > 0 || loadingFwd) && (
@@ -816,6 +909,12 @@ function ComposerInner({ init }: { init: ComposerInit }) {
           e.target.value = '';
           handleImages(files);
         }} />
+        <input ref={replaceImageInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (!f || !editor) return;
+          try { editor.chain().focus().updateAttributes('image', { src: await imageForEmail(f), alt: f.name }).run(); } catch { toast(t('sig.badImage'), 'error'); }
+        }} />
         <input ref={fileInput} type="file" multiple hidden onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ''; routeFiles(files); }} />
       </section>
   );
@@ -857,6 +956,39 @@ function ComposerInner({ init }: { init: ComposerInit }) {
         }} />
       )}
       {dialog?.kind === 'emoji' && editor && <EmojiDialog onClose={() => setDialog(null)} onPick={(em) => { editor.chain().focus().insertContent(em).run(); setDialog(null); }} />}
+      {dialog?.kind === 'iconBank' && editor && (
+        <IconBankDialog onClose={() => setDialog(null)} onPick={(p) => {
+          if (p.kind === 'emoji') editor.chain().focus().insertContent(p.value).run();
+          else if (p.dataUrl) editor.chain().focus().insertContent({ type: 'image', attrs: { src: p.dataUrl, alt: p.value, width: p.size ?? 48 } }).run();
+          setDialog(null);
+        }} />
+      )}
+      {dialog?.kind === 'record' && <RecordDialog kind={dialog.media} onClose={() => setDialog(null)} onDone={(r) => { setDialog(null); void insertRecording(r); }} />}
+      {dialog?.kind === 'youtube' && <YouTubeDialog initialUrl={dialog.url} onClose={() => setDialog(null)} onInsert={(y) => { setDialog(null); void insertYouTube(y); }} />}
+      {dialog?.kind === 'embed' && editor && (
+        <EmbedDialog onClose={() => setDialog(null)}
+          onEmbed={(em) => { editor.chain().focus().insertContent({ type: 'embed', attrs: { data: JSON.stringify({ ...em, cta: t('emb.open') }) } }).run(); setDialog(null); }}
+          onCode={(code) => { editor.chain().focus().insertContent({ type: 'codeBlock', content: [{ type: 'text', text: code }] }).run(); setDialog(null); }} />
+      )}
+      {dialog?.kind === 'chart' && editor && (
+        <ChartDialog data={dialog.data} onClose={() => setDialog(null)} onInsert={(png, title) => {
+          const at = Math.min(dialog.data.end, editor.state.doc.content.size);
+          editor.chain().focus().insertContentAt(at, { type: 'image', attrs: { src: png, alt: title || t('chart.title'), width: 600, align: 'center' } }).run();
+          setDialog(null);
+        }} />
+      )}
+      {dialog?.kind === 'saveTemplate' && <SaveTemplateDialog initialName={subject.trim()} onClose={() => setDialog(null)} onSave={(m) => { setDialog(null); void saveAsTemplate(m); }} />}
+      {(dialog?.kind === 'imgAlt' || dialog?.kind === 'imgLink') && editor && (
+        <SmallInputDialog title={t(dialog.kind === 'imgAlt' ? 'img.alt' : 'img.link')} hint={dialog.kind === 'imgAlt' ? t('img.altHint') : undefined}
+          icon={dialog.kind === 'imgAlt' ? <Type size={20} /> : <Link2 size={20} />} initial={dialog.value} placeholder={dialog.kind === 'imgLink' ? 'https://' : ''}
+          onClose={() => setDialog(null)}
+          onSubmit={(v) => {
+            if (dialog.kind === 'imgAlt') editor.chain().focus().updateAttributes('image', { alt: v }).run();
+            else editor.chain().focus().updateAttributes('image', { href: v && !/^(https?:|mailto:)/i.test(v) ? `https://${v}` : v }).run();
+            setDialog(null);
+          }} />
+      )}
+      {ctx.element}
       {dialog?.kind === 'template' && editor && <TemplateDialog onClose={() => setDialog(null)} onPick={(tpl) => { insertTemplate(editor, tpl); setDialog(null); }} />}
       {dialog?.kind === 'aiWrite' && (
         <AiPromptDialog title={t('dlg.aiWrite.title')} placeholder={t('dlg.aiWrite.ph')} onClose={() => setDialog(null)} onSubmit={(p) => {
@@ -899,3 +1031,16 @@ function quotedNode(src: MessageFull, mode: ComposerInit['mode'], lang: 'pt' | '
 
 // exportado para testes/integração
 export { enc, dec };
+
+function SmallInputDialog({ title, hint, icon, initial, placeholder, onClose, onSubmit }: { title: string; hint?: string; icon: React.ReactNode; initial: string; placeholder?: string; onClose: () => void; onSubmit: (v: string) => void }) {
+  const t = useT();
+  const [v, setV] = useState(initial);
+  return (
+    <Modal open onClose={onClose} title={title} icon={icon} width={460}
+      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={() => onSubmit(v.trim())}>{t('common.apply')}</Button></>}>
+      <form onSubmit={(e) => { e.preventDefault(); onSubmit(v.trim()); }}>
+        <Input value={v} autoFocus placeholder={placeholder} hint={hint} label={title} onChange={(e) => setV(e.target.value)} />
+      </form>
+    </Modal>
+  );
+}
