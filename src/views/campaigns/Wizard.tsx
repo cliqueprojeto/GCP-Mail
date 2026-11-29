@@ -20,6 +20,7 @@ import { Thumb, templateDesign } from '../templates/TemplatesView';
 import { resolveAudience, type Campaign } from './model';
 import { DevicePreview } from './preview/DevicePreview';
 import { runCampaign, saveCampaign } from './sender';
+import { DateTimeField } from '../../ui/DateTimeField';
 
 const STEPS = [
   { key: 'goal', icon: <Flag size={16} /> },
@@ -221,7 +222,7 @@ export function Wizard({ initial, onClose }: { initial: Campaign; onClose: () =>
                   <button type="button" className={when === 'now' ? 'is-active' : ''} onClick={() => setWhen('now')}><Send size={14} /> {t('mk.sendNow')}</button>
                   <button type="button" className={when === 'later' ? 'is-active' : ''} onClick={() => setWhen('later')}><CalendarClock size={14} /> {t('mk.schedule')}</button>
                 </div>
-                {when === 'later' && <input type="datetime-local" className="input" value={c.scheduledAt ? toLocalInput(c.scheduledAt) : ''} onChange={(e) => patch({ scheduledAt: e.target.value ? new Date(e.target.value).toISOString() : undefined })} />}
+                {when === 'later' && <DateTimeField value={c.scheduledAt ? toLocalInput(c.scheduledAt) : ''} onChange={(v) => patch({ scheduledAt: v ? new Date(v).toISOString() : undefined })} />}
                 <p className="muted mk-small">{t('mk.appOpenNote', { min: Math.ceil(audience.length / Math.max(1, c.ratePerMinute ?? 20)) })}</p>
               </div>
             </div>

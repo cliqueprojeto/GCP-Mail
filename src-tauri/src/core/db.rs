@@ -514,6 +514,10 @@ impl Db {
                 }
                 w.push("m.folder NOT IN (SELECT path FROM folders f WHERE f.account_id=m.account_id AND f.role IN ('trash','spam'))".into());
                 w.push("NOT (m.folder IN (SELECT path FROM folders f WHERE f.account_id=m.account_id AND f.role='all') AND m.message_id IS NOT NULL AND EXISTS (SELECT 1 FROM messages d WHERE d.account_id=m.account_id AND d.message_id=m.message_id AND d.id<>m.id AND d.folder NOT IN (SELECT path FROM folders f2 WHERE f2.account_id=m.account_id AND f2.role='all')))".into());
+            } else if role == "archive" {
+                // Arquivados: pasta "Arquivo" do servidor, arquivados localmente e — em contas sem pasta de arquivo
+                // (Gmail) — o que está em "Todos os e-mails" sem cópia na entrada, enviados, rascunhos, lixeira ou spam.
+                w.push("(m.folder IN (SELECT path FROM folders f WHERE f.account_id=m.account_id AND f.role='archive') OR m.archived = 1 OR (NOT EXISTS (SELECT 1 FROM folders fa WHERE fa.account_id=m.account_id AND fa.role='archive') AND m.folder IN (SELECT path FROM folders f WHERE f.account_id=m.account_id AND f.role='all') AND NOT (m.message_id IS NOT NULL AND EXISTS (SELECT 1 FROM messages d WHERE d.account_id=m.account_id AND d.message_id=m.message_id AND d.id<>m.id AND d.folder IN (SELECT path FROM folders f2 WHERE f2.account_id=m.account_id AND f2.role IN ('inbox','sent','drafts','trash','spam'))))))".into());
             } else {
                 w.push("m.folder IN (SELECT path FROM folders f WHERE f.account_id=m.account_id AND f.role=?)".into());
                 p.push(V::Text(role.clone()));
@@ -599,10 +603,11 @@ impl Db {
                 }
             }
         }
+        let archive_box = q.folder.is_none() && q.folder_role.as_deref() == Some("archive");
         match q.archived {
             Some(true) => w.push("m.archived = 1".into()),
             _ => {
-                if !has_text {
+                if !has_text && !archive_box {
                     w.push("m.archived = 0".into())
                 }
             }
@@ -760,6 +765,32 @@ mod tests {
         let th = db.query(&MessageQuery { thread_id: Some("t".into()), ..Default::default() }).unwrap();
         assert_eq!(th.len(), 3, "conversa ignora pasta/adiamento");
         assert_eq!(th[0].id, "3", "ordem cronológica");
+    }
+
+    #[test]
+    fn gmail_archive_box() {
+        let db = Db::memory();
+        for (p, r) in [("INBOX", "inbox"), ("[Gmail]/Todos os e-mails", "all"), ("[Gmail]/Enviados", "sent")] {
+            db.save_folder(&Folder { account_id: "a1".into(), path: p.into(), name: p.into(), role: r.into(), unread: 0, total: 0 }).unwrap();
+        }
+        let mut a = msg("in", "INBOX", "Na entrada", "x@ex.com", "2025-01-02T10:00:00+00:00");
+        a.message_id = Some("<a@x>".into());
+        let mut a2 = msg("in-all", "[Gmail]/Todos os e-mails", "Na entrada", "x@ex.com", "2025-01-02T10:00:00+00:00");
+        a2.message_id = Some("<a@x>".into());
+        let mut b = msg("arq", "[Gmail]/Todos os e-mails", "Arquivada", "y@ex.com", "2025-01-03T10:00:00+00:00");
+        b.message_id = Some("<b@x>".into());
+        let mut c = msg("env-all", "[Gmail]/Todos os e-mails", "Enviada", "eu@ex.com", "2025-01-04T10:00:00+00:00");
+        c.message_id = Some("<c@x>".into());
+        let mut c2 = msg("env", "[Gmail]/Enviados", "Enviada", "eu@ex.com", "2025-01-04T10:00:00+00:00");
+        c2.message_id = Some("<c@x>".into());
+        for m in [&a, &a2, &b, &c, &c2] {
+            db.insert_message(m, "", None).unwrap();
+        }
+        let q = MessageQuery { folder_role: Some("archive".into()), ..Default::default() };
+        let r = db.query(&q).unwrap();
+        assert_eq!(r.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), vec!["arq"], "só o que saiu da entrada");
+        db.update_local(&["in".into()], &LocalPatch { archived: Some(true), ..Default::default() }).unwrap();
+        assert_eq!(db.count(&q).unwrap(), 2, "arquivada localmente também aparece");
     }
 
     #[test]

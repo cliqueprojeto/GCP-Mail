@@ -49,6 +49,10 @@ mod imp {
                 LogicalSize::new(w.max(1.0), h.max(1.0)),
             )
             .map_err(|e| e.to_string())?;
+        #[cfg(target_os = "linux")]
+        if let Some(wv) = app.get_webview(&label) {
+            let _ = wv.with_webview(|w| crate::guard_webkit(&w.inner()));
+        }
         Ok(())
     }
 

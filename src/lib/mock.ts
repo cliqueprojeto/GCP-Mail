@@ -300,7 +300,7 @@ export async function mockInvoke<T>(cmd: string, args: Record<string, any> = {})
     case 'lock_set': lockHash = args.password ?? null; return r(undefined);
     case 'lock_enabled': return r(!!lockHash);
     case 'lock_verify': return r(args.password === lockHash);
-    case 'file_write_text': case 'file_read_text': throw new Error('Indisponível no modo demonstração.');
+    case 'file_write_text': case 'file_read_text': case 'file_read_dropped': throw new Error('Indisponível no modo demonstração.');
     case 'oauth_status': return r({ googleConfigured: false, microsoftConfigured: false, googleMail: false, identities: [] });
     case 'oauth_sign_in': throw new Error('oauth-not-configured');
     case 'oauth_sign_out': return r(undefined);

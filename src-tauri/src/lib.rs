@@ -36,8 +36,30 @@ fn start_background_sync(core: Arc<Core>) {
     });
 }
 
+/// Se o processo web do WebKit cair (falta de GPU/memória, site pesado), recarrega em vez de deixar a tela branca.
+#[cfg(target_os = "linux")]
+pub fn guard_webkit(view: &webkit2gtk::WebView) {
+    use webkit2gtk::WebViewExt;
+    let last = std::cell::Cell::new(None::<std::time::Instant>);
+    view.connect_web_process_terminated(move |v, reason| {
+        eprintln!("[gcp-mail] WebKitWebProcess terminou ({reason:?}); recarregando");
+        let now = std::time::Instant::now();
+        // evita laço: no máximo uma recarga a cada 10 s
+        if last.get().map_or(true, |t| now.duration_since(t).as_secs() >= 10) {
+            last.set(Some(now));
+            v.reload();
+        }
+    });
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // WebKitGTK em Wayland/Hyprland (Omarchy) e GPUs NVIDIA: o renderizador DMA-BUF derruba o
+    // WebKitWebProcess com frequência. Desliga-o por padrão (o usuário pode reativar com =0).
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+    }
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -65,6 +87,7 @@ pub fn run() {
                 let _ = w.with_webview(|wv| {
                     use webkit2gtk::{glib::prelude::*, PermissionRequestExt, SettingsExt, WebViewExt};
                     let view = wv.inner();
+                    crate::guard_webkit(&view);
                     if let Some(settings) = WebViewExt::settings(&view) {
                         settings.set_enable_media_stream(true);
                         settings.set_enable_mediasource(true);
@@ -124,6 +147,7 @@ pub fn run() {
             commands::lock_verify,
             commands::open_url,
             commands::rules_reapply,
+            commands::file_read_dropped,
             commands::messages_mark_all_read,
             commands::oauth_status,
             commands::oauth_sign_in,

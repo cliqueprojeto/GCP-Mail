@@ -154,3 +154,6 @@
 .tv-board > .tv-kan { width: auto; flex: 1 1 300px; min-width: 280px; }
 @media (max-width: 900px) { .tv-board > .tv-kan { flex: none; width: calc(100vw - 40px); } }
 @media (max-width: 900px) { .tv-head .segmented { max-width: 100%; overflow-x: auto; } .tv-head .segmented button { padding: 0 8px; } }
+.tv-dt { height: auto; padding: 0; min-width: 230px; }
+.tv-dt .input { height: 32px; font-size: 13px; }
+.tv-dt.is-late .input { color: var(--danger); font-weight: 600; }

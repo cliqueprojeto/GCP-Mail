@@ -10,6 +10,7 @@ import { Button, IconButton, Input, Menu, Modal, Select, Textarea, Toggle } from
 import { useContextMenu } from '../../ui/ContextMenu';
 import { startTaskReminders, useTasks, type Task } from './store';
 import './tasks.css';
+import { DateTimeField } from '../../ui/DateTimeField';
 
 export { createTaskFromMessage, startTaskReminders } from './store';
 
@@ -217,7 +218,7 @@ function TaskDetails({ task, subs, onOpenMail, onDelete }: { task: Task; subs: T
           <button className="tk-chip" onClick={() => quick(7)}>{t('tk.nextWeek')}</button>
           {task.due && <button className="tk-chip" onClick={() => setDue(null)}>{t('tk.noDue')}</button>}
         </div>
-        <input className="input" type="datetime-local" value={toLocalInput(task.due)} onChange={(e) => setDue(e.target.value ? new Date(e.target.value) : null)} aria-label={t('tk.due')} />
+        <DateTimeField value={toLocalInput(task.due)} ariaLabel={t('tk.due')} defaultTime="18:00" onChange={(v) => setDue(v ? new Date(v) : null)} />
         {task.due && <Toggle checked={!!task.remind} onChange={(v) => void st.update(task.id, { remind: v, notifiedAt: null })} label={<><Bell size={14} /> {t('tk.remind')}</>} />}
       </div>
       <div className="tk-subs">

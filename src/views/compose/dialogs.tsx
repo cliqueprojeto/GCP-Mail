@@ -10,6 +10,7 @@ import { Badge, Button, Empty, IconButton, Input, Modal, Select, Spinner, Textar
 import { buttonHtml } from '../../lib/emailHtml';
 import { LIcon } from '../../ui/LIcon';
 import { cancelScheduled, listScheduled, type ScheduledItem } from '../../lib/scheduler';
+import { DateTimeField, TimeInput } from '../../ui/DateTimeField';
 
 export function LinkDialog({ initial, onClose, onSubmit, onRemove }: { initial: { url: string; text: string; hasText: boolean }; onClose: () => void; onSubmit: (url: string, text: string) => void; onRemove?: () => void }) {
   const t = useT();
@@ -107,7 +108,7 @@ export function MeetingDialog({ onClose, onSubmit }: { onClose: () => void; onSu
         <Input label={t('dlg.meeting.name')} placeholder={t('dlg.meeting.namePh')} value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
         <div className="dlg-grid3">
           <Input label={t('dlg.meeting.date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          <Input label={t('dlg.meeting.time')} type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+          <div className="field"><span className="field-label">{t('dlg.meeting.time')}</span><TimeInput className="input" value={time} onChange={setTime} /></div>
           <Select label={t('dlg.meeting.duration')} value={duration} onChange={setDuration} options={['15', '30', '45', '60', '90', '120'].map((m) => ({ value: m, label: `${m} min` }))} />
         </div>
         <Input label={t('dlg.meeting.location')} value={location} onChange={(e) => setLocation(e.target.value)} />
@@ -216,7 +217,7 @@ export function ScheduleDialog({ onClose, onSubmit }: { onClose: () => void; onS
   return (
     <Modal open onClose={onClose} title={t('editor.scheduleTitle')} subtitle={t('editor.scheduleSub')} icon={<CalendarClock size={20} />} width={460}
       footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" icon={<CalendarClock size={16} />} disabled={!valid} onClick={() => onSubmit(at)}>{t('editor.schedule')}</Button></>}>
-      <Input label={t('editor.scheduleAt')} type="datetime-local" value={value} onChange={(e) => setValue(e.target.value)} error={valid ? undefined : t('editor.mustBeFuture')} autoFocus />
+      <DateTimeField label={t('editor.scheduleAt')} value={value} onChange={setValue} error={valid ? undefined : t('editor.mustBeFuture')} />
     </Modal>
   );
 }

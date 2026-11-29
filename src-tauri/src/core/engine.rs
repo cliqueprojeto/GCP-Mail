@@ -367,6 +367,12 @@ impl Core {
                         targets.push((f.clone(), limit.min(50)));
                     }
                 }
+                // Gmail não tem pasta "Arquivo": os arquivados ficam em "Todos os e-mails".
+                if !folders.iter().any(|f| f.role == "archive") {
+                    if let Some(f) = folders.iter().find(|f| f.role == "all") {
+                        targets.push((f.clone(), limit.min(50)));
+                    }
+                }
             }
         }
         let total = targets.len() as u32;
@@ -561,6 +567,7 @@ impl Core {
 
     pub async fn move_messages(&self, ids: &[String], target: &str) -> Result<(), String> {
         let roles = ["archive", "trash", "spam", "inbox", "sent", "drafts", "all"];
+        let mut resync: Vec<(String, String)> = vec![];
         for ((acc_id, folder), items) in self.group(ids) {
             let acc = self.db.account(&acc_id)?;
             let msg_ids: Vec<String> = items.iter().map(|i| i.0.clone()).collect();
@@ -609,8 +616,16 @@ impl Core {
                         return Err(e.detail);
                     }
                     self.db.delete_messages(&msg_ids)?;
+                    drop(g);
+                    if !resync.contains(&(acc_id.clone(), dest.clone())) {
+                        resync.push((acc_id.clone(), dest.clone()));
+                    }
                 }
             }
+        }
+        // Traz as mensagens movidas no destino já com o novo UID (ex.: Arquivados aparece na hora).
+        for (acc_id, dest) in resync {
+            let _ = self.sync_account(&acc_id, Some(dest), 30).await;
         }
         Ok(())
     }

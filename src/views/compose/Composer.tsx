@@ -11,7 +11,7 @@ import { Color, FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-s
 import { Table, TableRow } from '@tiptap/extension-table';
 import {
   AppWindow, PanelTop, CalendarClock, ChevronDown, ChevronUp, Clock, Eye, File as FileIcon, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Forward,
-  Mail, Maximize2, Minimize2, Minus, Monitor, PenLine, Reply, ReplyAll, Send, Smartphone, Bot, Trash2, TriangleExclamationPoint, Upload, X, Type, Link2,
+  Mail, Maximize2, Minimize2, Minus, Monitor, Paperclip, PenLine, Reply, ReplyAll, Send, Smartphone, Bot, Trash2, TriangleExclamationPoint, Upload, X, Type, Link2,
 } from 'lucide-react';
 import { useApp, type ComposerInit } from '../../store/app';
 import { locales, translate, useT } from '../../i18n';
@@ -154,6 +154,32 @@ function userRange(editor: Editor): { from: number; to: number } {
 const keyOf = new WeakMap<object, number>();
 let keySeq = 0;
 
+/** Caminhos `file://` que o WebKit do Linux entrega no lugar dos arquivos ao arrastar do gerenciador. */
+function droppedPaths(dt: DataTransfer | null | undefined): string[] {
+  if (!dt) return [];
+  const raw = dt.getData('text/uri-list') || dt.getData('text/plain') || '';
+  return raw.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('file://'));
+}
+function hasDroppedFiles(dt: DataTransfer | null | undefined) {
+  return !!dt && (dt.files.length > 0 || droppedPaths(dt).length > 0);
+}
+async function filesFromPaths(paths: string[]): Promise<File[]> {
+  const out: File[] = [];
+  for (const p of paths) {
+    try {
+      const f = await api.readDroppedFile(p);
+      const bin = atob(f.data);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      out.push(new File([bytes], f.name, { type: f.mime }));
+    } catch (e) {
+      const name = decodeURIComponent(p.split('/').pop() ?? p);
+      useApp.getState().toast(tNow('editor.dropReadFail', { x: `${name} (${e instanceof Error ? e.message : String(e)})` }), 'error');
+    }
+  }
+  return out;
+}
+
 export default function Composer() {
   const init = useApp((s) => s.composer);
   if (!init) return null;
@@ -235,11 +261,15 @@ function ComposerInner({ init }: { init: ComposerInit }) {
     editorProps: {
       attributes: { class: 'cmp-prose', spellcheck: 'true' },
       handleDrop: (_view, event) => {
-        const files = Array.from((event as DragEvent).dataTransfer?.files ?? []);
-        if (!files.length) return false;
+        const dt = (event as DragEvent).dataTransfer;
+        const files = Array.from(dt?.files ?? []);
+        const paths = files.length ? [] : droppedPaths(dt);
+        if (!files.length && !paths.length) return false;
         event.preventDefault();
+        event.stopPropagation();
         setDragOver(false);
-        routeFilesRef.current(files);
+        if (files.length) routeFilesRef.current(files);
+        else void filesFromPaths(paths).then((fs) => { if (fs.length) routeFilesRef.current(fs); });
         return true;
       },
       handlePaste: (_view, event) => {
@@ -247,6 +277,13 @@ function ComposerInner({ init }: { init: ComposerInit }) {
         if (files.length) {
           event.preventDefault();
           routeFilesRef.current(files);
+          return true;
+        }
+        // Arquivo copiado no gerenciador de arquivos chega como caminho file://
+        const pasted = droppedPaths(event.clipboardData);
+        if (pasted.length) {
+          event.preventDefault();
+          void filesFromPaths(pasted).then((fs) => { if (fs.length) routeFilesRef.current(fs); });
           return true;
         }
         // Link do YouTube colado sozinho vira cartão de vídeo
@@ -802,9 +839,15 @@ function ComposerInner({ init }: { init: ComposerInit }) {
   const sectionEl = (
       <section ref={sectionRef} className={`composer ${win === 'max' ? 'is-max' : ''} ${inlineNow ? 'is-inline' : ''} ${floating ? 'is-float' : ''} ${cw.moving ? 'is-moving' : ''} ${dragOver ? 'is-drag' : ''}`} role="dialog" aria-label={t(`editor.mode.${mode}`)} onKeyDown={onKeyDown}
         style={floatStyle}
-        onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragOver(true); } }}
+        onDragOver={(e) => { const ty = e.dataTransfer.types; if (ty.includes('Files') || ty.includes('text/uri-list')) { e.preventDefault(); setDragOver(true); } }}
         onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(false); }}
-        onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); setDragOver(false); routeFiles(Array.from(e.dataTransfer.files)); } }}>
+        onDrop={(e) => {
+          setDragOver(false);
+          if (!hasDroppedFiles(e.dataTransfer)) return;
+          e.preventDefault();
+          if (e.dataTransfer.files.length) routeFiles(Array.from(e.dataTransfer.files));
+          else void filesFromPaths(droppedPaths(e.dataTransfer)).then((fs) => { if (fs.length) routeFiles(fs); });
+        }}>
         {floating && EDGES.map((edge) => <span key={edge} className={`cmp-resize cmp-resize-${edge}`} onPointerDown={cw.onResizePointerDown(edge)} aria-hidden />)}
         <header className={`cmp-head ${floating ? 'is-draggable' : ''}`} onPointerDown={floating ? cw.onHeaderPointerDown : undefined} onDoubleClick={floating ? (e) => { if (!(e.target as HTMLElement).closest('button')) setWin('max'); } : undefined} title={floating ? t('editor.dragToMove') : undefined}>
           <span className="cmp-head-icon">{modeIcon}</span>
@@ -900,7 +943,11 @@ function ComposerInner({ init }: { init: ComposerInit }) {
           ]} />
           <span className="cmp-tab-label">{tab === 'edit' ? '' : <><Eye size={13} /> {tab === 'text' ? t('editor.plainText') : `${t('editor.preview')} · ${t(tab === 'desktop' ? 'editor.desktop' : 'editor.mobile')}`}</>}</span>
           <span className="grow" />
-          <IconButton label={t('editor.tb.attach')} icon={<Upload size={17} />} onClick={() => fileInput.current?.click()} />
+          <button type="button" className={`cmp-attach-btn ${attachments.length ? 'has-files' : ''}`} title={t('editor.attachHint')} onClick={() => fileInput.current?.click()}>
+            <Paperclip size={16} />
+            <span>{t('editor.attachBtn')}</span>
+            {attachments.length > 0 && <span className="cmp-attach-count">{attachments.length}</span>}
+          </button>
           <IconButton label={t('editor.discard')} icon={<Trash2 size={17} />} onClick={() => void discard()} />
         </footer>
 

@@ -18,6 +18,7 @@ import { INVITE_ACCENTS, INVITE_PRESETS, detectVideoProvider, inviteDesign, newJ
 import { EmailFrame } from '../campaigns/preview/EmailFrame';
 import { inlineDataImages } from '../../lib/blocks/attachments';
 import { Builder } from '../templates/Builder';
+import { TimeInput } from '../../ui/DateTimeField';
 
 const COLORS = ['', '#5e3feb', '#2563eb', '#0891b2', '#16a34a', '#ca8a04', '#ea580c', '#dc2626', '#db2777', '#6b7280'];
 const REMINDER_PRESETS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
@@ -210,14 +211,14 @@ export function EventEditor({ prefill, onClose }: { prefill: EditorPrefill; onCl
             <label className="field-label">{t('ev.start')}</label>
             <div className="row">
               <input className="input" type="date" value={ymd(start)} onChange={(e) => e.target.value && setStart(e.target.value, hm(start))} />
-              {!ev.allDay && <input className="input ev-time" type="time" value={hm(start)} onChange={(e) => e.target.value && setStart(ymd(start), e.target.value)} />}
+              {!ev.allDay && <TimeInput className="input ev-time" value={hm(start)} onChange={(v) => setStart(ymd(start), v)} />}
             </div>
           </div>
           <div className="field">
             <label className="field-label">{t('ev.end')}</label>
             <div className="row">
               <input className="input" type="date" value={ymd(endShown)} onChange={(e) => e.target.value && setEnd(e.target.value, hm(endShown))} />
-              {!ev.allDay && <input className="input ev-time" type="time" value={hm(endShown)} onChange={(e) => e.target.value && setEnd(ymd(endShown), e.target.value)} />}
+              {!ev.allDay && <TimeInput className="input ev-time" value={hm(endShown)} onChange={(v) => setEnd(ymd(endShown), v)} />}
             </div>
           </div>
         </div>

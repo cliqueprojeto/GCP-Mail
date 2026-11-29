@@ -7,6 +7,7 @@ import type { MessageSummary } from '../../lib/types';
 import { Button, IconButton, Input, Menu, Modal } from '../../ui';
 import { LIcon } from '../../ui/LIcon';
 import { mailActions } from './actions';
+import { DateTimeField } from '../../ui/DateTimeField';
 
 export function SnoozeButton({ msgs, size = 'md' }: { msgs: MessageSummary[]; size?: 'sm' | 'md' }) {
   const t = useT();
@@ -28,7 +29,7 @@ export function SnoozeButton({ msgs, size = 'md' }: { msgs: MessageSummary[]; si
         ]} />
       <Modal open={custom} onClose={() => setCustom(false)} title={t('snooze.title')} icon={<CalendarClock size={20} />} width={420}
         footer={<><Button onClick={() => setCustom(false)}>{t('common.cancel')}</Button><Button variant="primary" onClick={() => { void mailActions.snooze(msgs, new Date(value)); setCustom(false); }}>{t('mail.snooze')}</Button></>}>
-        <Input type="datetime-local" value={value} onChange={(e) => setValue(e.target.value)} min={new Date().toISOString().slice(0, 16)} />
+        <DateTimeField value={value} onChange={setValue} min={new Date().toISOString().slice(0, 16)} ariaLabel={t('snooze.title')} />
       </Modal>
     </>
   );

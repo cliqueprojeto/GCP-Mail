@@ -115,7 +115,7 @@
 .ev-title-input::placeholder { color: var(--muted); }
 .ev-row .toggle-row { padding: 0; justify-content: flex-start; flex-direction: row-reverse; }
 .ev-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.ev-time { width: 136px; flex: none; }
+.ev-time { width: 116px; flex: none; }
 .ev-invite { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
 .ev-invite .toggle-row { padding: 2px 0; }
 .ev-colors { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

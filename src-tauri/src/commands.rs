@@ -464,3 +464,63 @@ pub async fn messages_mark_all_read(app: AppHandle, state: State<'_, AppState>, 
     });
     Ok(n)
 }
+
+/// Lê um arquivo solto no editor (o WebKit do Linux entrega só o caminho `file://`), em base64.
+#[derive(serde::Serialize)]
+pub struct DroppedFile {
+    pub name: String,
+    pub mime: String,
+    pub size: u64,
+    pub data: String,
+}
+
+#[tauri::command]
+pub async fn file_read_dropped(path: String) -> R<DroppedFile> {
+    blocking(move || {
+        let raw = path.strip_prefix("file://").unwrap_or(&path).to_string();
+        let decoded = percent_decode(&raw);
+        let p = std::path::PathBuf::from(&decoded);
+        if !p.is_absolute() || !p.is_file() {
+            return Err("Arquivo não encontrado".into());
+        }
+        let meta = std::fs::metadata(&p).map_err(|e| e.to_string())?;
+        if meta.len() > 40 * 1024 * 1024 {
+            return Err("Arquivo maior que 40 MB".into());
+        }
+        let bytes = std::fs::read(&p).map_err(|e| e.to_string())?;
+        let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "arquivo".into());
+        let ext = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let mime = match ext.as_str() {
+            "png" => "image/png", "jpg" | "jpeg" => "image/jpeg", "gif" => "image/gif", "webp" => "image/webp", "svg" => "image/svg+xml", "bmp" => "image/bmp", "heic" => "image/heic",
+            "pdf" => "application/pdf", "zip" => "application/zip", "txt" => "text/plain", "csv" => "text/csv", "html" | "htm" => "text/html", "json" => "application/json", "xml" => "application/xml",
+            "doc" => "application/msword", "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "xls" => "application/vnd.ms-excel", "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "ppt" => "application/vnd.ms-powerpoint", "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            "odt" => "application/vnd.oasis.opendocument.text", "ods" => "application/vnd.oasis.opendocument.spreadsheet",
+            "mp3" => "audio/mpeg", "wav" => "audio/wav", "ogg" => "audio/ogg", "m4a" => "audio/mp4", "mp4" => "video/mp4", "mov" => "video/quicktime", "webm" => "video/webm",
+            "ics" => "text/calendar", "vcf" => "text/vcard", "eml" => "message/rfc822",
+            _ => "application/octet-stream",
+        }
+        .to_string();
+        Ok(DroppedFile { name, mime, size: meta.len(), data: base64::engine::general_purpose::STANDARD.encode(bytes) })
+    })
+    .await
+}
+
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}

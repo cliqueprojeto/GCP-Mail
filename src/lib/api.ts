@@ -79,6 +79,7 @@ export const api = {
   lockEnabled: () => call<boolean>('lock_enabled'),
   lockVerify: (password: string) => call<boolean>('lock_verify', { password }),
   openUrl: (url: string) => call<void>('open_url', { url }),
+  readDroppedFile: (path: string) => call<{ name: string; mime: string; size: number; data: string }>('file_read_dropped', { path }),
   writeTextFile: (path: string, contents: string) => call<void>('file_write_text', { path, contents }),
   readTextFile: (path: string) => call<string>('file_read_text', { path }),
 

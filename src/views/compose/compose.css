@@ -438,3 +438,30 @@
   .fontdef, .chart-dlg { grid-template-columns: 1fr; }
   .fontdef-list { max-height: 300px; }
 }
+
+/* Botão Anexar destacado no rodapé */
+.cmp-attach-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent-text) 35%, var(--border)); background: var(--accent-soft); color: var(--accent-text); font-weight: 700; font-size: 13px; cursor: pointer; transition: background .15s, transform .1s; }
+.cmp-attach-btn:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.cmp-attach-btn:active { transform: scale(.97); }
+.cmp-attach-btn.has-files { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.cmp-attach-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, var(--accent-fg) 25%, transparent); font-size: 11px; display: inline-grid; place-items: center; }
+
+/* sugestões personalizáveis: fechar, fixar, remover e criar */
+.rcpt-quick-head { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
+.rcpt-quick-head .rcpt-quick-label { margin: 0; }
+.rcpt-quick-close { margin-left: auto; width: 24px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.rcpt-quick-close:hover { background: var(--hover); color: var(--text); }
+.rcpt-quick-cell { position: relative; flex: none; }
+.rcpt-quick-av { position: relative; display: inline-flex; }
+.rcpt-quick-pin { position: absolute; right: -3px; bottom: -2px; width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-fg); box-shadow: 0 0 0 2px var(--surface, var(--bg)); }
+.rcpt-quick-act { position: absolute; top: 2px; right: 4px; width: 19px; height: 19px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--border); background: var(--surface, var(--bg)); color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .12s; }
+.rcpt-quick-act.is-pin { right: auto; left: 4px; }
+.rcpt-quick-cell:hover .rcpt-quick-act, .rcpt-quick-act:focus-visible { opacity: 1; }
+.rcpt-quick-act:hover { color: var(--text); background: var(--hover); }
+.rcpt-quick-add { border: 1px dashed var(--border); }
+.rcpt-quick-plus { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
+.rcpt-add-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2, var(--hover)); max-width: 520px; }
+.rcpt-add-form strong { grid-column: 1 / -1; font-size: 12.5px; }
+.rcpt-add-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 6px; }
+.rcpt-sugg-show { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; padding: 2px 6px; border-radius: 8px; }
+.rcpt-sugg-show:hover { color: var(--text); background: var(--hover); }

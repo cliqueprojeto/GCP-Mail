@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import {
   ArrowDown, ArrowUp, Bell, CalendarDays, ChevronDown, ChevronRight, CircleCheck, Columns3, Kanban, ListChecks, ListPlus, Mail,
-  MoreVertical, Plus, Repeat, Search, Star, Table2, Trash2, X, CheckCheck, FolderInput,
+  MoreVertical, Pin, Plus, Repeat, Search, Star, Table2, Trash2, X, CheckCheck, FolderInput,
 } from 'lucide-react';
 import '../../i18n/tasks';
 import { useT, locales } from '../../i18n';
@@ -9,6 +9,7 @@ import { useApp } from '../../store/app';
 import { Button, IconButton, Input, Menu, Modal, Segmented, Select, Textarea, Toggle } from '../../ui';
 import { startTaskReminders, useTasks, type Task, type TaskList, type TaskStatus } from './store';
 import './tasks-view.css';
+import { DateTimeField } from '../../ui/DateTimeField';
 
 type Mode = 'lists' | 'kanban' | 'table';
 type Filter = 'all' | 'starred';
@@ -326,7 +327,7 @@ function TaskTable({ tasks, onOpen, listName }: { tasks: Task[]; onOpen: (id: st
                   {STATUSES.map((s) => <option key={s} value={s}>{t(`tk.st.${s}`)}</option>)}
                 </select>
               </td>
-              <td><input type="datetime-local" className={`tv-cell ${isOverdue(x) ? 'is-late' : ''}`} value={toLocalInput(x.due)} onChange={(e) => void st.update(x.id, { due: e.target.value ? new Date(e.target.value).toISOString() : null, notifiedAt: null })} /></td>
+              <td><div className={`tv-cell tv-dt ${isOverdue(x) ? 'is-late' : ''}`}><DateTimeField compact value={toLocalInput(x.due)} ariaLabel={t('tk.due')} defaultTime="18:00" onChange={(v) => void st.update(x.id, { due: v ? new Date(v).toISOString() : null, notifiedAt: null })} /></div></td>
               <td><button className={`tv-star ${x.starred ? 'on' : ''}`} aria-label={t('tk.star')} onClick={() => void st.update(x.id, { starred: !x.starred })}><Star size={16} fill={x.starred ? 'currentColor' : 'none'} /></button></td>
               <td className="muted tv-nowrap">{new Date(x.createdAt).toLocaleDateString(locales[lang], { day: '2-digit', month: 'short' })}</td>
               <td className="tv-td-notes"><input className="tv-cell" defaultValue={x.notes ?? ''} key={x.notes ?? ''} onBlur={(e) => { if ((e.target.value || '') !== (x.notes ?? '')) void st.update(x.id, { notes: e.target.value }); }} /></td>
@@ -378,7 +379,7 @@ function TaskDrawer({ id, onClose }: { id: string; onClose: () => void }) {
             <Button size="sm" onClick={() => quick(((8 - new Date().getDay()) % 7) || 7)}>{t('tk.nextWeek')}</Button>
             {task.due && <Button size="sm" variant="ghost" onClick={() => void st.update(task.id, { due: null, remind: false })}>{t('tk.clearDate')}</Button>}
           </div>
-          <Input type="datetime-local" value={toLocalInput(task.due)} onChange={(e) => void st.update(task.id, { due: e.target.value ? new Date(e.target.value).toISOString() : null, notifiedAt: null })} />
+          <DateTimeField value={toLocalInput(task.due)} ariaLabel={t('tk.due')} defaultTime="18:00" onChange={(v) => void st.update(task.id, { due: v ? new Date(v).toISOString() : null, notifiedAt: null })} />
         </div>
         <div className="grid-2">
           <Select label={t('tk.repeat')} value={repeatVal} onChange={(v) => void st.update(task.id, { repeat: v === 'none' ? null : { freq: v as 'daily', interval: task.repeat?.interval ?? 1 } })}
@@ -418,7 +419,8 @@ function TaskDrawer({ id, onClose }: { id: string; onClose: () => void }) {
 export default function TasksView() {
   const t = useT();
   const st = useTasks();
-  const [mode, setMode] = useState<Mode>(() => LS('gcp-tasks-mode', 'lists') as Mode);
+  const [defMode, setDefMode] = useState<Mode | 'last'>(() => LS('gcp-tasks-default', 'last') as Mode | 'last');
+  const [mode, setMode] = useState<Mode>(() => (defMode !== 'last' ? defMode : (LS('gcp-tasks-mode', 'lists') as Mode)));
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -486,6 +488,12 @@ export default function TasksView() {
             { value: 'kanban', label: t('tk.view.kanban'), icon: <Kanban size={15} /> },
             { value: 'table', label: t('tk.view.table'), icon: <Table2 size={15} /> },
           ]} />
+          <Menu align="right" width={240} trigger={(o) => <IconButton size="sm" label={t('tk.defaultView')} icon={<Pin size={16} />} onClick={o} className={defMode !== 'last' ? 'is-active' : ''} />}
+            items={[
+              ...(['lists', 'kanban', 'table'] as Mode[]).map((m) => ({ label: `${t('tk.openIn')} ${t(`tk.view.${m}`)}`, checked: defMode === m, onClick: () => { setDefMode(m); save('gcp-tasks-default', m); setMode(m); } })),
+              { divider: true, label: '' },
+              { label: t('tk.view.last'), checked: defMode === 'last', onClick: () => { setDefMode('last'); save('gcp-tasks-default', 'last'); } },
+            ]} />
         </header>
 
         {mode === 'lists' && (
