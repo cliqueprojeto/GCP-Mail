@@ -85,8 +85,9 @@ export const api = {
   readTextFile: (path: string) => call<string>('file_read_text', { path }),
 
   // OAuth (Google / Microsoft): login pelo navegador e chamadas autenticadas às APIs oficiais
-  oauthStatus: () => call<{ googleConfigured: boolean; microsoftConfigured: boolean; googleMail: boolean; identities: { provider: 'google' | 'microsoft'; email: string; name: string }[] }>('oauth_status'),
+  oauthStatus: () => call<{ googleConfigured: boolean; microsoftConfigured: boolean; googleMail: boolean; googleCustom?: string | null; microsoftCustom?: string | null; identities: { provider: 'google' | 'microsoft'; email: string; name: string }[] }>('oauth_status'),
   oauthSignIn: (provider: 'google' | 'microsoft', purpose: 'mail' | 'api' = 'api', loginHint?: string) => call<{ provider: 'google' | 'microsoft'; email: string; name: string }>('oauth_sign_in', { provider, purpose, loginHint: loginHint ?? null }),
+  oauthSetClient: (provider: 'google' | 'microsoft', clientId: string, clientSecret: string | null) => call<void>('oauth_set_client', { provider, clientId, clientSecret }),
   oauthSignOut: (provider: string, email: string) => call<void>('oauth_sign_out', { provider, email }),
   oauthFetch: (provider: string, email: string, method: string, url: string, body?: unknown) => call<{ status: number; body: string }>('oauth_fetch', { provider, email, method, url, body: body === undefined ? null : JSON.stringify(body) }),
 };

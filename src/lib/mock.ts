@@ -303,7 +303,7 @@ export async function mockInvoke<T>(cmd: string, args: Record<string, any> = {})
     case 'file_write_text': case 'file_read_text': case 'file_read_dropped': throw new Error('Indisponível no modo demonstração.');
     case 'oauth_status': return r({ googleConfigured: false, microsoftConfigured: false, googleMail: false, identities: [] });
     case 'oauth_sign_in': throw new Error('oauth-not-configured');
-    case 'oauth_sign_out': return r(undefined);
+    case 'oauth_sign_out': case 'oauth_set_client': return r(undefined);
     case 'oauth_fetch': throw new Error('oauth-required');
     case 'open_url': window.open(args.url, '_blank', 'noopener'); return r(undefined);
     default: throw new Error(`Comando desconhecido no modo demonstração: ${cmd}`);

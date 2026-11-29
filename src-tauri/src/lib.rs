@@ -66,6 +66,27 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_os::init());
+    // A janela principal nunca sai do app: arquivo solto vira anexo (tratado na interface) e link externo
+    // abre no navegador — antes, soltar um PDF fazia a janela inteira mostrar o arquivo.
+    let builder = builder.plugin(
+        tauri::plugin::Builder::<tauri::Wry, ()>::new("nav-guard")
+            .on_navigation(|webview, url| {
+                if webview.label() != "main" {
+                    return true;
+                }
+                let local = matches!(url.host_str(), Some("localhost") | Some("127.0.0.1") | Some("tauri.localhost"));
+                match url.scheme() {
+                    "tauri" | "asset" | "ipc" | "data" | "blob" | "about" => true,
+                    "http" | "https" if local => true,
+                    "http" | "https" | "mailto" => {
+                        let _ = tauri_plugin_opener::open_url(url.as_str(), None::<&str>);
+                        false
+                    }
+                    _ => false,
+                }
+            })
+            .build(),
+    );
     #[cfg(any(target_os = "android", target_os = "ios"))]
     let builder = builder.plugin(tauri_plugin_biometric::init());
     // Lembra tamanho, posição e estado (maximizada) da janela entre aberturas.
@@ -81,6 +102,7 @@ pub fn run() {
             let sink: crate::core::engine::EventSink = Arc::new(move |name: &str, payload: serde_json::Value| {
                 let _ = handle.emit(name, payload);
             });
+            commands::load_oauth_clients(&db);
             let core = Arc::new(Core::new(db, secrets, sink));
             // Linux (WebKitGTK): libera microfone e câmera para gravar áudio/vídeo no editor.
             #[cfg(target_os = "linux")]
@@ -150,6 +172,7 @@ pub fn run() {
             commands::open_url,
             commands::rules_reapply,
             commands::file_read_dropped,
+            commands::oauth_set_client,
             commands::attachment_temp,
             updater::update_install_kind,
             updater::update_install,

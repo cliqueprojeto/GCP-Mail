@@ -115,6 +115,14 @@ registerBundle(defineBundle({
   'editor.saveDraft': ['Salvar rascunho', 'Save draft', 'Guardar borrador'],
 
   // Anexos
+  'sched.subtitle': ['E-mails que vão sair sozinhos na data e hora marcadas (o app precisa estar aberto).', 'Emails that will go out on their own at the set date and time (the app must be open).', 'Correos que saldrán solos en la fecha y hora fijadas (la app debe estar abierta).'],
+  'sched.emptyHint': ['Ao escrever, use a seta ao lado de Enviar → Agendar envio.', 'While writing, use the arrow next to Send → Schedule send.', 'Al escribir, usa la flecha junto a Enviar → Programar envío.'],
+  'sched.sendNow': ['Enviar agora', 'Send now', 'Enviar ahora'],
+  'sched.reschedule': ['Reagendar', 'Reschedule', 'Reprogramar'],
+  'sched.edit': ['Editar (volta ao editor)', 'Edit (back to editor)', 'Editar (vuelve al editor)'],
+  'sched.editing': ['Envio cancelado para edição — agende de novo ao terminar.', 'Send canceled for editing — schedule again when done.', 'Envío cancelado para editar — prográmalo de nuevo al terminar.'],
+  'sched.canceled': ['Envio agendado cancelado.', 'Scheduled send canceled.', 'Envío programado cancelado.'],
+  'sched.sentHistory': ['Já enviados ({n})', 'Already sent ({n})', 'Ya enviados ({n})'],
   'editor.dropFiles': ['Solte os arquivos para anexar', 'Drop files to attach', 'Suelta los archivos para adjuntar'],
   'editor.tooBig': ['Os anexos somam {s}. Muitos provedores recusam mensagens acima de 25 MB.', 'Attachments total {s}. Many providers reject messages over 25 MB.', 'Los adjuntos suman {s}. Muchos proveedores rechazan mensajes de más de 25 MB.'],
   'editor.loadingAttachments': ['Carregando anexos do original…', 'Loading original attachments…', 'Cargando adjuntos del original…'],

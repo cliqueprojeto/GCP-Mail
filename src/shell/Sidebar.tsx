@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  CalendarClock,
   Archive, CalendarDays, ChevronDown, ChevronRight, Clock, Eye, EyeOff, ExternalLink, FileText, Heart, Inbox, Info, Layers, Megaphone,
   PanelLeftClose, PanelLeftOpen, PenSquare, Pencil, Plus, Send, Settings as SettingsIcon, ShieldAlert, Star, Trash2, Users,
   Folder as FolderIcon, LayoutGrid, AppWindow, ListChecks, ChevronsUpDown, Check, Paperclip, FolderOpen,
@@ -40,6 +41,8 @@ function useCounts(scopeIds: string[] | undefined) {
       next.snoozed = await api.count({ accountIds: scopeIds, folderRole: 'all', snoozed: true }).catch(() => 0);
       const drafts = await api.list<{ id: string; accountId?: string }>('drafts').catch(() => []);
       next.drafts = scopeIds ? drafts.filter((d) => !d.accountId || scopeIds.includes(d.accountId)).length : drafts.length;
+      const sch = await api.list<{ id: string; status: string; mail: { accountId: string } }>('scheduled').catch(() => []);
+      next.scheduled = sch.filter((x) => (x.status === 'pending' || x.status === 'failed') && (!scopeIds || scopeIds.includes(x.mail.accountId))).length;
       next.spam = await api.count({ accountIds: scopeIds, folderRole: 'spam', unread: true }).catch(() => 0);
       for (const a of accounts) next[`acc:${a.id}`] = await api.count({ accountIds: [a.id], folderRole: 'inbox', unread: true }).catch(() => 0);
       for (const tg of useApp.getState().tags) next[`tag:${tg.id}`] = await api.count({ accountIds: scopeIds, folderRole: 'all', tag: tg.id }).catch(() => 0);
@@ -204,6 +207,7 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
     { role: 'inbox', label: t('nav.inbox'), icon: <Inbox size={18} />, count: counts.inbox },
     { role: 'flagged', special: 'starred', label: t('nav.starred'), icon: <Star size={18} /> },
     { role: 'all', special: 'snoozed', label: t('nav.snoozed'), icon: <Clock size={18} />, count: counts.snoozed },
+    { role: 'sent', special: 'scheduled', label: t('nav.scheduled'), icon: <CalendarClock size={18} />, count: counts.scheduled },
     { role: 'sent', label: t('nav.sent'), icon: <Send size={18} /> },
     { role: 'drafts', label: t('nav.drafts'), icon: <FileText size={18} />, count: counts.drafts },
     { role: 'archive', label: t('nav.archive'), icon: <Archive size={18} /> },

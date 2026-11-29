@@ -1,5 +1,22 @@
 # Notas de versão do GCP-Mail
 
+## 1.1.2 — Arrastar e soltar de verdade, Envios Agendados e login próprio do Google
+
+### Arrastar e soltar
+- **Corrigido:** soltar um arquivo do gerenciador de arquivos (Dolphin, Nautilus, Thunar…) no editor fazia a janela inteira abrir o arquivo e era preciso fechar o e-mail. Agora o arquivo é **anexado** (imagens perguntam se vão no corpo) e, se nenhum e-mail estiver aberto, abre uma nova mensagem já com o anexo.
+- **WhatsApp e outros WebApps:** arquivos soltos do computador — e anexos arrastados dos e-mails — chegam à conversa como arquivo. Testado no motor WebKit do Linux.
+- A janela do app nunca mais sai do GCP-Mail ao soltar algo; links externos abrem no navegador.
+
+### WebApps
+- **Corrigido:** sites com largura mínima grande (como o WhatsApp Web) passavam por cima dos ícones fixados. Agora cada WebApp fica exatamente dentro do painel.
+- O editor de e-mail aberto ao lado não esconde mais o WebApp; ele só some quando algo fica realmente por cima.
+
+### Envios Agendados
+- Nova caixa **Envios Agendados**, acima de Enviados, com contador: lista por dia e hora, **Enviar agora**, **Reagendar**, **Editar** (volta ao editor) e **Cancelar**, além do histórico do que já saiu.
+
+### Google e Microsoft
+- **Usar meu próprio aplicativo**: em Configurações → Google e Microsoft, um passo a passo com links diretos para criar o acesso gratuito no Google Cloud (ou Microsoft Entra) e colar o ID — assim Agenda, Tarefas e Contatos sincronizam sem esperar uma nova versão.
+
 ## 1.1.1 — E-mails viram tarefas na lista certa
 
 ### Tarefas

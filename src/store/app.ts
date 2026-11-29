@@ -70,7 +70,7 @@ export interface Mailbox {
   folder?: string; // caminho exato de pasta (opcional)
   category?: string; // aba de categoria (só na caixa de entrada)
   tag?: string;
-  special?: 'snoozed' | 'starred' | 'archived' | 'attachments';
+  special?: 'snoozed' | 'starred' | 'archived' | 'attachments' | 'scheduled';
 }
 
 export interface ComposerInit {

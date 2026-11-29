@@ -1,5 +1,7 @@
 # Login com Google e Microsoft — configuração do desenvolvedor
 
+> **Sem recompilar:** qualquer pessoa pode criar o próprio cliente OAuth e colar o ID em **Configurações → Google e Microsoft → Usar meu próprio aplicativo**. O app guarda o ID só naquele computador e mostra o passo a passo com links diretos.
+
 Os usuários do GCP-Mail só clicam em **Entrar com Google** ou **Entrar com Microsoft**. Para isso funcionar, você (desenvolvedor) registra **uma vez** um aplicativo em cada empresa e cola os códigos em um único arquivo: `src-tauri/src/core/oauth_config.rs`. Tudo é gratuito.
 
 O que cada login libera:

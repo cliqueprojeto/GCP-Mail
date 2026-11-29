@@ -509,6 +509,13 @@ function ComposerInner({ init }: { init: ComposerInit }) {
     handleImages(images);
   };
   routeFilesRef.current = routeFiles;
+  // Arquivos soltos de fora da janela (o núcleo nativo entrega os caminhos) chegam a este editor
+  useEffect(() => {
+    const w = window as unknown as { __gcpComposerFiles?: (f: File[]) => void; __gcpPendingFiles?: File[] };
+    w.__gcpComposerFiles = (f) => routeFilesRef.current(f);
+    if (w.__gcpPendingFiles?.length) { const f = w.__gcpPendingFiles; w.__gcpPendingFiles = undefined; setTimeout(() => routeFilesRef.current(f), 300); }
+    return () => { if (w.__gcpComposerFiles) w.__gcpComposerFiles = undefined; };
+  }, []);
 
   // ---------- IA
   const aiFail = (e: unknown) => {

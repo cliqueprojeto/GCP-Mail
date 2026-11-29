@@ -37,6 +37,7 @@ As mensagens ficam **no seu computador** (SQLite embutido), as senhas no **chave
 
 | Versão | Destaques |
 |---|---|
+| **1.1.2** | **Arrastar arquivos** do computador para o editor e para o WhatsApp/WebApps; caixa **Envios Agendados**; WebApps sempre dentro do painel; **login com o seu próprio aplicativo do Google/Microsoft** para sincronizar Agenda, Tarefas e Contatos |
 | **1.1.1** | **E-mail → tarefa** pergunta em qual lista salvar (ou cria uma nova) e funciona com vários e-mails de uma vez; **arraste anexos dos e-mails para o WhatsApp** e outros WebApps |
 | **1.1.0** | **Atualização dentro do app** com verificação SHA-256; **WebApps** encaixados ao lado da barra, com recolher/expandir pelo ícone, tamanhos com ímã e **reordenação por arrastar**; arrastar arquivos do computador para o editor; **Arquivados** do Gmail; seletor de hora próprio; pesquisa avançada com sugestões |
 | **1.0.0** | Reconstrução completa em Tauri 2 + React + Rust: contas com ícones e teste em etapas, Neuro Mails, editor com “/”, mail marketing, calendário, contatos, IA, 38 temas, backup criptografado |
@@ -53,6 +54,7 @@ O histórico completo está nas [notas de versão](docs/release-notes.md).
 | 🧪 | **Teste em etapas** | Servidor, conexão, TLS, autenticação, pastas e envio; mensagens de erro que dizem o que fazer (ex.: gerar a **senha de app** do Google com um botão) |
 | 🗃️ | **Caixa unificada** | Todas as contas juntas ou uma por vez (Alt + 1…9), **espaços** por projeto e **modo privacidade** que oculta os endereços |
 | 🏷️ | **Organização** | Categorias coloridas no estilo Gmail, marcadores com cor e ícone, **regras e filtros**, pastas do servidor com cores próprias, favoritos, conversas agrupadas |
+| 📤 | **Envios Agendados** | Caixa própria acima de Enviados: enviar agora, reagendar, editar ou cancelar o que vai sair sozinho |
 | ⏰ | **Adiar** | Hoje mais tarde, amanhã, fim de semana, próxima semana ou data e hora à escolha — o e-mail volta com notificação |
 | 🗄️ | **Arquivados e Anexos** | Arquivados de todas as contas (inclusive o "Todos os e-mails" do Gmail) e uma caixa só de anexos, com filtros por tipo de arquivo |
 | 🔎 | **Pesquisa avançada** | Remetente e destinatário sugeridos enquanto você digita, assunto, palavras a incluir e excluir, período, tamanho, pasta, anexos; operadores `from:` `to:` `subject:` `tag:` `has:attachment` `is:unread` |

@@ -101,11 +101,24 @@ export function WebAppPanel() {
   // Webviews nativas ficam por cima da interface: esconde enquanto houver modal/menu aberto
   useEffect(() => {
     if (!isTauri) return;
-    const check = () => setCovered(!!document.querySelector('.modal-backdrop, .menu-floating, .ctx-menu, [role="dialog"]:not(.wa-panel)'));
-    const mo = new MutationObserver(check);
-    mo.observe(document.body, { childList: true, subtree: true });
+    // Só esconde quando algo realmente fica por cima do painel (o editor ao lado não esconde o WhatsApp)
+    const check = () => {
+      if (document.querySelector('.modal-backdrop, .ctx-menu')) { setCovered(true); return; }
+      const panel = document.querySelector('.wa-panel-body')?.getBoundingClientRect();
+      if (!panel) { setCovered(false); return; }
+      const over = [...document.querySelectorAll('.menu-floating, [role="dialog"]:not(.wa-panel)')].some((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.right > panel.left + 2 && r.left < panel.right - 2 && r.bottom > panel.top + 2 && r.top < panel.bottom - 2;
+      });
+      setCovered(over);
+    };
+    let raf = 0;
+    const schedule = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(check); };
+    const mo = new MutationObserver(schedule);
+    mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
+    window.addEventListener('resize', schedule);
     check();
-    return () => mo.disconnect();
+    return () => { mo.disconnect(); cancelAnimationFrame(raf); window.removeEventListener('resize', schedule); };
   }, []);
 
   // Mantém a webview nativa sincronizada com o retângulo do corpo do painel

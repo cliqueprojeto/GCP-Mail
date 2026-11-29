@@ -228,3 +228,25 @@ body.is-resizing { user-select: none; cursor: col-resize; }
 .email-sugg-text strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .email-sugg-text small { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 640px) { .adv-grid { grid-template-columns: 1fr; } }
+
+/* Envios Agendados */
+.schbox { flex: 1; min-height: 0; overflow-y: auto; padding: 24px clamp(14px, 3vw, 40px) 40px; display: flex; flex-direction: column; gap: 16px; }
+.schbox-head { display: flex; align-items: center; gap: 14px; }
+.schbox-head h1 { margin: 0; font-size: 22px; }
+.schbox-head p { margin: 2px 0 0; }
+.schbox-icon { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); flex: none; }
+.schbox-list { display: flex; flex-direction: column; gap: 8px; }
+.schbox-day { margin: 10px 0 2px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.schbox-item { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.schbox-item.is-failed { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
+.schbox-item.is-sent { opacity: .75; }
+.schbox-time { width: 64px; flex: none; display: flex; flex-direction: column; align-items: center; padding: 6px 0; border-radius: 10px; background: var(--accent-soft); color: var(--accent-text); }
+.schbox-time strong { font-size: 16px; font-variant-numeric: tabular-nums; }
+.schbox-time small { font-size: 11px; }
+.schbox-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.schbox-subject { font-weight: 600; color: var(--text); }
+.schbox-meta { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--muted); }
+.schbox-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+.schbox-done { display: flex; flex-direction: column; gap: 8px; }
+.schbox-done-head { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; padding: 4px 0; }
+@media (max-width: 700px) { .schbox-item { flex-wrap: wrap; } .schbox-actions { width: 100%; justify-content: flex-end; } }

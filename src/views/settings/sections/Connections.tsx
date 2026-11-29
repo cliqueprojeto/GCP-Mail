@@ -14,6 +14,7 @@ import { Button, Card, Toggle } from '../../../ui';
 import { PRESETS } from '../../../lib/presets';
 import { reloadAccounts } from '../../../lib/bootstrap';
 import './connections.css';
+import { OAuthClientSetup } from './OAuthClientSetup';
 
 /** Entra com Google/Microsoft; trata "não configurado" com mensagem amigável. */
 export async function signInWith(provider: Provider, purpose: 'mail' | 'api', t: (k: string, v?: Record<string, string | number>) => string, loginHint?: string) {
@@ -105,6 +106,7 @@ export function ConnectionsSection() {
           {t('sync.notConfiguredDev')}
         </p>
       )}
+      <OAuthClientSetup status={status} onSaved={() => void reload()} />
 
       <div className="list-cards cx-list">
         {cfg?.accounts.map((a) => (

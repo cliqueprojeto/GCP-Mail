@@ -10,6 +10,8 @@ import { Spinner } from './ui';
 import { MailView } from './views/mail/MailView';
 import { Onboarding } from './views/onboarding/Onboarding';
 import { checkForUpdates } from './lib/updates';
+import { api } from './lib/api';
+const ScheduledBox = lazy(() => import('./views/mail/ScheduledBox'));
 const TaskListPicker = lazy(() => import('./views/tasks/TaskListPicker').then((m) => ({ default: m.TaskListPicker })));
 
 const NeuroView = lazy(() => import('./views/neuro/NeuroView'));
@@ -31,6 +33,7 @@ export default function App() {
   useThemeApplier();
   const ready = useApp((s) => s.ready);
   const view = useApp((s) => s.view);
+  const mailbox = useApp((s) => s.mailbox);
   const locked = useApp((s) => s.locked);
   const onboarded = useApp((s) => s.settings.onboarded);
   const composer = useApp((s) => s.composer);
@@ -38,6 +41,31 @@ export default function App() {
   const [drawer, setDrawer] = useState(false);
 
   useEffect(() => { void bootstrap().then(() => { void checkForUpdates(false); }); }, []);
+
+  // Arquivos soltos de fora (gerenciador de arquivos): nunca deixa o WebKit abrir o arquivo na janela.
+  // O núcleo nativo intercepta o soltar e chama __gcpExternalDrop com os caminhos.
+  useEffect(() => {
+    const stop = (e: DragEvent) => { if (e.dataTransfer && [...e.dataTransfer.types].some((t) => t === 'Files' || t === 'text/uri-list')) e.preventDefault(); };
+    window.addEventListener('dragover', stop);
+    window.addEventListener('drop', stop);
+    const w = window as unknown as { __gcpExternalDrop?: (paths: string[], x: number, y: number) => void; __gcpComposerFiles?: (f: File[]) => void; __gcpPendingFiles?: File[] };
+    w.__gcpExternalDrop = (paths) => void (async () => {
+      const files: File[] = [];
+      for (const p of paths) {
+        try {
+          const f = await api.readDroppedFile(p);
+          const bin = atob(f.data);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          files.push(new File([bytes], f.name, { type: f.mime }));
+        } catch (e) { useApp.getState().toast(String(e instanceof Error ? e.message : e), 'error'); }
+      }
+      if (!files.length) return;
+      if (w.__gcpComposerFiles) w.__gcpComposerFiles(files);
+      else { w.__gcpPendingFiles = files; useApp.getState().openComposer({ mode: 'new' }); }
+    })();
+    return () => { window.removeEventListener('dragover', stop); window.removeEventListener('drop', stop); w.__gcpExternalDrop = undefined; };
+  }, []);
 
   // Atalhos globais
   useEffect(() => {
@@ -68,7 +96,7 @@ export default function App() {
         <Topbar onMenu={() => setDrawer(true)} />
         <div className="view">
           <Suspense fallback={<div className="boot"><Spinner /></div>}>
-            {view === 'mail' && <MailView />}
+            {view === 'mail' && (mailbox.special === 'scheduled' ? <ScheduledBox /> : <MailView />)}
             {view === 'neuro' && <NeuroView />}
             {view === 'calendar' && <CalendarView />}
             {view === 'contacts' && <ContactsView />}

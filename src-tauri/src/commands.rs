@@ -385,6 +385,8 @@ pub struct OAuthStatus {
     pub google_configured: bool,
     pub microsoft_configured: bool,
     pub google_mail: bool,
+    pub google_custom: Option<String>,
+    pub microsoft_custom: Option<String>,
     pub identities: Vec<oauth::Identity>,
 }
 
@@ -397,11 +399,43 @@ pub async fn oauth_status(state: State<'_, AppState>) -> R<OAuthStatus> {
         google_configured: oauth::configured(oauth::Provider::Google),
         microsoft_configured: oauth::configured(oauth::Provider::Microsoft),
         google_mail: oauth::google_mail_enabled(),
+        google_custom: oauth::custom_client(oauth::Provider::Google).map(|c| c.0),
+        microsoft_custom: oauth::custom_client(oauth::Provider::Microsoft).map(|c| c.0),
         identities: oauth::identities(&core.secrets),
     }
         })
     })
     .await
+}
+
+/// Guarda o cliente OAuth (ID e chave) criado pelo próprio usuário no Google Cloud / Microsoft Entra.
+/// Vazio remove e volta ao cliente embutido no app.
+#[tauri::command]
+pub async fn oauth_set_client(state: State<'_, AppState>, provider: String, client_id: String, client_secret: Option<String>) -> R<()> {
+    let p = oauth::Provider::parse(&provider)?;
+    let core = state.core.clone();
+    let key = provider.to_ascii_lowercase();
+    blocking(move || {
+        if client_id.trim().is_empty() {
+            let _ = core.db.doc_delete("oauthClients", &key);
+        } else {
+            core.db.doc_put("oauthClients", &serde_json::json!({ "id": key, "clientId": client_id.trim(), "clientSecret": client_secret.clone().unwrap_or_default().trim() }))?;
+        }
+        oauth::set_custom_client(p, client_id, client_secret);
+        Ok(())
+    })
+    .await
+}
+
+/// Carrega os clientes OAuth salvos pelo usuário (chamado ao iniciar).
+pub fn load_oauth_clients(db: &crate::core::db::Db) {
+    for d in db.doc_list("oauthClients").unwrap_or_default() {
+        let get = |k: &str| d.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+        if let Ok(p) = oauth::Provider::parse(&get("id")) {
+            let secret = get("clientSecret");
+            oauth::set_custom_client(p, get("clientId"), Some(secret).filter(|s| !s.is_empty()));
+        }
+    }
 }
 
 /// Abre o navegador do sistema, aguarda o login e guarda o refresh token. `purpose`: "mail" ou "api".
@@ -508,19 +542,7 @@ pub async fn file_read_dropped(path: String) -> R<DroppedFile> {
         }
         let bytes = std::fs::read(&p).map_err(|e| e.to_string())?;
         let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "arquivo".into());
-        let ext = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-        let mime = match ext.as_str() {
-            "png" => "image/png", "jpg" | "jpeg" => "image/jpeg", "gif" => "image/gif", "webp" => "image/webp", "svg" => "image/svg+xml", "bmp" => "image/bmp", "heic" => "image/heic",
-            "pdf" => "application/pdf", "zip" => "application/zip", "txt" => "text/plain", "csv" => "text/csv", "html" | "htm" => "text/html", "json" => "application/json", "xml" => "application/xml",
-            "doc" => "application/msword", "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "xls" => "application/vnd.ms-excel", "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            "ppt" => "application/vnd.ms-powerpoint", "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-            "odt" => "application/vnd.oasis.opendocument.text", "ods" => "application/vnd.oasis.opendocument.spreadsheet",
-            "mp3" => "audio/mpeg", "wav" => "audio/wav", "ogg" => "audio/ogg", "m4a" => "audio/mp4", "mp4" => "video/mp4", "mov" => "video/quicktime", "webm" => "video/webm",
-            "ics" => "text/calendar", "vcf" => "text/vcard", "eml" => "message/rfc822",
-            _ => "application/octet-stream",
-        }
-        .to_string();
+        let mime = mime_for(&p);
         Ok(DroppedFile { name, mime, size: meta.len(), data: base64::engine::general_purpose::STANDARD.encode(bytes) })
     })
     .await
@@ -542,4 +564,22 @@ fn percent_decode(s: &str) -> String {
         i += 1;
     }
     String::from_utf8_lossy(&out).into_owned()
+}
+
+
+/// Tipo MIME pela extensão do arquivo.
+pub fn mime_for(p: &std::path::Path) -> String {
+    let ext = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    match ext.as_str() {
+            "png" => "image/png", "jpg" | "jpeg" => "image/jpeg", "gif" => "image/gif", "webp" => "image/webp", "svg" => "image/svg+xml", "bmp" => "image/bmp", "heic" => "image/heic",
+            "pdf" => "application/pdf", "zip" => "application/zip", "txt" => "text/plain", "csv" => "text/csv", "html" | "htm" => "text/html", "json" => "application/json", "xml" => "application/xml",
+            "doc" => "application/msword", "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "xls" => "application/vnd.ms-excel", "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "ppt" => "application/vnd.ms-powerpoint", "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            "odt" => "application/vnd.oasis.opendocument.text", "ods" => "application/vnd.oasis.opendocument.spreadsheet",
+            "mp3" => "audio/mpeg", "wav" => "audio/wav", "ogg" => "audio/ogg", "m4a" => "audio/mp4", "mp4" => "video/mp4", "mov" => "video/quicktime", "webm" => "video/webm",
+            "ics" => "text/calendar", "vcf" => "text/vcard", "eml" => "message/rfc822",
+            _ => "application/octet-stream",
+        }
+    .to_string()
 }

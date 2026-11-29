@@ -101,6 +101,87 @@ pub mod imp {
         static OVERLAY: RefCell<Option<gtk::Overlay>> = const { RefCell::new(None) };
         static VIEWS: RefCell<HashMap<String, webkit2gtk::WebView>> = RefCell::new(HashMap::new());
         static CTX: RefCell<Option<webkit2gtk::WebContext>> = const { RefCell::new(None) };
+        /// Retângulo exato (x, y, largura, altura) de cada painel: o site não pode crescer além dele
+        static RECTS: RefCell<HashMap<String, (i32, i32, i32, i32)>> = RefCell::new(HashMap::new());
+    }
+
+    // ---------- Soltar arquivos (gerenciador de arquivos ou anexos arrastados do e-mail) ----------
+    thread_local! {
+        static DROPPING: RefCell<Option<(i32, i32)>> = const { RefCell::new(None) };
+    }
+
+    fn file_paths(uris: &[gtk::glib::GString]) -> Vec<String> {
+        uris.iter()
+            .filter_map(|u| gtk::glib::filename_from_uri(u.as_str()).ok().map(|(p, _)| p.to_string_lossy().into_owned()))
+            .filter(|p| std::path::Path::new(p).is_file())
+            .collect()
+    }
+
+    /// Intercepta o soltar de arquivos no nível do GTK. `only_external`: deixa arrastes internos com o WebKit.
+    /// `deliver` recebe a webview, os caminhos e a posição do soltar.
+    pub fn install_file_drop(view: &webkit2gtk::WebView, only_external: bool, deliver: impl Fn(&webkit2gtk::WebView, Vec<String>, i32, i32) + 'static) {
+        let uri_list = gtk::gdk::Atom::intern("text/uri-list");
+        let wants = move |w: &webkit2gtk::WebView, ctx: &gtk::gdk::DragContext| -> bool {
+            if only_external && ctx.drag_get_source_widget().is_some() {
+                return false;
+            }
+            let _ = w;
+            ctx.list_targets().contains(&uri_list)
+        };
+        let w1 = wants.clone();
+        view.connect_drag_motion(move |w, ctx, _x, _y, time| {
+            if !w1(w, ctx) {
+                return false;
+            }
+            ctx.drag_status(gtk::gdk::DragAction::COPY, time);
+            true
+        });
+        let w2 = wants.clone();
+        view.connect_drag_drop(move |w, ctx, x, y, time| {
+            if !w2(w, ctx) {
+                return false;
+            }
+            DROPPING.with(|d| *d.borrow_mut() = Some((x, y)));
+            w.drag_get_data(ctx, &uri_list, time);
+            true
+        });
+        view.connect_drag_data_received(move |w, ctx, _x, _y, data, _info, time| {
+            let Some((x, y)) = DROPPING.with(|d| d.borrow_mut().take()) else { return };
+            w.stop_signal_emission_by_name("drag-data-received");
+            let paths = file_paths(&data.uris());
+            ctx.drag_finish(!paths.is_empty(), false, time);
+            if !paths.is_empty() {
+                deliver(w, paths, x, y);
+            }
+        });
+    }
+
+    /// Entrega os arquivos à página do WebApp como se tivessem sido soltos nela (WhatsApp, Drive, Telegram…).
+    fn drop_into_page(v: &webkit2gtk::WebView, paths: Vec<String>, x: i32, y: i32) {
+        use base64::Engine;
+        let mut files = vec![];
+        for p in paths.iter().take(10) {
+            let path = std::path::Path::new(p);
+            let Ok(meta) = std::fs::metadata(path) else { continue };
+            if meta.len() > 64 * 1024 * 1024 {
+                continue;
+            }
+            let Ok(bytes) = std::fs::read(path) else { continue };
+            let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "arquivo".into());
+            let mime = crate::commands::mime_for(path);
+            files.push(serde_json::json!({ "name": name, "mime": mime, "data": base64::engine::general_purpose::STANDARD.encode(bytes) }));
+        }
+        if files.is_empty() {
+            return;
+        }
+        let js = format!(
+            r#"(function(files,x,y){{try{{var dt=new DataTransfer();files.forEach(function(f){{var b=atob(f.data),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);dt.items.add(new File([u],f.name,{{type:f.mime}}));}});var el=document.elementFromPoint(x,y)||document.body;['dragenter','dragover','drop'].forEach(function(t){{el.dispatchEvent(new DragEvent(t,{{bubbles:true,cancelable:true,composed:true,dataTransfer:dt,clientX:x,clientY:y}}));}});}}catch(e){{console.error('gcp drop',e);}}}})({},{},{});"#,
+            serde_json::Value::Array(files),
+            x,
+            y
+        );
+        #[allow(deprecated)]
+        v.run_javascript(&js, None::<&gtk::gio::Cancellable>, |_| {});
     }
 
     /// Envolve a webview principal num GtkOverlay (chamado uma vez, na thread da interface).
@@ -116,8 +197,21 @@ pub mod imp {
         overlay.add(main);
         bx.pack_start(&overlay, true, true, 0);
         bx.reorder_child(&overlay, pos as i32);
+        // Cada WebApp ocupa exatamente o retângulo do painel (sites com largura mínima maior não vazam
+        // por cima da barra de ícones)
+        overlay.connect_get_child_position(|_, child| {
+            let name = child.widget_name();
+            RECTS.with(|r| r.borrow().get(name.as_str()).map(|&(x, y, w, h)| gtk::gdk::Rectangle::new(x, y, w, h)))
+        });
         overlay.show_all();
         OVERLAY.with(|o| *o.borrow_mut() = Some(overlay));
+        // Arquivos soltos de fora (gerenciador de arquivos) na janela principal: o app lê e anexa,
+        // em vez de o WebKit navegar para o arquivo.
+        install_file_drop(main, true, |v, paths, x, y| {
+            let js = format!("window.__gcpExternalDrop && window.__gcpExternalDrop({}, {}, {});", serde_json::json!(paths), x, y);
+            #[allow(deprecated)]
+            v.run_javascript(&js, None::<&gtk::gio::Cancellable>, |_| {});
+        });
     }
 
     fn context(dir: &std::path::Path) -> webkit2gtk::WebContext {
@@ -144,12 +238,12 @@ pub mod imp {
     }
 
     fn place(v: &webkit2gtk::WebView, x: f64, y: f64, w: f64, h: f64) {
-        v.set_halign(gtk::Align::Start);
-        v.set_valign(gtk::Align::Start);
-        v.set_margin_start(x.max(0.0).round() as i32);
-        v.set_margin_top(y.max(0.0).round() as i32);
-        v.set_size_request(w.max(1.0).round() as i32, h.max(1.0).round() as i32);
+        let rect = (x.max(0.0).round() as i32, y.max(0.0).round() as i32, w.max(1.0).round() as i32, h.max(1.0).round() as i32);
+        RECTS.with(|r| r.borrow_mut().insert(v.widget_name().to_string(), rect));
         v.queue_resize();
+        if let Some(o) = OVERLAY.with(|o| o.borrow().clone()) {
+            o.queue_resize();
+        }
     }
 
     fn create<R: Runtime>(app: AppHandle<R>, id: String, dir: &std::path::Path, url: &str) -> webkit2gtk::WebView {
@@ -204,6 +298,7 @@ pub mod imp {
             });
         }
         crate::guard_webkit(&v);
+        install_file_drop(&v, false, drop_into_page);
         v.load_uri(url);
         v
     }
@@ -221,8 +316,10 @@ pub mod imp {
                 for (l, v) in vs.iter() {
                     if *l != label { v.hide(); }
                 }
-                let v = vs.entry(label).or_insert_with(|| {
+                let key = label.clone();
+                let v = vs.entry(key).or_insert_with(|| {
                     let v = create(handle.clone(), raw_id.clone(), &dir, &u);
+                    v.set_widget_name(&label);
                     overlay.add_overlay(&v);
                     v
                 });

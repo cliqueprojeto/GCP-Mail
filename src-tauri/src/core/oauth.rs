@@ -52,18 +52,37 @@ pub struct Endpoints {
     pub client_secret: Option<String>,
 }
 
+/// Cliente OAuth informado pelo usuário em Configurações (sobrepõe o embutido no app).
+static CUSTOM: std::sync::RwLock<Vec<(Provider, String, Option<String>)>> = std::sync::RwLock::new(Vec::new());
+
+pub fn set_custom_client(p: Provider, client_id: String, secret: Option<String>) {
+    let mut c = CUSTOM.write().unwrap();
+    c.retain(|(x, _, _)| *x != p);
+    if !client_id.trim().is_empty() {
+        c.push((p, client_id.trim().to_string(), secret.map(|s| s.trim().to_string()).filter(|s| !s.is_empty())));
+    }
+}
+
+pub fn custom_client(p: Provider) -> Option<(String, Option<String>)> {
+    CUSTOM.read().unwrap().iter().find(|(x, _, _)| *x == p).map(|(_, id, s)| (id.clone(), s.clone()))
+}
+
 pub fn endpoints(p: Provider) -> Endpoints {
+    let custom = custom_client(p);
     match p {
         Provider::Google => Endpoints {
             auth: "https://accounts.google.com/o/oauth2/v2/auth".into(),
             token: "https://oauth2.googleapis.com/token".into(),
-            client_id: cfg::GOOGLE_CLIENT_ID.into(),
-            client_secret: Some(cfg::GOOGLE_CLIENT_SECRET.to_string()).filter(|s| !s.is_empty()),
+            client_id: custom.as_ref().map(|c| c.0.clone()).unwrap_or_else(|| cfg::GOOGLE_CLIENT_ID.into()),
+            client_secret: match &custom {
+                Some(c) => c.1.clone(),
+                None => Some(cfg::GOOGLE_CLIENT_SECRET.to_string()).filter(|s| !s.is_empty()),
+            },
         },
         Provider::Microsoft => Endpoints {
             auth: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize".into(),
             token: "https://login.microsoftonline.com/common/oauth2/v2.0/token".into(),
-            client_id: cfg::MICROSOFT_CLIENT_ID.into(),
+            client_id: custom.map(|c| c.0).unwrap_or_else(|| cfg::MICROSOFT_CLIENT_ID.into()),
             client_secret: None,
         },
     }

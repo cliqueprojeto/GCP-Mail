@@ -40,6 +40,7 @@ export default defineBundle({
   'nav.starred': ['Favoritos', 'Starred', 'Destacados'],
   'nav.snoozed': ['Adiados', 'Snoozed', 'Pospuestos'],
   'nav.sent': ['Enviados', 'Sent', 'Enviados'],
+  'nav.scheduled': ['Envios Agendados', 'Scheduled', 'Envíos programados'],
   'nav.drafts': ['Rascunhos', 'Drafts', 'Borradores'],
   'nav.archive': ['Arquivados', 'Archived', 'Archivados'],
   'nav.spam': ['Spam', 'Spam', 'Spam'],
