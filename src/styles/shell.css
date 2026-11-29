@@ -144,5 +144,9 @@
 .acc-rail-btn { position: relative; width: 38px; height: 38px; border-radius: 11px; border: 1px solid transparent; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
 .acc-rail-btn:hover { background: var(--hover); }
 .acc-rail-btn.is-active { border-color: var(--accent); background: var(--surface); color: var(--accent-text); }
-.sb-folder-tag { color: color-mix(in srgb, var(--acc) 65%, var(--text)); display: grid; }
+.sb-folder-tag { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px;
+  color: color-mix(in srgb, var(--fc) 62%, var(--text));
+  background: color-mix(in srgb, var(--fc) 16%, var(--sidebar));
+  border: 1px solid color-mix(in srgb, var(--fc) 32%, transparent); }
+.sb-item.is-active .sb-folder-tag { color: var(--accent-soft-text); }
 .sb-scroll { scrollbar-gutter: stable; }

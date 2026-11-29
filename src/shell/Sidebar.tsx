@@ -18,6 +18,14 @@ import { AccountDialog } from '../views/onboarding/AccountDialog';
 import { useAccountLabel } from '../lib/accountLabel';
 import { APP_VERSION } from '../lib/updates';
 
+/** Paleta para pastas do servidor: cada pasta recebe uma cor estável (pelo nome). */
+const FOLDER_COLORS = ['#e11d48', '#ea580c', '#d97706', '#16a34a', '#0d9488', '#0891b2', '#2563eb', '#7c3aed', '#c026d3', '#db2777', '#65a30d', '#4f46e5'];
+function folderColor(key: string) {
+  let h = 0;
+  for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return FOLDER_COLORS[h % FOLDER_COLORS.length];
+}
+
 function useCounts(scopeIds: string[] | undefined) {
   const tick = useApp((s) => s.refreshTick);
   const accounts = useApp((s) => s.accounts);
@@ -305,7 +313,7 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
               <>
                 <div className="sb-section"><span>{t('nav.serverFolders')}</span></div>
                 {remoteFolders.map(({ acc, f }) => item(`${acc.id}:${f.path}`, inMail && mb.id === acc.id && mb.folder === f.path,
-                  <span className="sb-folder-tag" style={{ ['--acc' as string]: acc.color ?? '#5e3feb' }}><FolderOpen size={15} /></span>,
+                  <span className="sb-folder-tag" style={{ ['--fc' as string]: folderColor(`${acc.id}:${f.path}`) }}><FolderOpen size={15} /></span>,
                   f.name.split(/[/.]/).pop() || f.name, () => goMailbox({ scope: 'account', id: acc.id, role: f.role, folder: f.path }), f.unread || undefined))}
               </>
             )}
