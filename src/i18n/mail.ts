@@ -134,3 +134,14 @@ registerBundle(defineBundle({
   'att.archive': ['Compactados', 'Archives', 'Comprimidos'], 'att.text': ['Textos', 'Text', 'Textos'], 'att.code': ['Código', 'Code', 'Código'], 'att.calendar': ['Convites (.ics)', 'Invites (.ics)', 'Invitaciones (.ics)'],
   'att.contact': ['Contatos (.vcf)', 'Contacts (.vcf)', 'Contactos (.vcf)'], 'att.email': ['E-mails (.eml)', 'Emails (.eml)', 'Correos (.eml)'], 'att.design': ['Design', 'Design', 'Diseño'], 'att.xml': ['Notas fiscais / XML', 'Invoices / XML', 'Facturas / XML'],
 }));
+
+registerBundle(defineBundle({
+  'adv.subtitle': ['Combine filtros para achar exatamente o que procura', 'Combine filters to find exactly what you need', 'Combina filtros para encontrar exactamente lo que buscas'],
+  'adv.fromPh': ['Nome ou e-mail do remetente', 'Sender name or email', 'Nombre o correo del remitente'],
+  'adv.toPh': ['Nome ou e-mail do destinatário', 'Recipient name or email', 'Nombre o correo del destinatario'],
+  'adv.excludePh': ['palavras a excluir', 'words to exclude', 'palabras a excluir'],
+  'adv.period': ['Período', 'Period', 'Período'],
+  'adv.today': ['Hoje', 'Today', 'Hoy'], 'adv.last7': ['Últimos 7 dias', 'Last 7 days', 'Últimos 7 días'], 'adv.last30': ['Últimos 30 dias', 'Last 30 days', 'Últimos 30 días'],
+  'adv.thisMonth': ['Este mês', 'This month', 'Este mes'], 'adv.thisYear': ['Este ano', 'This year', 'Este año'], 'adv.lastYear': ['Ano passado', 'Last year', 'Año pasado'],
+  'adv.dateFrom': ['De (data)', 'From (date)', 'Desde (fecha)'], 'adv.dateTo': ['Até (data)', 'To (date)', 'Hasta (fecha)'],
+}));

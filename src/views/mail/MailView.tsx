@@ -246,7 +246,7 @@ export function MailView() {
                 ]} />
             </div>
           </div>
-          {advOpen && <AdvancedSearch anchor={searchBoxRef.current} value={adv} onApply={(c) => { setAdv(c); setAdvOpen(false); }} onClose={() => setAdvOpen(false)} />}
+          {advOpen && <AdvancedSearch anchor={searchBoxRef.current} value={adv} initialWords={searchText} onApply={(c) => { setAdv(c); setAdvOpen(false); if (c.words.trim() && c.words.trim() === searchText.trim()) setSearchText(''); }} onClose={() => setAdvOpen(false)} />}
           {criteriaActive(adv) && (
             <div className="adv-active"><SlidersHorizontal size={14} /> {t('adv.active')} <button onClick={() => setAdvOpen(true)}>{t('common.edit')}</button><button onClick={() => setAdv(EMPTY_CRITERIA)}><X size={13} /></button></div>
           )}
