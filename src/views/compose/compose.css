@@ -222,7 +222,8 @@
 .sig-editor:focus-within { border-color: var(--accent-text); box-shadow: 0 0 0 3px var(--accent-soft); }
 .sig-tb { display: flex; gap: 2px; padding: 4px; border-bottom: 1px solid var(--border); }
 .sig-prose { min-height: 110px; padding: 10px 12px; font-size: 14px; }
-.sig-placeholder { position: absolute; left: 13px; top: 51px; color: var(--muted); white-space: pre-line; pointer-events: none; font-size: 14px; line-height: 1.6; }
+.sig-content { position: relative; }
+.sig-placeholder { position: absolute; left: 13px; top: 10px; color: var(--muted); white-space: pre-line; pointer-events: none; font-size: 14px; line-height: 1.6; }
 .sig-logo-row { display: flex; align-items: center; gap: 14px; }
 .sig-logo-box { width: 132px; height: 72px; flex: none; border-radius: var(--radius-sm); border: 1px dashed var(--border-strong); background: #ffffff; display: grid; place-items: center; color: #6b6880; overflow: hidden; }
 .sig-logo-box img { max-height: 64px; object-fit: contain; }
@@ -465,3 +466,8 @@
 .rcpt-add-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 6px; }
 .rcpt-sugg-show { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; padding: 2px 6px; border-radius: 8px; }
 .rcpt-sugg-show:hover { color: var(--text); background: var(--hover); }
+
+/* Assinatura editável dentro do e-mail: área discreta, mesmas linhas da prévia */
+.ed-sig-block { position: relative; margin: 16px 0 8px; padding: 8px 10px 6px; border-left: 3px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--accent) 4%, transparent); }
+.ed-sig-block p { margin: 0; line-height: 1.45; min-height: 1.45em; }
+.sig-prose p { min-height: 1.45em; }

@@ -153,6 +153,26 @@ export function safeCss(styles: string): string {
   return styles.replace(/@import[^;]*;/gi, '').replace(/expression\s*\(/gi, '(').replace(/javascript:/gi, '').replace(/<\/?(?!style)[a-z][^>]*>/gi, '');
 }
 
+/**
+ * Assinatura editável: entra no e-mail exatamente como foi salva (logo, linhas em branco, alinhamento e cores)
+ * e o usuário pode escrever nos espaços entre a logo e o texto para personalizar cada mensagem.
+ */
+export const SignatureBlock = Node.create({
+  name: 'signatureBlock',
+  group: 'block',
+  content: 'block+',
+  defining: true,
+  addAttributes() {
+    return {
+      accountId: { default: '', parseHTML: (el: HTMLElement) => el.getAttribute('data-account') || '', renderHTML: (a: Record<string, string>) => (a.accountId ? { 'data-account': a.accountId } : {}) },
+      headerLogo: { default: '', parseHTML: (el: HTMLElement) => el.getAttribute('data-header-logo') || '', renderHTML: (a: Record<string, string>) => (a.headerLogo ? { 'data-header-logo': a.headerLogo } : {}) },
+      logoWidth: { default: '', parseHTML: (el: HTMLElement) => el.getAttribute('data-logo-width') || '', renderHTML: (a: Record<string, string>) => (a.logoWidth ? { 'data-logo-width': a.logoWidth } : {}) },
+    };
+  },
+  parseHTML() { return [{ tag: 'div[data-sig-block]' }]; },
+  renderHTML({ HTMLAttributes }) { return ['div', mergeAttributes(HTMLAttributes, { 'data-sig-block': '', class: 'ed-sig-block' }), 0]; },
+});
+
 export const SignatureNode = atom('signature', { html: 'data-html', logo: 'data-logo', logoWidth: 'data-logo-width', placement: 'data-placement', accountId: 'data-account' }, 'data-signature', (dom, a, editor, getPos) => {
   const body = document.createElement('div');
   body.className = 'ed-signature-body';

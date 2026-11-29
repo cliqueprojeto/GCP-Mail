@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import Image from '@tiptap/extension-image';
 import TextAlign from '@tiptap/extension-text-align';
 import Highlight from '@tiptap/extension-highlight';
 import { Color, FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-style';
@@ -15,7 +14,8 @@ import type { Signature } from '../../lib/types';
 import { Button, Card, Empty, Segmented } from '../../ui';
 import { ProviderIcon } from '../../ui/ProviderIcon';
 import { buildEmail, enc } from '../../lib/emailHtml';
-import { imageToPng, loadSignatures } from './signature';
+import { imageToPng, loadSignatures, signatureBlockHtml } from './signature';
+import { EmailImage } from './extensions';
 import { EmojiDialog, LinkDialog } from './dialogs';
 import { Toolbar, type ToolAction } from './Toolbar';
 import './compose.css';
@@ -44,7 +44,7 @@ export function SignaturesPanel({ bare = false }: { bare?: boolean } = {}) {
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ heading: false, codeBlock: false, blockquote: false, link: { openOnClick: false, autolink: true } }),
-      Image.configure({ allowBase64: true }),
+      EmailImage.configure({ allowBase64: true }),
       TextAlign.configure({ types: ['paragraph'] }),
       Highlight.configure({ multicolor: true }),
       TextStyle, Color, FontFamily, FontSize,
@@ -86,10 +86,10 @@ export function SignaturesPanel({ bare = false }: { bare?: boolean } = {}) {
   const preview = useMemo(() => {
     const date = new Date(Date.now() - 86400000).toLocaleString(locales[lang], { dateStyle: 'medium', timeStyle: 'short' });
     const body = `<p>${t('sig.sampleBody')}</p>`
-      + `<div data-signature="" data-html="${enc(html)}" data-logo="${logo ?? ''}" data-logo-width="${width}" data-placement="${placement}"></div>`
+      + signatureBlockHtml({ id: 'preview', accountId, html, logoDataUrl: logo, logoWidth: width, logoPlacement: placement })
       + `<div data-quoted="reply" data-header="${enc(t('editor.quoteHeader', { d: date, n: 'Marina Costa', e: 'marina@exemplo.org' }))}" data-html="${enc(`<p>${t('sig.sampleQuote')}</p>`)}"></div>`;
     return buildEmail(body, { preview: true }).html;
-  }, [html, logo, width, placement, lang, t]);
+  }, [html, logo, width, placement, lang, t, accountId]);
 
   if (!accounts.length) return <Card title={t('sig.title')} subtitle={t('sig.sub')} icon={<SignatureIcon size={20} />}><Empty icon={<SignatureIcon size={26} />} title={t('sig.noAccounts')} /></Card>;
 
@@ -135,8 +135,10 @@ export function SignaturesPanel({ bare = false }: { bare?: boolean } = {}) {
           <span className="field-label">{t('sig.text')}</span>
           <div className="sig-editor">
             {editor && <Toolbar editor={editor} onTool={onTool} variant="signature" />}
-            <EditorContent editor={editor} />
-            {!html && <div className="sig-placeholder" aria-hidden>{t('sig.placeholder')}</div>}
+            <div className="sig-content">
+              <EditorContent editor={editor} />
+              {!html && <div className="sig-placeholder" aria-hidden>{t('sig.placeholder')}</div>}
+            </div>
           </div>
 
           <span className="field-label">{t('sig.logo')}</span>

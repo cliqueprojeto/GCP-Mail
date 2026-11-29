@@ -24,7 +24,7 @@ import type { Contact, Draft, EmailTemplate, MessageFull, OutgoingAttachment, Ou
 import { Button, IconButton, Menu, Modal, Segmented, Spinner, type MenuItem } from '../../ui';
 import { ProviderIcon } from '../../ui/ProviderIcon';
 import {
-  Callout, Column, Columns, EmailButton, MentionCommand, Meeting, Poll, Quoted, RawHtml, SignatureNode, SlashCommand,
+  Callout, Column, Columns, EmailButton, MentionCommand, Meeting, Poll, Quoted, RawHtml, SignatureBlock, SignatureNode, SlashCommand,
   setMentionHandler, setMentionSource, setSlashSource, EmailImage, StyledCell, StyledHeader, MediaCard, YouTubeCard, EmbedCard,
 } from './extensions';
 import { ImageBar, TableBar, tableContextItems } from './contextBars';
@@ -253,7 +253,7 @@ function ComposerInner({ init }: { init: ComposerInit }) {
       Highlight.configure({ multicolor: true }),
       TextStyle, Color, FontFamily, FontSize,
       Table.configure({ resizable: true, cellMinWidth: 48 }), TableRow, StyledHeader, StyledCell,
-      Callout, Columns, Column, EmailButton, Poll, Meeting, RawHtml, SignatureNode, Quoted, MediaCard, YouTubeCard, EmbedCard,
+      Callout, Columns, Column, EmailButton, Poll, Meeting, RawHtml, SignatureBlock, SignatureNode, Quoted, MediaCard, YouTubeCard, EmbedCard,
       SlashCommand, MentionCommand,
     ],
     content: '',

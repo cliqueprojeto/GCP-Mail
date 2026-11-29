@@ -1,6 +1,7 @@
 import type { Editor } from '@tiptap/core';
 import { api } from '../../lib/api';
 import type { Signature } from '../../lib/types';
+import { esc, sanitize } from '../../lib/emailHtml';
 
 export async function loadSignatures(): Promise<Signature[]> {
   try { return await api.list<Signature>('signatures'); } catch { return []; }
@@ -10,11 +11,14 @@ export function signatureFor(list: Signature[], accountId?: string): Signature |
   return accountId ? list.find((s) => s.accountId === accountId && ((s.html ?? '').replace(/<[^>]+>/g, '').trim() || s.logoDataUrl)) : undefined;
 }
 
-export function sigNode(sig: Signature) {
-  return {
-    type: 'signature',
-    attrs: { html: sig.html ?? '', logo: sig.logoDataUrl ?? '', logoWidth: String(sig.logoWidth ?? 144), placement: sig.logoPlacement ?? 'signature', accountId: sig.accountId },
-  };
+/** HTML do bloco de assinatura editável (o mesmo usado no editor, na prévia e no e-mail enviado). */
+export function signatureBlockHtml(sig: Signature): string {
+  const w = sig.logoWidth ?? 144;
+  const header = !!sig.logoDataUrl && sig.logoPlacement === 'header';
+  const body = sanitize(sig.html ?? '').trim() || '<p></p>';
+  const logo = sig.logoDataUrl && !header ? `<p></p><img src="${sig.logoDataUrl}" width="${w}" style="width:${w}px" alt="">` : '';
+  const attrs = `data-sig-block="" data-account="${esc(sig.accountId)}"${header ? ` data-header-logo="${sig.logoDataUrl}" data-logo-width="${w}"` : ''}`;
+  return `<div ${attrs}>${body}${logo}</div>`;
 }
 
 /** Insere ou substitui a assinatura: antes da citação (respostas) ou no fim. */
@@ -23,19 +27,19 @@ export function applySignature(editor: Editor, sig: Signature | undefined) {
   let sigSize = 0;
   let quotePos: number | null = null;
   editor.state.doc.forEach((node, offset) => {
-    if (node.type.name === 'signature' && sigPos === null) { sigPos = offset; sigSize = node.nodeSize; }
+    if ((node.type.name === 'signatureBlock' || node.type.name === 'signature') && sigPos === null) { sigPos = offset; sigSize = node.nodeSize; }
     if (node.type.name === 'quoted' && quotePos === null) quotePos = offset;
   });
   const chain = editor.chain();
   if (sigPos !== null) {
-    if (sig) chain.insertContentAt({ from: sigPos, to: sigPos + sigSize }, sigNode(sig), { updateSelection: false });
+    if (sig) chain.insertContentAt({ from: sigPos, to: sigPos + sigSize }, signatureBlockHtml(sig), { updateSelection: false });
     else chain.deleteRange({ from: sigPos, to: sigPos + sigSize });
     chain.run();
     return;
   }
   if (!sig) return;
   const at = quotePos ?? editor.state.doc.content.size;
-  chain.insertContentAt(at, sigNode(sig), { updateSelection: false }).run();
+  chain.insertContentAt(at, signatureBlockHtml(sig), { updateSelection: false }).run();
 }
 
 /** Lê uma imagem e devolve PNG (preserva transparência e proporção) com largura máxima. */

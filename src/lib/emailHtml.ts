@@ -207,6 +207,15 @@ export function buildEmail(editorHtml: string, opts: BuildOptions = {}): BuiltEm
     wrap.innerHTML = sanitize(html) + (logo && placement !== 'header' ? `<div style="margin-top:10px">${logoTag}</div>` : '');
     el.replaceWith(wrap);
   });
+  // Assinatura editável: mantém exatamente o que está no editor (alinhamento, linhas em branco, cores)
+  root.querySelectorAll<HTMLElement>('[data-sig-block]').forEach((el) => {
+    const hl = el.getAttribute('data-header-logo') || '';
+    const w = Number(el.getAttribute('data-logo-width') || 144);
+    if (hl) headerLogo = `<div style="margin:0 0 20px"><img src="${hl}" width="${w}" alt="" style="display:block;width:${w}px;max-width:100%;height:auto;border:0"></div>`;
+    for (const a of ['data-sig-block', 'data-account', 'data-header-logo', 'data-logo-width']) el.removeAttribute(a);
+    el.setAttribute('class', 'gcp-signature');
+    el.setAttribute('style', `margin:20px 0 16px;font-family:${FONT};font-size:14px;line-height:1.5;color:${MUTED}`);
+  });
   root.querySelectorAll<HTMLElement>('[data-quoted]').forEach((el) => {
     const html = sanitize(dec(el.getAttribute('data-html')));
     const header = dec(el.getAttribute('data-header'));
@@ -358,6 +367,15 @@ export function buildEmail(editorHtml: string, opts: BuildOptions = {}): BuiltEm
   root.querySelectorAll<HTMLElement>('[style*="text-align"]').forEach(() => { /* já inline */ });
   root.querySelectorAll('table:not([role])').forEach((t) => { t.setAttribute('cellpadding', '0'); t.setAttribute('cellspacing', '0'); });
   root.querySelectorAll('p:empty').forEach((p) => { p.innerHTML = '&nbsp;'; });
+  // Espaços digitados para posicionar o texto (o editor os preserva; o HTML juntaria vários em um só)
+  const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
+    if (n.parentElement?.closest('pre, code, style')) continue;
+    let d = n.data.replace(/ {2,}/g, (m) => '\u00a0'.repeat(m.length - 1) + ' ');
+    if (!n.previousSibling && d.startsWith(' ')) d = '\u00a0' + d.slice(1);
+    if (!n.nextSibling && d.endsWith(' ')) d = d.slice(0, -1) + '\u00a0';
+    if (d !== n.data) n.data = d;
+  }
 
   // Imagens: data: → cid:
   const attachments: OutgoingAttachment[] = [];
