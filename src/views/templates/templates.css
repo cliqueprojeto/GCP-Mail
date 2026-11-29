@@ -16,7 +16,7 @@
 .mk-card-overlay { position: absolute; inset: auto 10px 10px auto; display: inline-flex; align-items: center; gap: 6px; background: var(--accent); color: var(--accent-fg); font-weight: 700; font-size: 12px; padding: 6px 10px; border-radius: 99px; opacity: 0; transform: translateY(4px); transition: .18s; }
 .mk-card:hover .mk-card-overlay { opacity: 1; transform: none; }
 .mk-thumb { position: relative; overflow: hidden; pointer-events: none; }
-.mk-thumb-host { transform-origin: 0 0; position: absolute; top: 0; left: 0; width: 660px; background: #fff; contain: layout paint; }
+.mk-thumb-host { position: absolute; top: 0; left: 0; width: 660px; background: #fff; contain: content; }
 .mk-card-body { display: flex; align-items: flex-start; gap: 8px; padding: 12px 10px 12px 14px; border-top: 1px solid var(--border); }
 .mk-card-body .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .mk-card-meta { font-size: 12px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

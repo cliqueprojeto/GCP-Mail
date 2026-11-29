@@ -156,3 +156,20 @@ registerBundle(defineBundle({
   'neuro.nothingToClear': ['Nada para remover.', 'Nothing to remove.', 'Nada que quitar.'],
   'neuro.resizeHint': ['Arraste para redimensionar · duplo clique restaura', 'Drag to resize · double-click resets', 'Arrastra para redimensionar · doble clic restablece'],
 }));
+
+registerBundle(defineBundle({
+  'neuro.tab.mails': ['E-mails', 'Emails', 'Correos'],
+  'neuro.tab.tasks': ['Tarefas', 'Tasks', 'Tareas'],
+  'neuro.tab.templates': ['Modelos', 'Templates', 'Plantillas'],
+  'neuro.searchTasks': ['Buscar tarefas…', 'Search tasks…', 'Buscar tareas…'],
+  'neuro.searchTemplates': ['Buscar modelos de e-mail…', 'Search email templates…', 'Buscar plantillas…'],
+  'neuro.selectedN': ['{n} selecionado(s)', '{n} selected', '{n} seleccionado(s)'],
+  'neuro.nothingFound': ['Nada encontrado.', 'Nothing found.', 'No se encontró nada.'],
+  'neuro.task': ['Tarefa', 'Task', 'Tarea'],
+  'neuro.template': ['Modelo de e-mail', 'Email template', 'Plantilla de correo'],
+  'neuro.openTasks': ['Abrir em Tarefas', 'Open in Tasks', 'Abrir en Tareas'],
+  'neuro.toggleDone': ['Concluir / reabrir', 'Complete / reopen', 'Completar / reabrir'],
+  'neuro.useTemplate': ['Usar em um e-mail', 'Use in an email', 'Usar en un correo'],
+  'neuro.openTemplates': ['Abrir em Modelos', 'Open in Templates', 'Abrir en Plantillas'],
+  'neuro.refMissing': ['Item não encontrado (foi excluído?)', 'Item not found (deleted?)', 'Elemento no encontrado (¿eliminado?)'],
+}));

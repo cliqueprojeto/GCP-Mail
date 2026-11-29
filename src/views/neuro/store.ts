@@ -3,7 +3,11 @@ import { create } from 'zustand';
 import { api } from '../../lib/api';
 import type { MessageSummary } from '../../lib/types';
 
-export type NodeKind = 'mail' | 'group' | 'topic';
+export type NodeKind = 'mail' | 'group' | 'topic' | 'task' | 'template';
+/** Nós que não são e-mails nem grupos (desenhados como cápsulas com ícone). */
+export const isPill = (k: string) => k === 'topic' || k === 'task' || k === 'template';
+export const PILL_ICON: Record<string, string> = { topic: 'lightbulb', task: 'list-checks', template: 'layout-template' };
+export const PILL_COLOR: Record<string, string> = { topic: '#5e3feb', task: '#16a34a', template: '#c026d3' };
 export type EdgeType = 'related' | 'reply' | 'depends' | 'project' | 'finance' | 'custom';
 export type GroupBy = 'manual' | 'thread' | 'sender' | 'domain' | 'tag' | 'subject' | 'account';
 export const EDGE_TYPES: EdgeType[] = ['related', 'reply', 'depends', 'project', 'finance', 'custom'];
@@ -91,6 +95,7 @@ interface NeuroState {
   deleteMap: () => Promise<void>;
   addMails: (msgs: MessageSummary[], at?: { x: number; y: number }) => Promise<NNode[]>;
   addTopic: (label: string, at?: { x: number; y: number }) => Promise<NNode>;
+  addRef: (kind: 'task' | 'template', items: { ref: string; label: string }[]) => Promise<NNode[]>;
   addGroup: (g: Omit<NGroup, 'id' | 'mapId' | 'collapsed' | 'icon' | 'color'> & { color?: string }, absorb?: string[]) => Promise<NNode>;
   updateGroup: (id: string, patch: Partial<NGroup>) => Promise<void>;
   ungroup: (nodeId: string) => Promise<void>;
@@ -193,6 +198,23 @@ export const useNeuro = create<NeuroState>((set, get) => ({
     await Promise.all(added.map((n) => api.put('neuroNodes', n)));
     set({ nodes: [...get().nodes, ...added], pool: new Map(pool) });
     return [...added, ...get().nodes.filter((n) => n.kind === 'mail' && msgs.some((m) => m.id === n.ref) && !added.includes(n))];
+  },
+
+  addRef: async (kind, items) => {
+    const { mapId, nodes } = get();
+    const out: NNode[] = [];
+    const created: NNode[] = [];
+    items.forEach((it, i) => {
+      const ex = nodes.find((n) => n.kind === kind && n.ref === it.ref);
+      if (ex) { out.push(ex); return; }
+      const a = (i / Math.max(1, items.length)) * Math.PI * 2;
+      const n: NNode = { id: uid('n'), mapId, kind, ref: it.ref, x: Math.cos(a) * 160 + Math.random() * 20, y: Math.sin(a) * 160 + Math.random() * 20, label: it.label, color: PILL_COLOR[kind] };
+      created.push(n);
+      out.push(n);
+    });
+    for (const n of created) await api.put('neuroNodes', n);
+    set({ nodes: [...get().nodes, ...created] });
+    return out;
   },
 
   addTopic: async (label, at) => {

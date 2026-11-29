@@ -15,6 +15,9 @@ import { Button, IconButton, Input, Menu, Modal, Select, Spinner } from '../../u
 import { LIcon } from '../../ui/LIcon';
 import { canvasControls, edgeColor, NeuroCanvas, usePalette } from './Canvas';
 import { SearchPanel } from './SearchPanel';
+import { RefSearch } from './RefSearch';
+import { openTemplateRef } from './DetailsPanel';
+import { LayoutTemplate, ListChecks, Mail } from 'lucide-react';
 import { DetailsPanel } from './DetailsPanel';
 import { GroupDialog, LinkDialog, PromptDialog, type GroupRequest, type LinkRequest } from './dialogs';
 import { EDGE_TYPES, NODE_COLORS, groupMembers, useNeuro, type GroupBy } from './store';
@@ -23,6 +26,7 @@ import { QuickLook, useQuickLook } from './QuickLook';
 import { api as neuroApi } from '../../lib/api';
 
 export default function NeuroView() {
+  const [srcTab, setSrcTab] = useState<'mails' | 'tasks' | 'templates'>('mails');
   const t = useT();
   const pal = usePalette();
   const st = useNeuro();
@@ -81,6 +85,8 @@ export default function NeuroView() {
     if (!n) return;
     if (n.kind === 'mail') openMail(n.ref);
     else if (n.kind === 'group') { const g = useNeuro.getState().groups.find((x) => x.id === n.ref); if (g) void st.updateGroup(g.id, { collapsed: !g.collapsed }); }
+    else if (n.kind === 'task') useApp.getState().go('tasks');
+    else if (n.kind === 'template') void openTemplateRef(n.ref);
     else renameTopic(n.id);
   };
 
@@ -307,11 +313,22 @@ export default function NeuroView() {
       style={{ ['--nm-left' as string]: `${leftW}px`, ['--nm-right' as string]: `${rightW}px` }}>
       <aside className="nm-left">
         <Resizer side="left" width={leftW} onChange={setLeftW} title={t('neuro.resizeHint')} />
-        <SearchPanel
-          onLink={(msgs) => setLinkReq({ nodeIds: [], msgs })}
-          onGroup={(msgs) => setGroupReq({ msgs })}
-          onAdded={(ids) => { useNeuro.getState().select(ids); setTimeout(() => canvasControls.fit(), 1000); setPanel(null); }}
-        />
+        <div className="nm-srctabs" role="tablist">
+          {(['mails', 'tasks', 'templates'] as const).map((k) => (
+            <button key={k} role="tab" aria-selected={srcTab === k} className={srcTab === k ? 'is-on' : ''} onClick={() => setSrcTab(k)}>
+              {k === 'mails' ? <Mail size={14} /> : k === 'tasks' ? <ListChecks size={14} /> : <LayoutTemplate size={14} />}{t(`neuro.tab.${k}`)}
+            </button>
+          ))}
+        </div>
+        {srcTab === 'mails' ? (
+          <SearchPanel
+            onLink={(msgs) => setLinkReq({ nodeIds: [], msgs })}
+            onGroup={(msgs) => setGroupReq({ msgs })}
+            onAdded={(ids) => { useNeuro.getState().select(ids); setTimeout(() => canvasControls.fit(), 1000); setPanel(null); }}
+          />
+        ) : (
+          <RefSearch kind={srcTab === 'tasks' ? 'task' : 'template'} onAdded={(ids) => { useNeuro.getState().select(ids); setTimeout(() => canvasControls.fit(), 1000); setPanel(null); }} />
+        )}
       </aside>
 
       <section className="nm-center">

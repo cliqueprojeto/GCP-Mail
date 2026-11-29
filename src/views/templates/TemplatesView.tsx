@@ -21,10 +21,45 @@ type Filter = 'all' | 'mine' | PresetCategory;
 const CATEGORIES: PresetCategory[] = ['newsletter', 'evento', 'convite', 'edital', 'relacionamento', 'vendas', 'negocios', 'pesquisa', 'academico', 'simples'];
 const CATS: Filter[] = ['all', 'mine', ...CATEGORIES];
 
+// Fila de renderização: uma miniatura por vez, em tempo ocioso (a janela nunca congela).
+const thumbQueue: (() => void)[] = [];
+let thumbBusy = false;
+function scheduleThumb(job: () => void) {
+  thumbQueue.push(job);
+  if (thumbBusy) return;
+  thumbBusy = true;
+  const idle = (cb: () => void) => ((window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 16)))(cb, { timeout: 200 });
+  const next = () => {
+    const j = thumbQueue.shift();
+    if (!j) { thumbBusy = false; return; }
+    try { j(); } catch { /* miniatura inválida não derruba a galeria */ }
+    idle(next);
+  };
+  idle(next);
+}
+
+const thumbCache = new Map<string, string>();
+const GIF = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+
+/** Prepara o HTML da miniatura: sem scripts, links externos nem mídia pesada embutida. */
+function thumbMarkup(full: string): string {
+  const cached = thumbCache.get(full);
+  if (cached) return cached;
+  const light = full.length > 300_000 ? full.replace(/data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]{100000,}/gi, GIF) : full;
+  const doc = new DOMParser().parseFromString(light, 'text/html');
+  doc.querySelectorAll('script, link, meta, title, iframe, object, embed, video, audio, svg foreignObject').forEach((n) => n.remove());
+  doc.querySelectorAll('img').forEach((img) => { img.setAttribute('loading', 'lazy'); img.setAttribute('decoding', 'async'); img.setAttribute('referrerpolicy', 'no-referrer'); });
+  const styles = [...doc.querySelectorAll('style')].map((st) => st.textContent ?? '').join('\n');
+  const bodyStyle = doc.body.getAttribute('style') ?? '';
+  const out = `<style>:host{all:initial;display:block}.mk-email{width:660px;font-family:Arial,Helvetica,sans-serif;background:#fff;${bodyStyle}}${styles}</style><div class="mk-email">${doc.body.innerHTML}</div>`;
+  if (thumbCache.size > 80) thumbCache.clear();
+  thumbCache.set(full, out);
+  return out;
+}
+
 /**
- * Miniatura leve do e-mail: sem iframe (o WebKit do Linux pesa muito com dezenas deles).
- * O HTML vai para um Shadow DOM isolado, só é montado quando o cartão aparece na tela,
- * e recursos externos (fontes, scripts) são removidos da miniatura.
+ * Miniatura leve do e-mail: Shadow DOM isolado (sem iframe), reduzida com `zoom` (não cria camadas de GPU),
+ * montada só enquanto o cartão está visível e renderizada em fila, em tempo ocioso.
  */
 export function Thumb({ html, height = 240 }: { html: string | (() => string); height?: number }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -33,29 +68,23 @@ export function Thumb({ html, height = 240 }: { html: string | (() => string); h
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const io = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) { setVisible(true); io.disconnect(); } }, { rootMargin: '200px' });
+    const io = new IntersectionObserver((entries) => setVisible(entries.some((e) => e.isIntersecting)), { rootMargin: '300px 0px' });
     io.observe(el);
     return () => io.disconnect();
   }, []);
   useEffect(() => {
     const host = hostRef.current;
     const box = ref.current;
-    if (!visible || !host || !box) return;
-    const full = typeof html === 'function' ? html() : html;
-    // Miniatura não precisa de mídia pesada embutida (vídeos/fotos em base64 de vários MB).
-    const raw = full.length > 400_000 ? full.replace(/data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]{150000,}/gi, 'data:image/gif;base64,R0lGODlhAQABAAAAACw=') : full;
-    const doc = new DOMParser().parseFromString(raw, 'text/html');
-    doc.querySelectorAll('script, link, meta, title, iframe, object, embed').forEach((n) => n.remove());
-    doc.querySelectorAll('img').forEach((img) => { img.setAttribute('loading', 'lazy'); img.setAttribute('decoding', 'async'); img.setAttribute('referrerpolicy', 'no-referrer'); });
-    const styles = [...doc.querySelectorAll('style')].map((st) => st.textContent ?? '').join('\n').replace(/@import[^;]+;/g, '').replace(/@media[^{]+\{([^{}]*\{[^}]*\})*[^}]*\}/g, '');
-    const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
-    const bodyStyle = doc.body.getAttribute('style') ?? '';
-    root.innerHTML = `<style>:host{all:initial;display:block}.mk-email{width:660px;font-family:Arial,Helvetica,sans-serif;background:#fff;${bodyStyle}}${styles}</style><div class="mk-email">${doc.body.innerHTML}</div>`;
-    const fit = () => { if (box.clientWidth > 0) host.style.transform = `scale(${box.clientWidth / 660})`; };
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(box);
-    return () => ro.disconnect();
+    if (!host || !box) return;
+    if (!visible) { if (host.shadowRoot) host.shadowRoot.innerHTML = ''; return; }
+    let cancelled = false;
+    scheduleThumb(() => {
+      if (cancelled) return;
+      const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
+      root.innerHTML = thumbMarkup(typeof html === 'function' ? html() : html);
+      (host.style as CSSStyleDeclaration & { zoom: string }).zoom = String(Math.max(0.1, box.clientWidth / 660));
+    });
+    return () => { cancelled = true; };
   }, [visible, html]);
   return (
     <div className="mk-thumb" ref={ref} style={{ height }}>

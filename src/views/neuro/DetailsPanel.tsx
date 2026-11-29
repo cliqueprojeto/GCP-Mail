@@ -1,9 +1,9 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, ExternalLink, Layers, Link2, Maximize2, Minimize2, Paperclip, Pencil, Pin, PinOff, Plus, Reply, Trash2, Ungroup, X } from 'lucide-react';
 import { useT, locales } from '../../i18n';
 import { api } from '../../lib/api';
 import { KIND_LABELS, mailKind } from '../../lib/mailIcons';
-import type { MessageSummary } from '../../lib/types';
+import type { EmailTemplate, MessageSummary } from '../../lib/types';
 import { useApp } from '../../store/app';
 import { Avatar, Button, Input, Select, Toggle } from '../../ui';
 import { LIcon } from '../../ui/LIcon';
@@ -35,6 +35,7 @@ export function DetailsPanel(p: Props) {
     if (!n) return null;
     if (n.kind === 'group') return <GroupDetails node={n} {...p} />;
     if (n.kind === 'topic') return <TopicDetails node={n} {...p} />;
+    if (n.kind === 'task' || n.kind === 'template') return <RefDetails node={n} />;
     return <MailDetails msgId={n.ref} node={n} {...p} />;
   }
   return (
@@ -62,7 +63,7 @@ function SynapseList({ nodeId }: { nodeId: string }) {
     const n = nodes.find((x) => x.id === id);
     if (!n) return '—';
     if (n.kind === 'group') return groups.find((g) => g.id === n.ref)?.name ?? '';
-    if (n.kind === 'topic') return n.label ?? '';
+    if (n.kind === 'topic' || n.kind === 'task' || n.kind === 'template') return n.label ?? '';
     return pool.get(n.ref)?.subject ?? n.snap?.subject ?? '';
   };
   return (
@@ -279,7 +280,7 @@ function EdgeDetails({ id }: { id: string }) {
     const n = nodes.find((x) => x.id === nid);
     if (!n) return '—';
     if (n.kind === 'group') return groups.find((g) => g.id === n.ref)?.name ?? '';
-    if (n.kind === 'topic') return n.label ?? '';
+    if (n.kind === 'topic' || n.kind === 'task' || n.kind === 'template') return n.label ?? '';
     return pool.get(n.ref)?.subject ?? n.snap?.subject ?? '';
   };
   return (
@@ -310,4 +311,72 @@ function EdgeDetails({ id }: { id: string }) {
       </div>
     </div>
   );
+}
+
+/** Detalhes de nós de Tarefa e Modelo, com ações rápidas. */
+function RefDetails({ node }: { node: NNode }) {
+  const t = useT();
+  const [info, setInfo] = useState<{ title: string; sub?: string; done?: boolean } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      if (node.kind === 'task') {
+        const m = await import('../tasks/store');
+        await m.useTasks.getState().load();
+        const task = m.useTasks.getState().tasks.find((x) => x.id === node.ref);
+        if (alive) setInfo(task ? { title: task.title, sub: [task.notes?.slice(0, 160), task.due ? new Date(task.due).toLocaleString() : ''].filter(Boolean).join(' · '), done: task.status === 'done' } : null);
+      } else {
+        const items = await import('./RefSearch').then((m) => m.loadTemplateItems());
+        const it = items.find((x) => x.ref === node.ref);
+        if (alive) setInfo(it ? { title: it.label, sub: it.sub } : null);
+      }
+    })();
+    return () => { alive = false; };
+  }, [node.kind, node.ref]);
+  const toggle = async () => {
+    const m = await import('../tasks/store');
+    const task = m.useTasks.getState().tasks.find((x) => x.id === node.ref);
+    if (task) { await m.useTasks.getState().update(task.id, { status: task.status === 'done' ? 'todo' : 'done' }); setInfo(info && { ...info, done: !info.done }); }
+  };
+  const useTpl = () => void openTemplateRef(node.ref);
+  return (
+    <div className="nm-details">
+      <div className="nm-d-head">
+        <span className="nm-kind lg" style={{ ['--kind' as string]: node.color ?? '#16a34a' }}><LIcon name={node.kind === 'task' ? 'list-checks' : 'layout-template'} size={20} /></span>
+        <div className="grow">
+          <div className="nm-d-kind accent-text">{node.kind === 'task' ? t('neuro.task') : t('neuro.template')}</div>
+          <h3 className="nm-d-title" style={info?.done ? { textDecoration: 'line-through' } : undefined}>{info?.title ?? node.label}</h3>
+          {info?.sub && <p className="muted" style={{ margin: '4px 0 0', fontSize: 12.5 }}>{info.sub}</p>}
+          {!info && <p className="muted" style={{ margin: '4px 0 0', fontSize: 12.5 }}>{t('neuro.refMissing')}</p>}
+        </div>
+      </div>
+      <div className="nm-d-actions">
+        {node.kind === 'task' ? (
+          <>
+            <Button size="sm" variant="primary" onClick={() => useApp.getState().go('tasks')}>{t('neuro.openTasks')}</Button>
+            <Button size="sm" onClick={() => void toggle()}>{t('neuro.toggleDone')}</Button>
+          </>
+        ) : (
+          <>
+            <Button size="sm" variant="primary" onClick={useTpl}>{t('neuro.useTemplate')}</Button>
+            <Button size="sm" onClick={() => useApp.getState().go('templates')}>{t('neuro.openTemplates')}</Button>
+          </>
+        )}
+        <NodeQuick node={node} />
+      </div>
+      <SynapseList nodeId={node.id} />
+    </div>
+  );
+}
+
+/** Abre o editor de e-mail com o modelo (salvo ou pronto). */
+export async function openTemplateRef(ref: string) {
+  let html = '';
+  if (ref.startsWith('tpl:')) html = (await api.get<EmailTemplate>('templates', ref.slice(4)).catch(() => null))?.html ?? '';
+  else if (ref.startsWith('preset:')) {
+    const [{ PRESETS }, { renderEmail }] = await Promise.all([import('../../lib/blocks/presets'), import('../../lib/blocks/render')]);
+    const p = PRESETS.find((x) => x.id === ref.slice(7));
+    if (p) html = renderEmail(p.design());
+  }
+  if (html) useApp.getState().openComposer({ mode: 'new', html });
 }

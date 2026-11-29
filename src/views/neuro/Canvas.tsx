@@ -7,6 +7,7 @@ import type { MessageSummary } from '../../lib/types';
 import { ensureContrast, mix } from '../../theme/color';
 import { LIcon } from '../../ui/LIcon';
 import { EDGE_HUES, groupMembers, useNeuro, type EdgeType, type NEdge, type NGroup } from './store';
+import { isPill, PILL_COLOR, PILL_ICON } from './store';
 
 export interface SimNode extends SimulationNodeDatum {
   id: string;
@@ -159,8 +160,8 @@ export function NeuroCanvas({ onOpen, onContext, onLinkTo }: CanvasProps) {
             links.push({ id: `vl:${id}`, source: n.id, target: id, virtual: true });
           });
         }
-      } else if (n.kind === 'topic') {
-        const w = Math.max(80, textWidth(n.label ?? '', 13, 700) + 40);
+      } else if (isPill(n.kind)) {
+        const w = Math.max(80, textWidth(trunc(n.label ?? '', 32), 13, 700) + 40);
         take(n.id, { kind: 'topic', ref: '', r: w / 2, w }, n.x, n.y, n.pinned);
       } else {
         const subj = pool.get(n.ref)?.subject ?? n.snap?.subject ?? '';
@@ -596,7 +597,8 @@ export function NeuroCanvas({ onOpen, onContext, onLinkTo }: CanvasProps) {
 
     if (n.kind === 'topic') {
       const node = nodes.find((x) => x.id === n.id);
-      const base = node?.color ?? pal.accent;
+      const pk = node?.kind ?? 'topic';
+      const base = node?.color ?? PILL_COLOR[pk] ?? pal.accent;
       const w = n.w ?? 80;
       const fill = mix(pal.surface, base, 0.24);
       return (
@@ -604,8 +606,8 @@ export function NeuroCanvas({ onOpen, onContext, onLinkTo }: CanvasProps) {
           {hl && <rect x={-w / 2 - 7} y={-24} width={w + 14} height={48} rx={22} fill="none" stroke={pal.warning} strokeWidth={3} />}
           {isSel && <rect x={-w / 2 - 4} y={-21} width={w + 8} height={42} rx={20} fill="none" stroke={pal.accentText} strokeWidth={2.5} />}
           <rect x={-w / 2} y={-17} width={w} height={34} rx={17} fill={fill} stroke={ensureContrast(base, pal.bg, 3)} strokeWidth={2} />
-          <g transform={`translate(${-w / 2 + 12},-8)`}><LIcon name="lightbulb" size={16} color={ensureContrast(base, fill, 3)} /></g>
-          <text x={12} y={4.5} textAnchor="middle" fontSize={13} fontWeight={700} fill={ensureContrast(pal.text, fill, 4.5)} fontFamily={font}>{node?.label}</text>
+          <g transform={`translate(${-w / 2 + 12},-8)`}><LIcon name={PILL_ICON[pk] ?? 'lightbulb'} size={16} color={ensureContrast(base, fill, 3)} /></g>
+          <text x={12} y={4.5} textAnchor="middle" fontSize={13} fontWeight={700} fill={ensureContrast(pal.text, fill, 4.5)} fontFamily={font}>{trunc(node?.label ?? '', 32)}</text>
           {handle(w / 2)}
         </g>
       );
