@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { UserPlus } from 'lucide-react';
 import { NeuroIcon } from '../../ui/NeuroIcon';
 import {
@@ -35,6 +35,23 @@ function AttachmentList({ msg }: { msg: MessageFull }) {
   const toast = useApp((s) => s.toast);
   const files = msg.attachments.filter((a) => !a.inline);
   const [pv, setPv] = useState<{ index: number; name: string; mime: string; data: string } | null>(null);
+  // Caminhos temporários dos anexos, para arrastar como arquivo (WhatsApp e outros WebApps, gerenciador de arquivos…)
+  const paths = useRef(new Map<number, string>());
+  const prepare = (index: number, filename: string) => {
+    if (!isTauri || paths.current.has(index)) return;
+    paths.current.set(index, '');
+    void api.attachmentTemp(msg.id, index, filename).then((p) => paths.current.set(index, p)).catch(() => paths.current.delete(index));
+  };
+  useEffect(() => { paths.current = new Map(); if (isTauri && files.length <= 6) files.forEach((a) => prepare(a.index, a.filename)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [msg.id]);
+  const dragStart = (e: React.DragEvent, a: { index: number; filename: string; mime: string }) => {
+    const p = paths.current.get(a.index);
+    if (!p) { prepare(a.index, a.filename); e.preventDefault(); toast(t('mail.dragPreparing'), 'info'); return; }
+    const uri = `file://${p.split('/').map(encodeURIComponent).join('/')}`;
+    e.dataTransfer.effectAllowed = 'copy';
+    e.dataTransfer.setData('text/uri-list', uri);
+    e.dataTransfer.setData('text/plain', p);
+    e.dataTransfer.setData('application/x-gcp-attachment', JSON.stringify({ messageId: msg.id, index: a.index, name: a.filename, mime: a.mime }));
+  };
   if (!files.length) return null;
   const preview = async (index: number, name: string, mime: string) => {
     if (!canPreview(name, mime)) { void save(index, name, mime); return; }
@@ -62,7 +79,8 @@ function AttachmentList({ msg }: { msg: MessageFull }) {
       <div className="attachments-head"><Paperclip size={15} /> {t('mail.attachments', { n: files.length })}</div>
       <div className="attachments-grid">
         {files.map((a) => (
-          <button key={a.index} className="attachment" onClick={() => void preview(a.index, a.filename, a.mime)} title={t('mail.preview')}>
+          <button key={a.index} className="attachment" draggable={isTauri} onPointerEnter={() => prepare(a.index, a.filename)} onDragStart={(e) => dragStart(e, a)}
+            onClick={() => void preview(a.index, a.filename, a.mime)} title={isTauri ? `${t('mail.preview')} · ${t('mail.dragHint')}` : t('mail.preview')}>
             <span className="attachment-icon"><FileText size={18} /></span>
             <span className="attachment-text"><strong className="ellipsis">{a.filename}</strong><small>{formatSize(a.size)}</small></span>
             <span role="button" tabIndex={0} className="attachment-dl" title={t('mail.save')} aria-label={t('mail.save')} onClick={(e) => { e.stopPropagation(); void save(a.index, a.filename, a.mime); }}><Download size={16} /></span>

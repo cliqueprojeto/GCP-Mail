@@ -37,7 +37,7 @@ As mensagens ficam **no seu computador** (SQLite embutido), as senhas no **chave
 
 | Versão | Destaques |
 |---|---|
-| **1.1.1** | **E-mail → tarefa** pergunta em qual lista salvar (ou cria uma nova), lembra a última escolhida e funciona com vários e-mails de uma vez; tarefas antigas sem lista são recuperadas |
+| **1.1.1** | **E-mail → tarefa** pergunta em qual lista salvar (ou cria uma nova) e funciona com vários e-mails de uma vez; **arraste anexos dos e-mails para o WhatsApp** e outros WebApps |
 | **1.1.0** | **Atualização dentro do app** com verificação SHA-256; **WebApps** encaixados ao lado da barra, com recolher/expandir pelo ícone, tamanhos com ímã e **reordenação por arrastar**; arrastar arquivos do computador para o editor; **Arquivados** do Gmail; seletor de hora próprio; pesquisa avançada com sugestões |
 | **1.0.0** | Reconstrução completa em Tauri 2 + React + Rust: contas com ícones e teste em etapas, Neuro Mails, editor com “/”, mail marketing, calendário, contatos, IA, 38 temas, backup criptografado |
 
@@ -98,6 +98,7 @@ WhatsApp, Telegram, Google, Agenda, Keep, Drive, Tradutor, Maps, ChatGPT, Gemini
 - O WebApp abre **encaixado ao lado da barra**, sem cobrir os ícones nem o e-mail; clique no ícone para **expandir ou recolher**; abrir outro recolhe o atual.
 - Os recolhidos continuam **logados em segundo plano**; o × fecha e libera memória.
 - Tamanhos com **ímã** (compacto, padrão, metade, máximo), barra de carregamento, voltar/avançar, copiar link, abrir em janela ou no navegador e `Ctrl + Shift + E`.
+- **Arraste anexos dos e-mails** (ou arquivos do computador) para dentro do WhatsApp, Drive, Telegram e outros WebApps.
 - **Arraste os ícones** para mudar a ordem; adicione os seus próprios WebApps.
 
 ### 🤖 Inteligência artificial (opcional)

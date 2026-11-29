@@ -17,6 +17,8 @@ registerBundle(defineBundle({
   'mail.unread': ['Não lido', 'Unread', 'No leído'],
   'mail.createTask': ['Criar tarefa', 'Create task', 'Crear tarea'],
   'mail.taskCreated': ['Tarefa criada', 'Task created', 'Tarea creada'],
+  'mail.dragHint': ['arraste para o WhatsApp, outro WebApp ou uma pasta', 'drag to WhatsApp, another web app or a folder', 'arrastra a WhatsApp, otra web app o una carpeta'],
+  'mail.dragPreparing': ['Preparando o anexo… arraste de novo em um instante.', 'Preparing the attachment… drag again in a moment.', 'Preparando el adjunto… arrastra de nuevo en un momento.'],
   'mail.preview': ['Prévia rápida', 'Quick look', 'Vista rápida'],
   'mail.openNew': ['Abrir', 'Open', 'Abrir'],
   'mail.refresh': ['Atualizar', 'Refresh', 'Actualizar'],

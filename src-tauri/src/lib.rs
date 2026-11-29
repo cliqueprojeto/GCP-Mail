@@ -150,6 +150,7 @@ pub fn run() {
             commands::open_url,
             commands::rules_reapply,
             commands::file_read_dropped,
+            commands::attachment_temp,
             updater::update_install_kind,
             updater::update_install,
             updater::app_restart,

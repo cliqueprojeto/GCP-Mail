@@ -151,6 +151,25 @@ pub async fn attachment_save(state: State<'_, AppState>, message_id: String, ind
     std::fs::write(&path, data).map_err(|e| format!("Não foi possível salvar: {e}"))
 }
 
+/// Grava o anexo numa pasta temporária e devolve o caminho: permite arrastar o anexo do e-mail como
+/// arquivo de verdade para os WebApps (WhatsApp, Drive…), o gerenciador de arquivos ou outros apps.
+#[tauri::command]
+pub async fn attachment_temp(app: AppHandle, state: State<'_, AppState>, message_id: String, index: u32, filename: String) -> R<String> {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (&message_id, index).hash(&mut h);
+    let safe: String = filename.chars().map(|c| if c == '/' || c == '\\' || c == '\0' { '_' } else { c }).collect();
+    let safe = if safe.trim().is_empty() || safe == "." || safe == ".." { format!("anexo-{index}") } else { safe };
+    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?.join("drag").join(format!("{:016x}", h.finish()));
+    let path = dir.join(&safe);
+    if !path.is_file() {
+        let (data, _) = state.core.attachment(&message_id, index).await?;
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        std::fs::write(&path, data).map_err(|e| e.to_string())?;
+    }
+    Ok(path.to_string_lossy().into_owned())
+}
+
 #[tauri::command]
 pub async fn attachment_data(state: State<'_, AppState>, message_id: String, index: u32) -> R<String> {
     let (data, _) = state.core.attachment(&message_id, index).await?;

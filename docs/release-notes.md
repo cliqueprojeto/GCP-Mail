@@ -7,6 +7,9 @@
 - **Criar tarefa** (botão direito na lista de e-mails ou menu do leitor) pergunta **em qual lista salvar**, permite **criar uma lista nova** na hora, lembra a última lista usada e funciona com **vários e-mails selecionados** de uma vez.
 - O aviso de confirmação traz o botão **Abrir**, que leva direto à lista em Tarefas.
 
+### WebApps
+- **Arraste anexos dos e-mails para o WhatsApp** (ou qualquer outro WebApp, como Drive e Telegram) e eles entram na conversa como arquivo — o mesmo vale para soltar numa pasta do computador. Arquivos do gerenciador de arquivos também podem ser soltos direto nos WebApps.
+
 ### Repositório
 - O projeto agora se chama **GCP-Mail** também no GitHub: [github.com/cliqueprojeto/GCP-Mail](https://github.com/cliqueprojeto/GCP-Mail). O app busca atualizações no novo endereço.
 - Página do projeto reescrita com todos os recursos, lista de comandos “/”, atalhos, telas claras, escuras e do Android.
