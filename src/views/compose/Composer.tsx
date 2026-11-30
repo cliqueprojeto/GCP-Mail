@@ -941,9 +941,9 @@ function ComposerInner({ init }: { init: ComposerInit }) {
             </span>} />
           {showCc && <RecipientField label={t('editor.cc')} value={cc} onChange={setCc} suggestions={suggestions} quick={ccQuick} />}
           {showBcc && <RecipientField label={t('editor.bcc')} value={bcc} onChange={setBcc} suggestions={suggestions} quick={ccQuick} />}
-          <div className="cmp-row">
-            <span className="cmp-label">{t('editor.subject')}</span>
-            <input className="cmp-subject" value={subject} onChange={(e) => setSubject(e.target.value)} aria-label={t('editor.subject')} />
+          <div className={`cmp-row cmp-subject-row ${subject.trim() ? '' : 'is-empty'}`}>
+            <input className="cmp-subject" value={subject} onChange={(e) => setSubject(e.target.value)}
+              placeholder={t('editor.subject')} aria-label={t('editor.subject')} />
             <IconButton size="sm" label={t('editor.suggestSubject')} icon={<Bot size={15} />} onClick={() => void suggestSubject()} className="cmp-ai-subject" />
           </div>
         </div>

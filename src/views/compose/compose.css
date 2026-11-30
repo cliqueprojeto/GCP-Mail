@@ -31,6 +31,10 @@
 .cmp-label { width: 58px; flex: none; color: var(--muted); font-size: 13px; font-weight: 600; }
 .cmp-from { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-width: 0; height: 32px; padding: 0 10px 0 6px; border: 1px solid transparent; border-radius: var(--radius-sm); background: none; cursor: pointer; color: var(--text); }
 .cmp-from:hover { background: var(--hover); border-color: var(--border); }
+.cmp-row.cmp-subject-row { margin-block: 5px; padding-inline: 10px 4px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.cmp-subject-row.is-empty { background: var(--accent-soft); border-color: var(--accent-text); }
+.cmp-subject-row:focus-within { border-color: var(--accent-text); box-shadow: 0 0 0 2px var(--accent-soft); }
+.cmp-subject-row.is-empty .cmp-subject::placeholder { color: var(--accent-soft-text); opacity: 1; }
 .cmp-subject { flex: 1; min-width: 0; height: 40px; border: 0; outline: none; background: transparent; font-size: 15px; font-weight: 600; color: var(--text); }
 .cmp-ai-subject { color: var(--accent-text); }
 .rcpt-row.is-focused { border-bottom-color: var(--accent-text); }

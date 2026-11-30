@@ -1,5 +1,10 @@
 # Notas de versão do GCP-Mail
 
+## 1.2.4 — Assunto mais claro no editor e no leitor
+
+- **Editor:** o campo de assunto mostra uma dica dentro do próprio campo e fica destacado enquanto estiver vazio. A dica desaparece ao digitar.
+- **Leitor:** o título da conversa ocupa toda a largura acima dos detalhes e das ações. Títulos longos quebram linha, inclusive em telas estreitas.
+
 ## 1.2.3 — Mapas, respostas e eventos recorrentes
 
 - **Neuro Mails:** trocar, criar, renomear e excluir mapas pelo seletor redesenhado, com área de toque maior em telas pequenas.

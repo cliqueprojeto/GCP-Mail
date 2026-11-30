@@ -349,29 +349,31 @@ export function Reader({ onBack }: { onBack: () => void }) {
 
       <div className="reader-scroll">
         <div className="reader-head">
-          <span className="kind-icon" style={{ ['--kind' as string]: kind.color }} title={kind.kind}><LIcon name={kind.icon} size={20} /></span>
-          <div className="grow">
-            <h1 className="reader-subject">{head.subject || t('mail.noSubject')}</h1>
+          <h1 className="reader-subject">{head.subject || t('mail.noSubject')}</h1>
+          <div className="reader-details">
             <div className="reader-meta">
+              <span className="kind-icon" style={{ ['--kind' as string]: kind.color }} title={kind.kind}><LIcon name={kind.icon} size={20} /></span>
               {acc && <span className="chip" style={{ ['--chip' as string]: acc.color ?? '#5e3feb' }}><ProviderIcon id={acc.provider} size={14} />{accountLabel(acc)}</span>}
               <TagChips ids={head.tags} />
               {msgs.length > 1 && <span className="badge">{t('mail.inThread', { n: msgs.length })}</span>}
             </div>
+            <div className="reader-actions">
+              {msgs.length > 1 && (() => {
+                const allOpen = msgs.every((x) => open[x.id]);
+                return <IconButton label={allOpen ? t('mail.collapseAll') : t('mail.expandAll')} icon={allOpen ? <ChevronsDownUp size={19} /> : <ChevronsUpDown size={19} />}
+                  onClick={() => setOpen(allOpen ? { __all: true } : { __all: true, ...Object.fromEntries(msgs.map((x) => [x.id, true])) })} />;
+              })()}
+              <IconButton label={msgs.length > 1 ? t('exp.printAll') : t('exp.print')} icon={<Printer size={19} />} onClick={() => void exportThread('print')} />
+              <Menu align="right" width={270} trigger={(o) => <IconButton label={t('exp.export')} icon={<FileDown size={19} />} onClick={o} />}
+                items={[
+                  { label: msgs.length > 1 ? t('exp.printAll') : t('exp.print'), icon: <Printer size={15} />, onClick: () => void exportThread('print') },
+                  { label: msgs.length > 1 ? t('exp.pdfAll') : t('exp.pdf'), icon: <FileDown size={15} />, onClick: () => void exportThread('pdf') },
+                  { label: msgs.length > 1 ? t('exp.docxAll') : t('exp.docx'), icon: <FileType2 size={15} />, onClick: () => void exportThread('docx') },
+                  ...(msgs.length === 1 ? [{ label: t('exp.eml'), icon: <Download size={15} />, onClick: () => void runExport('eml', [head], { title: head.subject }) }] : []),
+                ]} />
+              <IconButton label={threadStarred ? (msgs.length > 1 ? t('mail.unstarThread') : t('mail.unstar')) : (msgs.length > 1 ? t('mail.starThread') : t('mail.star'))} icon={<Star size={19} fill={threadStarred ? 'currentColor' : 'none'} />} className={threadStarred ? 'star-on' : ''} onClick={starThread} />
+            </div>
           </div>
-          {msgs.length > 1 && (() => {
-            const allOpen = msgs.every((x) => open[x.id]);
-            return <IconButton label={allOpen ? t('mail.collapseAll') : t('mail.expandAll')} icon={allOpen ? <ChevronsDownUp size={19} /> : <ChevronsUpDown size={19} />}
-              onClick={() => setOpen(allOpen ? { __all: true } : { __all: true, ...Object.fromEntries(msgs.map((x) => [x.id, true])) })} />;
-          })()}
-          <IconButton label={msgs.length > 1 ? t('exp.printAll') : t('exp.print')} icon={<Printer size={19} />} onClick={() => void exportThread('print')} />
-          <Menu align="right" width={270} trigger={(o) => <IconButton label={t('exp.export')} icon={<FileDown size={19} />} onClick={o} />}
-            items={[
-              { label: msgs.length > 1 ? t('exp.printAll') : t('exp.print'), icon: <Printer size={15} />, onClick: () => void exportThread('print') },
-              { label: msgs.length > 1 ? t('exp.pdfAll') : t('exp.pdf'), icon: <FileDown size={15} />, onClick: () => void exportThread('pdf') },
-              { label: msgs.length > 1 ? t('exp.docxAll') : t('exp.docx'), icon: <FileType2 size={15} />, onClick: () => void exportThread('docx') },
-              ...(msgs.length === 1 ? [{ label: t('exp.eml'), icon: <Download size={15} />, onClick: () => void runExport('eml', [head], { title: head.subject }) }] : []),
-            ]} />
-          <IconButton label={threadStarred ? (msgs.length > 1 ? t('mail.unstarThread') : t('mail.unstar')) : (msgs.length > 1 ? t('mail.starThread') : t('mail.star'))} icon={<Star size={19} fill={threadStarred ? 'currentColor' : 'none'} />} className={threadStarred ? 'star-on' : ''} onClick={starThread} />
         </div>
         <div className="reply-actions">
           <Button className="btn-reply" icon={<Reply size={16} />} onClick={() => void openReply('reply')}>{t('mail.reply')}</Button>
