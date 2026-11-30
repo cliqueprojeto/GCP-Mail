@@ -10,6 +10,10 @@ import { Button, IconButton, Input, Menu, Modal, Segmented, Select, Textarea, To
 import { startTaskReminders, useTasks, type Task, type TaskList, type TaskStatus } from './store';
 import './tasks-view.css';
 import { DateTimeField } from '../../ui/DateTimeField';
+import { api } from '../../lib/api';
+import type { MessageFull } from '../../lib/types';
+import { formatFullDate } from '../../lib/format';
+import { MessageBody } from '../mail/MessageBody';
 
 type Mode = 'lists' | 'kanban' | 'table';
 type Filter = 'all' | 'starred' | 'archived';
@@ -358,6 +362,44 @@ function TaskTable({ tasks, onOpen, listName }: { tasks: Task[]; onOpen: (id: st
 }
 
 /* ---------------- Painel de detalhes ---------------- */
+/** E-mail que originou a tarefa, renderizado como no leitor (ao vivo ou pela cópia guardada). */
+function SourceMail({ task }: { task: Task }) {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  const [live, setLive] = useState<MessageFull | null>(null);
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    setLive(null);
+    void api.message(task.sourceMessageId!).then((m) => { if (alive) setLive(m); }).catch(() => {});
+    return () => { alive = false; };
+  }, [task.sourceMessageId]);
+  const html = live?.html ?? (live?.text ? undefined : task.sourceHtml);
+  const text = live?.text;
+  const from = live ? (live.from.name ? `${live.from.name} <${live.from.email}>` : live.from.email) : task.sourceFrom;
+  const date = live?.date ?? task.sourceDate;
+  return (
+    <section className="tv-source">
+      <button type="button" className="tv-source-head" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <Mail size={16} /><strong className="grow ellipsis">{live?.subject ?? task.sourceSubject ?? t('mail.noSubject')}</strong>
+        {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+      </button>
+      {open && (
+        <>
+          <div className="tv-source-meta">
+            {from && <span>{t('exp.from')}: {from}</span>}
+            {date && <span>{formatFullDate(date, lang)}</span>}
+          </div>
+          {html || text
+            ? <div className="tv-source-body"><MessageBody html={html} text={text} fromEmail={live?.from.email ?? ''} accountId={live?.accountId} /></div>
+            : <p className="muted tv-source-empty">{t('tk.sourceUnavailable')}</p>}
+          <Button size="sm" icon={<Mail size={15} />} onClick={() => { const s = useApp.getState(); s.setMailbox({ scope: 'all', role: 'all' }, true); s.select(task.sourceMessageId!); }}>{t('tk.openMail')}</Button>
+        </>
+      )}
+    </section>
+  );
+}
+
 function TaskDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const t = useT();
   const st = useTasks();
@@ -383,7 +425,8 @@ function TaskDrawer({ id, onClose }: { id: string; onClose: () => void }) {
         <IconButton label={t('common.close')} icon={<X size={18} />} onClick={onClose} />
       </header>
       <div className="tv-drawer-body">
-        <Textarea label={t('tk.notes')} value={task.notes ?? ''} rows={4} onChange={(e) => void st.update(task.id, { notes: e.target.value })} />
+        <Textarea label={t('tk.notes')} value={task.notes ?? ''} rows={task.sourceMessageId ? 2 : 4} onChange={(e) => void st.update(task.id, { notes: e.target.value })} />
+        {task.sourceMessageId && <SourceMail task={task} />}
         <div className="grid-2">
           <Select label={t('tk.col.list')} value={task.listId} onChange={(v) => void st.move(task.id, v)} options={st.lists.map((l) => ({ value: l.id, label: l.name || t('tk.defaultList') }))} />
           <Select label={t('tk.status')} value={task.status ?? 'todo'} onChange={(v) => void st.setStatus(task.id, v as TaskStatus)} options={STATUSES.map((s) => ({ value: s, label: t(`tk.st.${s}`) }))} />
@@ -418,11 +461,6 @@ function TaskDrawer({ id, onClose }: { id: string; onClose: () => void }) {
             <input className="tv-cell" placeholder={t('tk.subPh')} value={sub} onChange={(e) => setSub(e.target.value)} />
           </form>
         </div>
-        {task.sourceMessageId && (
-          <Button icon={<Mail size={16} />} onClick={() => { const s = useApp.getState(); s.setMailbox({ scope: 'all', role: 'all' }, true); s.select(task.sourceMessageId!); }}>
-            {t('tk.openMail')}{task.sourceSubject ? `: ${task.sourceSubject}` : ''}
-          </Button>
-        )}
       </div>
       <footer className="tv-drawer-foot">
         <span className="muted tv-nowrap">{t('tk.col.created')}: {new Date(task.createdAt).toLocaleString()}</span>

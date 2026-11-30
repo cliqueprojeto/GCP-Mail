@@ -28,6 +28,10 @@ export interface Task {
   order: number;
   createdAt: string;
   sourceMessageId?: string;
+  /** Cópia do e-mail de origem (HTML), para mostrar formatado nos detalhes mesmo se a mensagem sair do aparelho */
+  sourceHtml?: string;
+  sourceFrom?: string;
+  sourceDate?: string;
   sourceSubject?: string;
 }
 
@@ -197,12 +201,22 @@ const tr = (k: string, v?: Record<string, string | number>) => translate(useApp.
 /** Cria uma tarefa a partir de um e-mail (assunto como título, remetente e trecho nos detalhes). */
 export async function createTaskFromMessage(m: MessageSummary, listId?: string, quiet = false): Promise<Task> {
   await useTasks.getState().load();
+  // cópia do e-mail formatado (até ~400 KB) para os detalhes da tarefa
+  let sourceHtml: string | undefined;
+  try {
+    const full = await api.message(m.id);
+    const h = full.html && full.html.trim() ? full.html : full.text ? `<pre style="white-space:pre-wrap;font:inherit">${full.text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</pre>` : '';
+    if (h && h.length <= 400_000) sourceHtml = h;
+  } catch { /* sem corpo disponível: mostra ao vivo quando abrir */ }
   const task = await useTasks.getState().add({
     listId,
     title: m.subject || '(sem assunto)',
     notes: `${m.from.name ? `${m.from.name} ` : ''}<${m.from.email}>\n${m.snippet ?? ''}`.trim(),
     sourceMessageId: m.id,
     sourceSubject: m.subject,
+    sourceHtml,
+    sourceFrom: m.from.name ? `${m.from.name} <${m.from.email}>` : m.from.email,
+    sourceDate: m.date,
   });
   if (!quiet) useApp.getState().toast(tr('tk.created', { s: task.title }), 'success', { label: tr('common.open'), run: () => { useTasks.getState().setList(task.listId); useApp.getState().go('tasks'); } });
   return task;

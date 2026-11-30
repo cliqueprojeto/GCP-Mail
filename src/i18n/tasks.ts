@@ -13,6 +13,7 @@ registerBundle(defineBundle({
   'tk.listName': ['Nome da lista', 'List name', 'Nombre de la lista'],
   'tk.completed': ['Concluídas ({n})', 'Completed ({n})', 'Completadas ({n})'],
   'tk.clearCompleted': ['Apagar concluídas', 'Delete completed', 'Borrar completadas'],
+  'tk.sourceUnavailable': ['O e-mail não está mais neste aparelho. Use “Abrir e-mail” para buscá-lo.', 'This email is no longer on this device. Use “Open email” to find it.', 'El correo ya no está en este equipo. Usa “Abrir correo” para buscarlo.'],
   'tk.archive': ['Arquivar', 'Archive', 'Archivar'],
   'tk.unarchive': ['Desarquivar', 'Unarchive', 'Desarchivar'],
   'tk.archiveDone': ['Arquivar concluídas', 'Archive completed', 'Archivar completadas'],
