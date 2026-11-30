@@ -24,6 +24,13 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
   return invokeImpl<T>(cmd, args);
 }
 
+export interface CloudItem { k: string; s?: string | null; r?: string | null; t: string[]; c?: string | null; at: number }
+
+/** Avisa a sincronização entre aparelhos de que algo do app mudou neste aparelho. */
+function localChanged(kind: 'msgs' | 'docs', ids: string[] = []) {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('gcp-local-change', { detail: { kind, ids } }));
+}
+
 /** Lista de comandos. Cada nome corresponde a um #[tauri::command] em src-tauri/src/commands.rs. */
 export const api = {
   appInfo: () => call<AppInfo>('app_info'),
@@ -47,7 +54,7 @@ export const api = {
   message: (id: string) => call<MessageFull>('message_get', { id }),
   setFlags: (ids: string[], flags: { seen?: boolean; flagged?: boolean }) => call<void>('message_set_flags', { ids, seen: flags.seen ?? null, flagged: flags.flagged ?? null }),
   move: (ids: string[], target: string) => call<void>('message_move', { ids, target }),
-  updateLocal: (ids: string[], patch: LocalPatch) => call<void>('message_update_local', { ids, patch }),
+  updateLocal: (ids: string[], patch: LocalPatch) => call<void>('message_update_local', { ids, patch }).then(() => { localChanged('msgs', ids); }),
   serverSearch: (accountId: string, text: string) => call<number>('server_search', { accountId, text }),
   fetchOlder: (accountId: string, folder: string | null, role: string | null, count = 200) => call<number>('messages_fetch_older', { accountId, folder, role, count }),
   send: (mail: OutgoingMail) => call<SendResult>('send_mail', { mail }),
@@ -57,8 +64,13 @@ export const api = {
   // Armazenamento local de documentos
   list: <T extends { id: string }>(collection: Collection) => call<T[]>('store_list', { collection }),
   get: <T extends { id: string }>(collection: Collection, id: string) => call<T | null>('store_get', { collection, id }),
-  put: <T extends { id: string }>(collection: Collection, doc: T) => call<T>('store_put', { collection, doc }),
-  remove: (collection: Collection, id: string) => call<void>('store_delete', { collection, id }),
+  put: <T extends { id: string }>(collection: Collection, doc: T) => call<T>('store_put', { collection, doc }).then((r) => { if (collection === 'tags' || collection === 'categories') localChanged('docs'); return r; }),
+  remove: (collection: Collection, id: string) => call<void>('store_delete', { collection, id }).then((r) => { if (collection === 'tags' || collection === 'categories') localChanged('docs'); return r; }),
+
+  // Sincronização entre aparelhos (adiados, marcadores e categorias do app)
+  cloudSync: (email: string, body: string) => call<string>('cloud_sync', { email, body }),
+  cloudItems: (ids: string[], at: number) => call<CloudItem[]>('cloud_state_items', { ids, at }),
+  cloudApply: (items: CloudItem[]) => call<number>('cloud_state_apply', { items }),
 
   // Cofre de segredos (chaveiro do sistema, com alternativa local protegida)
   setSecret: (key: string, value: string) => call<void>('secret_set', { key, value }),

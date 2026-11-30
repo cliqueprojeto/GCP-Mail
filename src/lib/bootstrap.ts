@@ -128,6 +128,7 @@ function startBackgroundServices() {
   void import('../views/tasks/TasksPanel').then((m) => m.startTaskReminders()).catch(() => {});
   void import('./sync/engine').then((m) => m.startRemoteSync()).catch(() => {});
   void import('./driveBackup').then((m) => m.startDriveBackup()).catch(() => {});
+  void import('./cloudSync').then((m) => m.startCloudSync()).catch(() => {});
 }
 
 let lastNotified = Date.now() - 5 * 60_000;

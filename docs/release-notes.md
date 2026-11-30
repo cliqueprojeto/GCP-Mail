@@ -6,6 +6,13 @@
 - **Mensagens adiadas voltam no topo da caixa de entrada, como não lidas**, mostrando a hora em que voltaram (a data original continua no e-mail).
 - **Adiados do Gmail espelhados:** o que você adia no Gmail (web ou celular) aparece em “Adiados” no GCP-Mail e, quando volta lá, sobe para o topo aqui. Esses adiados não aparecem mais por engano em “Arquivados”.
 
+### Computador e celular iguais
+- **Nova: sincronização entre aparelhos.** Com a conta Google conectada (a mesma nos dois aparelhos), **adiados feitos no GCP-Mail, marcadores e categorias** — tanto as definições quanto o que foi marcado em cada mensagem — ficam iguais no computador e no celular, em segundos. Fica em **Configurações → Backup**, vem ligada e pode ser desligada (desligar apaga os dados da nuvem).
+- Privacidade: a nuvem do GCP-Mail (Google Cloud) guarda só códigos que identificam as mensagens, sem conteúdo, assunto ou remetente. Lidos, favoritos, pastas e enviados continuam vindo do próprio servidor de e-mail.
+
+### Prévia de anexos
+- **Texto dos PDFs selecionável na prévia:** selecione e copie (Ctrl+C) trechos — número da nota, CNPJ, valores — e cole onde quiser, sem baixar o arquivo. PDFs que são só imagem escaneada não têm texto para selecionar.
+
 ### Sincronização
 - **Quase em tempo real:** a caixa de entrada é conferida a cada 45 segundos — mensagens novas, lidas/não lidas, favoritas e apagadas em outro aparelho ou no webmail aparecem logo. A sincronização completa (Enviados, Arquivados, adiados do Gmail) segue o intervalo das configurações.
 - **Enviados na hora:** depois de enviar, o e-mail aparece em “Itens enviados” em segundos (inclusive no Gmail).

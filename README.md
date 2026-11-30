@@ -38,7 +38,7 @@ As mensagens ficam **no seu computador** (SQLite embutido), as senhas no **chave
 
 | Versão | Destaques |
 |---|---|
-| **1.2.1** | **Adiados voltam no topo como não lidos** e adiados do Gmail espelhados; caixa conferida a cada 45 s; Enviados na hora; sem piscar; Responder com Reply-To; Android: puxar para atualizar e notificações com logo e resumo |
+| **1.2.1** | **Adiados voltam no topo como não lidos** e adiados do Gmail espelhados; caixa conferida a cada 45 s; Enviados na hora; sem piscar; Responder com Reply-To; Android: puxar para atualizar e notificações com logo e resumo; **sincronização entre aparelhos** (adiados, marcadores, categorias); texto de PDFs selecionável na prévia |
 | **1.2.0** | **Assistente de IA em todas as telas** (tarefas, agenda, contatos, Neuro, campanhas…) com criação de tarefas e eventos; **Gmail sem senha de app** com Entrar com Google; links dos e-mails abrem no navegador |
 | **1.1.9** | Leitor de e-mails sem piscar em nenhuma largura de janela |
 | **1.1.8** | Android: exportar/imprimir funcionando, **gestos de voltar/avançar**, telas afinadas; e-mail formatado nas tarefas; **editar/excluir séries** de tarefas repetidas; exportar e-mails selecionados |

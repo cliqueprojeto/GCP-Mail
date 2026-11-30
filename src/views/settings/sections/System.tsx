@@ -242,3 +242,46 @@ export function UpdatesSection() {
     </Card>
   );
 }
+
+/** Sincronização entre aparelhos (adiados, marcadores e categorias) pela conta Google. */
+export function CloudSyncSection() {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  const toast = useApp((s) => s.toast);
+  const [st, setSt] = useState<Awaited<ReturnType<typeof import('../../../lib/cloudSync').loadCloudSettings>> | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const reload = async () => {
+    const m = await import('../../../lib/cloudSync');
+    setSt(await m.loadCloudSettings());
+    setEmail(await m.cloudIdentity());
+  };
+  useEffect(() => { void reload(); }, []);
+  if (!isTauri) return <Card icon={<RefreshCw size={20} />} title={t('set.cloud')} subtitle={t('set.cloud.sub')}><p className="muted">{t('set.backup.desktopOnly')}</p></Card>;
+  const now = async () => {
+    setBusy(true);
+    try { const m = await import('../../../lib/cloudSync'); await m.cloudSyncNow(); await reload(); toast(t('set.cloud.done'), 'success'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Card icon={<RefreshCw size={20} />} title={t('set.cloud')} subtitle={t('set.cloud.sub')}>
+      {!email ? <p className="muted">{t('set.cloud.noGoogle')}</p> : (
+        <>
+          <Toggle checked={st?.enabled !== false} label={t('set.cloud.on')} description={t('set.cloud.onDesc', { e: email })}
+            onChange={async (v) => {
+              const m = await import('../../../lib/cloudSync');
+              try {
+                if (v) { await api.put('settings', { id: 'cloudSync', enabled: true }); void m.cloudSyncNow().then(reload); }
+                else { await m.disableCloudSync(); toast(t('set.cloud.wiped'), 'success'); }
+              } catch (e) { toast(t('common.error', { e: String(e) }), 'error'); }
+              await reload();
+            }} />
+          <SetRow label={t('set.cloud.status')} desc={st?.lastError ? t('set.cloud.error', { e: st.lastError }) : st?.lastAt ? t('set.cloud.last', { d: shortDateTime(new Date(st.lastAt), lang) }) : t('set.cloud.never')}>
+            <Button size="sm" icon={<RefreshCw size={15} className={busy ? 'spin' : ''} />} onClick={() => void now()} disabled={st?.enabled === false}>{t('set.cloud.now')}</Button>
+          </SetRow>
+          <p className="muted" style={{ fontSize: 12.5 }}>{t('set.cloud.privacy')}</p>
+        </>
+      )}
+    </Card>
+  );
+}

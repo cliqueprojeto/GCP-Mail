@@ -10,7 +10,7 @@ import { GeneralSection } from './sections/General';
 import { AccountsSection } from './sections/Accounts';
 import { CategoriesSection, RulesSection, TagsSection } from './sections/Organize';
 import { AiSection } from './sections/Ai';
-import { BackupSection, DriveBackupSection, SecuritySection, UpdatesSection } from './sections/System';
+import { BackupSection, CloudSyncSection, DriveBackupSection, SecuritySection, UpdatesSection } from './sections/System';
 import { ConnectionsSection } from './sections/Connections';
 import './settings.css';
 
@@ -66,7 +66,7 @@ export default function SettingsView() {
         {section === 'rules' && <RulesSection />}
         {section === 'tags' && <TagsSection />}
         {section === 'ai' && <AiSection />}
-        {section === 'backup' && <><BackupSection /><DriveBackupSection /></>}
+        {section === 'backup' && <><CloudSyncSection /><BackupSection /><DriveBackupSection /></>}
         {section === 'security' && <SecuritySection />}
         {section === 'updates' && <UpdatesSection />}
         <span className="sr-only">{current.label}</span>

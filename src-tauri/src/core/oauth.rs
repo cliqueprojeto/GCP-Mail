@@ -398,7 +398,25 @@ pub async fn access_token_with(secrets: &Secrets, ep: &Endpoints, p: Provider, e
         secrets.set(&rk, r)?;
     }
     cache_put(&ck, &tok.access_token, tok.expires_in);
+    if let Some(id) = &tok.id_token {
+        cache_put(&format!("{rk}#id"), id, tok.expires_in);
+    }
     Ok(tok.access_token)
+}
+
+/// ID token do Google (prova o e-mail da conta para o servidor do GCP-Mail; não dá acesso a nada da conta).
+/// Vem junto da renovação do token de acesso (escopo openid).
+pub async fn id_token(secrets: &Secrets, email: &str) -> Result<String, String> {
+    let p = Provider::Google;
+    let rk = refresh_key(p, email);
+    let ik = format!("{rk}#id");
+    if let Some(t) = cache_get(&ik) {
+        return Ok(t);
+    }
+    // força a renovação para receber um ID token novo
+    cache_drop(&format!("{rk}#api"));
+    access_token(secrets, p, email, Purpose::Api).await?;
+    cache_get(&ik).ok_or_else(|| "O Google não enviou o ID token".to_string())
 }
 
 /// Hosts que podem receber o token (evita vazar credenciais para endereços arbitrários).

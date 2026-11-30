@@ -86,13 +86,27 @@ function PdfView({ bytes }: { bytes: Uint8Array }) {
           const base = page.getViewport({ scale: 1 });
           const scale = (width / base.width) * (window.devicePixelRatio || 1);
           const vp = page.getViewport({ scale });
+          const cssScale = width / base.width;
+          const cssVp = page.getViewport({ scale: cssScale });
+          // página = imagem + camada de texto invisível por cima: dá para selecionar, copiar e colar sem baixar
+          const box = document.createElement('div');
+          box.className = 'fp-pdf-page';
+          box.style.width = `${cssVp.width}px`;
+          box.style.height = `${cssVp.height}px`;
           const canvas = document.createElement('canvas');
           canvas.width = vp.width;
           canvas.height = vp.height;
-          canvas.style.width = `${vp.width / (window.devicePixelRatio || 1)}px`;
-          canvas.className = 'fp-pdf-page';
-          host.current?.appendChild(canvas);
+          canvas.style.width = `${cssVp.width}px`;
+          canvas.style.height = `${cssVp.height}px`;
+          const layer = document.createElement('div');
+          layer.className = 'textLayer';
+          layer.style.setProperty('--total-scale-factor', String(cssScale));
+          layer.style.setProperty('--scale-factor', String(cssScale));
+          box.append(canvas, layer);
+          host.current?.appendChild(box);
           await page.render({ canvas, viewport: vp }).promise;
+          if (cancelled) break;
+          try { await new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: layer, viewport: cssVp }).render(); } catch { /* PDF só com imagens */ }
         }
       } catch { if (!cancelled) setError(true); }
     })();

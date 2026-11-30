@@ -3,6 +3,7 @@
 import http from 'node:http';
 import { handle, cleanup, json } from './core.js';
 import { firestoreStore } from './store-firestore.js';
+import { handleSync } from './sync.js';
 
 const env = {
   RETENTION_DAYS: process.env.RETENTION_DAYS || '180',
@@ -41,6 +42,19 @@ async function toRequest(req) {
 }
 
 const server = http.createServer(async (req, res) => {
+  // Sincronização entre aparelhos (adiados, marcadores e categorias do app)
+  if ((req.url || '').split('?')[0] === '/v2/sync') {
+    let out;
+    try {
+      const chunks = [];
+      let size = 0;
+      for await (const c of req) { size += c.length; if (size > 1024 * 1024) throw new Error('payload too large'); chunks.push(c); }
+      out = await handleSync(req.method, String(req.headers.authorization || ''), Buffer.concat(chunks).toString('utf8'));
+    } catch (e) { console.error('sync', e); out = { status: 500, body: JSON.stringify({ error: 'internal' }) }; }
+    res.writeHead(out.status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type' });
+    res.end(out.body);
+    return;
+  }
   let response;
   try { response = await handle(await toRequest(req), env, store); }
   catch (e) { console.error(e); response = json({ error: 'internal' }, 500); }

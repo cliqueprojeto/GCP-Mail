@@ -661,3 +661,32 @@ pub fn mime_for(p: &std::path::Path) -> String {
         }
     .to_string()
 }
+
+/// Sincronização entre aparelhos: envia/recebe o estado do app no servidor do GCP-Mail, provando a conta
+/// Google com o ID token (só para este endereço fixo; o token não dá acesso à conta).
+#[tauri::command]
+pub async fn cloud_sync(state: State<'_, AppState>, email: String, body: String) -> R<String> {
+    let token = oauth::id_token(&state.core.secrets, &email).await?;
+    let mut headers = std::collections::HashMap::new();
+    headers.insert("Authorization".to_string(), format!("Bearer {token}"));
+    headers.insert("Content-Type".to_string(), "application/json".to_string());
+    let (status, text) = http::request("POST", crate::core::cloud::SYNC_URL, &headers, Some(body)).await?;
+    if status == 401 {
+        return Err("cloud-auth".into());
+    }
+    if !(200..300).contains(&status) {
+        return Err(format!("Sincronização respondeu {status}"));
+    }
+    Ok(text)
+}
+
+#[tauri::command]
+pub async fn cloud_state_items(state: State<'_, AppState>, ids: Vec<String>, at: i64) -> R<Vec<crate::core::cloud::CloudItem>> {
+    Ok(crate::core::cloud::items_for(&state.core.db, &ids, at))
+}
+
+#[tauri::command]
+pub async fn cloud_state_apply(state: State<'_, AppState>, items: Vec<crate::core::cloud::CloudItem>) -> R<u32> {
+    let db = state.core.db.clone();
+    tauri::async_runtime::spawn_blocking(move || crate::core::cloud::apply(&db, &items)).await.map_err(|e| e.to_string())
+}
