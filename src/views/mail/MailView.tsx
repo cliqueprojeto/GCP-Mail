@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NeuroIcon } from '../../ui/NeuroIcon';
 import {
-  Archive, CheckSquare, SlidersHorizontal, MailCheck, ArrowDownUp, PanelBottom, PanelRight, Square, Columns2, Clock, FileText, Inbox, Layers, MailOpen, MailPlus, Paperclip, Search, Server, Star, Trash2, X, Mail,
+  Archive, CheckSquare, SlidersHorizontal, MailCheck, ArrowDownUp, PanelBottom, PanelRight, Square, Columns2, Clock, FileText, Inbox, Layers, MailOpen, MailPlus, Paperclip, Search, Server, Star, Trash2, X, Mail, FileDown, FileType2, Printer,
 } from 'lucide-react';
 import '../../i18n/mail';
 import { useT } from '../../i18n';
 import { useApp, type Mailbox } from '../../store/app';
 import { api } from '../../lib/api';
-import type { Draft, MessageQuery, MessageSummary } from '../../lib/types';
+import type { Draft, MessageFull, MessageQuery, MessageSummary } from '../../lib/types';
 import { Button, Empty, IconButton, Menu, Spinner } from '../../ui';
 import { LIcon } from '../../ui/LIcon';
 import { formatListDate } from '../../lib/format';
@@ -209,6 +209,16 @@ export function MailView() {
     } finally { setOlderBusy(false); }
   };
 
+  /** Imprime/exporta os e-mails selecionados num documento só (ordem cronológica). */
+  const exportSelected = async (kind: 'print' | 'pdf' | 'docx') => {
+    const sorted = [...checkedMsgs].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    const fulls = (await Promise.all(sorted.map((m) => api.message(m.id).catch(() => null)))).filter(Boolean) as MessageFull[];
+    if (!fulls.length) return;
+    const { runExport } = await import('../../lib/exportMail');
+    const title = fulls.length === 1 ? fulls[0].subject : t('exp.selectionTitle', { n: fulls.length });
+    await runExport(kind, fulls, { title });
+  };
+
   const searchServer = async () => {
     setServerBusy(true);
     try {
@@ -282,16 +292,24 @@ export function MailView() {
 
         {checked.size > 0 && (
           <div className="bulk-bar">
-            <button className="bulk-clear" onClick={() => setChecked(new Set())} aria-label="Limpar seleção"><X size={16} /></button>
-            <span className="grow">{t('mail.selected', { n: checked.size })}</span>
-            <IconButton size="sm" label={t('mail.archive')} icon={<Archive size={16} />} onClick={() => { void mailActions.archive(checkedMsgs); setChecked(new Set()); }} />
-            <IconButton size="sm" label={t('mail.delete')} icon={<Trash2 size={16} />} onClick={() => { void mailActions.trash(checkedMsgs); setChecked(new Set()); }} />
-            <IconButton size="sm" label={t('mail.markRead')} icon={<MailOpen size={16} />} onClick={() => void mailActions.read(checkedMsgs, true)} />
-            <IconButton size="sm" label={t('mail.star')} icon={<Star size={16} />} onClick={() => void mailActions.star(checkedMsgs, true)} />
-            <SnoozeButton msgs={checkedMsgs} size="sm" />
-            <TagButton msgs={checkedMsgs} size="sm" />
-            <IconButton size="sm" label={t('mail.toNeuro')} icon={<NeuroIcon size={16} />} onClick={() => mailActions.neuro(checkedMsgs)} />
-            <Menu align="right" width={230} trigger={(o) => <IconButton size="sm" label={t('mail.category')} icon={<Inbox size={16} />} onClick={o} />} items={CategoryMenuItems(checkedMsgs)} />
+            <button className="bulk-clear" onClick={() => setChecked(new Set())} aria-label={t('mail.clearSelection')} title={t('mail.clearSelection')}><X size={16} /></button>
+            <span className="bulk-count" title={t('mail.selected', { n: checked.size })}><b>{checked.size}</b><span className="bulk-count-label">{t('mail.selectedShort')}</span></span>
+            <div className="bulk-actions">
+              <IconButton size="sm" label={t('mail.archive')} icon={<Archive size={16} />} onClick={() => { void mailActions.archive(checkedMsgs); setChecked(new Set()); }} />
+              <IconButton size="sm" label={t('mail.delete')} icon={<Trash2 size={16} />} onClick={() => { void mailActions.trash(checkedMsgs); setChecked(new Set()); }} />
+              <IconButton size="sm" label={t('mail.markRead')} icon={<MailOpen size={16} />} onClick={() => void mailActions.read(checkedMsgs, true)} />
+              <IconButton size="sm" label={t('mail.star')} icon={<Star size={16} />} onClick={() => void mailActions.star(checkedMsgs, true)} />
+              <SnoozeButton msgs={checkedMsgs} size="sm" />
+              <TagButton msgs={checkedMsgs} size="sm" />
+              <IconButton size="sm" label={t('mail.toNeuro')} icon={<NeuroIcon size={16} />} onClick={() => mailActions.neuro(checkedMsgs)} />
+              <Menu align="right" width={230} trigger={(o) => <IconButton size="sm" label={t('mail.category')} icon={<Inbox size={16} />} onClick={o} />} items={CategoryMenuItems(checkedMsgs)} />
+              <Menu align="right" width={260} trigger={(o) => <IconButton size="sm" label={t('exp.selected')} icon={<FileDown size={16} />} onClick={o} />}
+                items={[
+                  { label: t('exp.print'), icon: <Printer size={15} />, onClick: () => void exportSelected('print') },
+                  { label: t('exp.pdf'), icon: <FileDown size={15} />, onClick: () => void exportSelected('pdf') },
+                  { label: t('exp.docx'), icon: <FileType2 size={15} />, onClick: () => void exportSelected('docx') },
+                ]} />
+            </div>
           </div>
         )}
         {!checked.size && items.length > 0 && (

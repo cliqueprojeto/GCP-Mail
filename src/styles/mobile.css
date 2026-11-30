@@ -67,6 +67,11 @@
   :root .mk-name { min-width: 0; font-size: 14px; }
   :root .mk-viewbar { flex-wrap: wrap; row-gap: 6px; }
 
+  /* Cartões (Configurações): título inteiro; botões do cabeçalho descem para a linha de baixo */
+  :root .card-head { flex-wrap: wrap; gap: 10px 12px; }
+  :root .card-head .card-titles { flex: 1 1 calc(100% - 60px); }
+  :root .card-head .card-actions { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; }
+
   /* Diálogos ocupam a largura útil e respeitam a altura da tela */
   :root .modal { width: calc(100vw - 20px) !important; max-width: calc(100vw - 20px) !important; max-height: calc(100dvh - 24px); }
 

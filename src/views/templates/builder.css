@@ -232,3 +232,25 @@ body.mk-resizing { cursor: col-resize; user-select: none; }
 @media (min-width: 1561px) { .mk-vb-hand { display: none; } }
 /* Simula no canvas o empilhamento de colunas que o e-mail faz no celular */
 .mk-canvas.is-stacked .mk-block-html .col { display: block !important; max-width: 100% !important; width: 100% !important; }
+
+/* Canvas no modo celular: tabelas compactas como no e-mail recebido no celular */
+.mk-canvas.is-stacked .gm-tcell { padding: 8px 5px !important; font-size: 12.5px !important; letter-spacing: 0 !important; }
+
+/* Celular: barra de visualização numa linha só e painéis com toque confortável */
+@media (max-width: 640px) {
+  .mk-viewbar { flex-wrap: nowrap !important; gap: 6px !important; padding: 6px 8px !important; overflow-x: auto; scrollbar-width: none; }
+  .mk-viewbar::-webkit-scrollbar { display: none; }
+  .mk-vb-device { flex: none; gap: 4px; }
+  .mk-vb-device > div small, .mk-vb-reset > div, .mk-vb-hand, .mk-vb-tip { display: none !important; }
+  .mk-vb-select { max-width: 132px; font-size: 13px; }
+  .mk-zoom-pill { flex: none; padding: 2px 4px; gap: 2px; }
+  .mk-zoom-mid { min-width: 0 !important; }
+  .mk-zoom-mid input[type=range], .mk-zoom-label > span { display: none; }
+  .mk-zoom-label b { font-size: 13px; min-width: 40px; text-align: center; display: inline-block; }
+  .mk-vb-reset { flex: none; display: flex; gap: 4px; }
+  .mk-vb-reset .btn { height: 32px; padding: 0 8px; }
+  .mk-vb-reset .btn + .btn span { display: none; }
+  .mk-tabs button { height: 44px; font-size: 14px; }
+  .mk-right .field, .mk-right .input { font-size: 14px; }
+  .mk-zoom { padding: 10px 4px 80px !important; }
+}

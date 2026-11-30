@@ -21,7 +21,7 @@
 .cat-tab.is-active { color: var(--accent-text); border-bottom-color: var(--accent); }
 .cat-tab.is-active svg { color: color-mix(in srgb, var(--cat) 55%, var(--text)); }
 .cat-count { font-size: 11px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; display: inline-grid; place-items: center; background: var(--accent-soft); color: var(--accent-soft-text); }
-.bulk-bar { display: flex; align-items: center; gap: 4px; padding: 6px 10px; margin: 8px 10px 0; background: var(--accent-soft); color: var(--accent-soft-text); border-radius: var(--radius-sm); font-weight: 600; font-size: 13px; }
+.bulk-bar { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 6px 8px; margin: 8px 10px 0; background: var(--accent-soft); color: var(--accent-soft-text); border-radius: var(--radius-sm); font-weight: 600; font-size: 13px; }
 .bulk-bar .icon-btn { color: var(--accent-soft-text); }
 .bulk-bar .icon-btn:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .bulk-clear { border: 0; background: none; color: inherit; cursor: pointer; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; }
@@ -293,3 +293,15 @@ button.attachments-head:hover { color: var(--text); }
 }
 .thread-item-head > .thread-item-meta { min-width: min(180px, 100%); flex: 1 1 180px; }
 .load-more.load-older { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 12px 24px; font-size: 12.5px; }
+
+/* Barra de selecionados: contador compacto e ações numa faixa (rola para o lado em telas estreitas) */
+.bulk-count { flex: none; display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.bulk-count b { display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 7px; border-radius: 99px; background: var(--accent); color: var(--accent-fg); font-size: 12.5px; }
+.bulk-actions { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.bulk-actions::-webkit-scrollbar { display: none; }
+.bulk-actions > * { flex: none; }
+@media (max-width: 640px) {
+  .bulk-bar { position: sticky; top: 0; z-index: 3; margin: 6px 8px 0; box-shadow: var(--shadow-sm); }
+  .bulk-count-label { display: none; }
+  .bulk-actions { justify-content: flex-start; mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent); padding-right: 18px; }
+}
