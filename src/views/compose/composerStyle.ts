@@ -45,7 +45,30 @@ export function styleVars(s: ComposerStyle): React.CSSProperties {
     ['--cmp-font' as string]: stack ?? 'inherit',
     ['--cmp-size' as string]: `${s.fontSize}px`,
     ['--cmp-lh' as string]: String(s.lineHeight),
+    ['--cmp-color' as string]: readableColor(s.color) ?? 'var(--text)',
   };
+}
+
+// ---- cor do texto: a escolhida, desde que fique legível no fundo do tema atual (num tema escuro, um texto
+// escuro sumiria; aí o editor usa a cor do tema, e o e-mail enviado continua com a cor escolhida)
+const lum = (rgb: number[]) => {
+  const [r, g, b] = rgb.map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+function parseColor(c: string): number[] | null {
+  const hex = c.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (hex) { const h = hex[1].length === 3 ? hex[1].split('').map((x) => x + x).join('') : hex[1]; return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); }
+  const m = c.match(/rgba?\(([^)]+)\)/i);
+  return m ? m[1].split(',').slice(0, 3).map((x) => parseFloat(x)) : null;
+}
+function readableColor(color: string): string | null {
+  if (typeof document === 'undefined') return color;
+  const fg = parseColor(color);
+  const surface = getComputedStyle(document.body).getPropertyValue('--surface').trim() || getComputedStyle(document.body).backgroundColor;
+  const bg = parseColor(surface);
+  if (!fg || !bg) return color;
+  const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+  return (a + 0.05) / (b + 0.05) >= 3 ? color : null;
 }
 
 /** Estilo padrão atual, atualizado quando muda nas Configurações. Carrega a fonte da web escolhida. */

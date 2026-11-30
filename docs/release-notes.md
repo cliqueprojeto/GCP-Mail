@@ -9,7 +9,7 @@
 - **Erros de sincronização explicados no seu idioma:** em vez de “dns”, aparece um aviso com o motivo (ex.: “Sem conexão com o servidor”), o que fazer e o botão **Tentar de novo**, em telas grandes e pequenas.
 
 ### Editor de e-mail
-- **Corrigido:** a fonte, o tamanho e a entrelinha padrão escolhidos em **Configurações → Aparência** agora valem no editor (fontes da web incluídas), e a barra mostra a fonte e o tamanho padrão. A escolha é salva automaticamente.
+- **Corrigido:** tudo o que é escolhido em **Configurações → Aparência → Fonte padrão dos e-mails** — fonte (inclusive as da web), tamanho, entrelinha e cor — agora vale como padrão no editor e no e-mail enviado. A barra do editor mostra a fonte e o tamanho padrão, e a escolha é salva automaticamente. Em temas escuros, se a cor escolhida ficaria ilegível na tela, o editor usa a cor do tema (o e-mail enviado sai com a cor escolhida).
 
 ### Android
 - **Marcar como lida / não lida no mesmo botão** da barra de seleção (e favoritar/desfavoritar também).
