@@ -1,5 +1,9 @@
 # Notas de versão do GCP-Mail
 
+## 1.1.9 — Leitor sem piscar
+
+- **Corrigido:** em certas larguras de janela, o corpo do e-mail aberto ficava piscando — uma barra de rolagem aparecia e sumia sem parar, mudando a quebra do texto. O quadro do e-mail agora cresce até caber todo o conteúdo, sem rolagem interna, e ignora variações mínimas de altura.
+
 ## 1.1.8 — Android afinado, gestos e tarefas mais completas
 
 ### Android

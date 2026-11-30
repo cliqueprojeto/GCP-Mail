@@ -57,7 +57,7 @@ export function MessageBody({ html, text, fromEmail, accountId }: { html?: strin
     const clean = DOMPurify.sanitize(raw, { WHOLE_DOCUMENT: true, ADD_TAGS: ['style'], FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'input', 'button'], ADD_ATTR: ['target'] });
     DOMPurify.removeAllHooks();
     const base = `<base target="_blank"><meta name="color-scheme" content="light"><style>
-      html{height:auto}html,body{margin:0;padding:0;background:#ffffff;color:#1d1b26;font:14.5px/1.6 Inter,'Segoe UI',system-ui,-apple-system,Roboto,sans-serif;word-wrap:break-word;overflow-wrap:anywhere}
+      html{height:auto}html,body{overflow:hidden;margin:0;padding:0;background:#ffffff;color:#1d1b26;font:14.5px/1.6 Inter,'Segoe UI',system-ui,-apple-system,Roboto,sans-serif;word-wrap:break-word;overflow-wrap:anywhere}
       body{padding:20px 22px}
       img{max-width:100%;height:auto}
       table{max-width:100%}
@@ -74,7 +74,9 @@ export function MessageBody({ html, text, fromEmail, accountId }: { html?: strin
     const fit = () => {
       const d = el.contentDocument;
       if (!d?.body) return;
-      setHeight(Math.max(60, Math.ceil(d.body.getBoundingClientRect().height) + 2));
+      // altura do conteúdo (sem rolagem interna); variações de até 2px são ignoradas para não entrar em ciclo
+      const h = Math.max(60, Math.ceil(d.body.getBoundingClientRect().height) + 2);
+      setHeight((cur) => (Math.abs(cur - h) <= 2 ? cur : h));
       d.querySelectorAll('a[href]').forEach((a) => {
         (a as HTMLAnchorElement).onclick = (e) => {
           e.preventDefault();
@@ -116,7 +118,7 @@ export function MessageBody({ html, text, fromEmail, accountId }: { html?: strin
           <Button size="sm" variant="ghost" onClick={() => { patch({ remoteImages: 'always' }); setAllow(true); }}>{t('mail.alwaysShow')}</Button>
         </div>
       )}
-      <iframe ref={frame} title={`mail-${fromEmail}`} className="msg-frame" sandbox="allow-same-origin allow-popups" srcDoc={doc} style={{ height }} />
+      <iframe ref={frame} title={`mail-${fromEmail}`} className="msg-frame" sandbox="allow-same-origin allow-popups" scrolling="no" srcDoc={doc} style={{ height }} />
     </div>
   );
 }
