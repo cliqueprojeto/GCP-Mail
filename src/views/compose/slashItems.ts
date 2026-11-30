@@ -1,6 +1,7 @@
 import type { Editor, Range } from '@tiptap/core';
 import type { SlashItem } from './extensions';
 import { useApp } from '../../store/app';
+import type { EmailTemplate } from '../../lib/types';
 import { locales } from '../../i18n';
 
 /** Ações que precisam de interface (diálogos, IA) são entregues ao Composer. */
@@ -72,4 +73,16 @@ export function buildSlashItems(onAction: (a: SlashAction, editor: Editor) => vo
   ];
 }
 
-export const SLASH_GROUPS = ['basic', 'lists', 'blocks', 'media', 'media2', 'interactive', 'insert', 'ai'];
+export function templateSlashItems(templates: EmailTemplate[], insert: (editor: Editor, tpl: EmailTemplate, range: Range) => void): SlashItem[] {
+  return templates.map((tpl) => ({
+    id: `template:${tpl.id}`,
+    group: 'savedTemplates',
+    icon: tpl.icon || (tpl.kind === 'campaign' ? 'layout-template' : 'mail'),
+    aliases: 'modelo template plantilla',
+    label: tpl.name,
+    description: tpl.description,
+    run: (editor, range) => insert(editor, tpl, range),
+  }));
+}
+
+export const SLASH_GROUPS = ['savedTemplates', 'basic', 'lists', 'blocks', 'media', 'media2', 'interactive', 'insert', 'ai'];

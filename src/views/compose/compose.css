@@ -500,3 +500,6 @@
   .cmp-foot > .btn, .cmp-send > .btn { min-height: 40px; }
 }
 @media (pointer: coarse) { .cmp-writing-suggestion { pointer-events: auto; } }
+
+.cmp-design-overlay { position: fixed; inset: 0; z-index: 400; display: flex; background: var(--bg); }
+.cmp-design-overlay > * { flex: 1; min-width: 0; }

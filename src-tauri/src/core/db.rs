@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS bodies(id TEXT PRIMARY KEY, raw BLOB NOT NULL);
 CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(id UNINDEXED, subject, sender, recipients, snippet, body, tokenize='unicode61 remove_diacritics 2');
 CREATE TABLE IF NOT EXISTS docs(collection TEXT NOT NULL, id TEXT NOT NULL, json TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(collection, id));
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS deleted_templates(id TEXT PRIMARY KEY, deleted_at INTEGER NOT NULL);
 "#;
 
 /// Adiado no Gmail (a data de volta não é exposta pelo IMAP).
@@ -160,7 +161,17 @@ impl Db {
         Ok(doc.clone())
     }
     pub fn doc_delete(&self, collection: &str, id: &str) -> Result<(), String> {
-        self.with(|c| c.execute("DELETE FROM docs WHERE collection=? AND id=?", [collection, id]).map(|_| ()))
+        self.with(|c| {
+            let tx = c.unchecked_transaction()?;
+            let removed = tx.execute("DELETE FROM docs WHERE collection=? AND id=?", [collection, id])?;
+            if removed > 0 && collection == "templates" {
+                tx.execute(
+                    "INSERT INTO deleted_templates(id,deleted_at) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET deleted_at=excluded.deleted_at",
+                    params![id, now_ms()],
+                )?;
+            }
+            tx.commit()
+        })
     }
     pub fn all_docs(&self) -> Result<Vec<(String, Value)>, String> {
         self.with(|c| {
@@ -462,7 +473,17 @@ impl Db {
         }
         if let Some(t) = &q.thread_id {
             // Conversa completa: todas as pastas, sem filtros de adiamento/arquivo.
-            w.push("m.thread_id = ?".into());
+            w.push("(m.account_id, m.thread_id) IN (
+                WITH RECURSIVE related(account_id, thread_id) AS (
+                    SELECT account_id, thread_id FROM messages WHERE thread_id=?
+                    UNION
+                    SELECT copy.account_id, copy.thread_id FROM related r
+                      JOIN messages seed ON seed.account_id=r.account_id AND seed.thread_id=r.thread_id
+                      JOIN messages copy ON copy.account_id=seed.account_id AND copy.message_id=seed.message_id
+                    WHERE seed.message_id<>'' AND copy.thread_id<>seed.thread_id
+                )
+                SELECT account_id,thread_id FROM related
+            )".into());
             p.push(V::Text(t.clone()));
             return (w.join(" AND "), p);
         }
@@ -696,7 +717,7 @@ impl Db {
                 }
             }
             for uid in snoozed {
-                c.execute("UPDATE messages SET snoozed_until=?, resurfaced_at=NULL, bump_ts=NULL WHERE account_id=? AND folder=? AND uid=?", params![GMAIL_SNOOZE, account_id, all_path, uid])?;
+                c.execute("UPDATE messages SET snoozed_until=?, resurfaced_at=NULL, bump_ts=NULL WHERE account_id=? AND folder=? AND uid=? AND archived=0", params![GMAIL_SNOOZE, account_id, all_path, uid])?;
             }
             Ok(woke)
         })
@@ -825,6 +846,29 @@ mod tests {
         let th = db.query(&MessageQuery { thread_id: Some("t".into()), ..Default::default() }).unwrap();
         assert_eq!(th.len(), 3, "conversa ignora pasta/adiamento");
         assert_eq!(th[0].id, "3", "ordem cronológica");
+    }
+
+    #[test]
+    fn thread_query_follows_folder_copies_without_crossing_accounts() {
+        let db = Db::memory();
+        for (id, account, thread, mid) in [
+            ("incoming", "a1", "root", "first@example.invalid"),
+            ("incoming-copy", "a1", "second-root", "first@example.invalid"),
+            ("sent", "a1", "second-root", "reply@example.invalid"),
+            ("sent-copy", "a1", "third-root", "reply@example.invalid"),
+            ("follow-up", "a1", "third-root", "follow-up@example.invalid"),
+            ("other-account", "a2", "foreign-root", "first@example.invalid"),
+        ] {
+            let mut message = msg(id, "INBOX", "Mesmo assunto", "x@example.invalid", "2026-11-23T18:17:00Z");
+            message.account_id = account.into();
+            message.thread_id = thread.into();
+            message.message_id = Some(mid.into());
+            db.insert_message(&message, "", None).unwrap();
+        }
+        let related = db.query(&MessageQuery { thread_id: Some("root".into()), ..Default::default() }).unwrap();
+        assert_eq!(related.len(), 5, "as cópias continuam nas pastas para as ações da conversa");
+        assert!(related.iter().any(|message| message.id == "follow-up"));
+        assert!(related.iter().all(|message| message.account_id == "a1"));
     }
 
     #[test]

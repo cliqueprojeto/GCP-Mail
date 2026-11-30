@@ -1,6 +1,7 @@
 // Backup na nuvem pelo Google Drive: cópias na pasta "GCP-Mail Backups" da conta Google conectada.
 // Escopo drive.file: o app só vê os arquivos que ele mesmo criou. Restaurar em outro computador
 // (ou depois de formatar) traz contas, contatos, modelos, Neuro Mails, campanhas e configurações.
+import { saveBackupPreferences } from './backupPreferences';
 import { api } from './api';
 
 const DRIVE = 'https://www.googleapis.com/drive/v3';
@@ -13,6 +14,7 @@ export type DriveAuto = 'off' | 'daily' | 'weekly';
 export interface DriveBackupSettings {
   id: 'driveBackup';
   email?: string;
+  mirrors?: string[];
   auto: DriveAuto;
   keep: number;
   folderId?: string;
@@ -56,7 +58,6 @@ export async function ensureFolder(s: DriveBackupSettings): Promise<string> {
   const q = encodeURIComponent(`name = '${FOLDER_NAME}' and mimeType = '${FOLDER_MIME}' and trashed = false`);
   const found = await gfetch(email, 'GET', `${DRIVE}/files?q=${q}&fields=files(id)&spaces=drive`);
   const id: string = found?.files?.[0]?.id ?? (await gfetch(email, 'POST', `${DRIVE}/files?fields=id`, { name: FOLDER_NAME, mimeType: FOLDER_MIME })).id;
-  await saveDriveSettings({ ...s, folderId: id });
   return id;
 }
 
@@ -75,28 +76,51 @@ const backupName = () => {
 };
 
 /** Envia um backup agora. `password`: senha digitada; null = usa a do cofre (se ativada) ou nenhuma. */
+let running = false;
 export async function backupNow(password: string | null = null): Promise<DriveFile> {
+  if (running) throw new Error('drive-backup-running');
+  running = true;
+  try { return await uploadBackups(password); }
+  finally { running = false; }
+}
+
+async function uploadBackups(password: string | null): Promise<DriveFile> {
   let s = await loadDriveSettings();
   if (!s.email) throw new Error('drive-no-account');
-  const folder = await ensureFolder(s);
-  s = await loadDriveSettings();
-  const pw = password ?? (s.usePassword ? '@vault' : null);
-  try {
-    const raw = await api.driveBackupUpload(s.email!, folder, backupName(), pw);
-    const file = JSON.parse(raw) as DriveFile;
-    await saveDriveSettings({ ...s, lastAt: Date.now(), lastError: undefined });
-    await prune(s).catch(() => {});
-    return file;
-  } catch (e) {
-    await saveDriveSettings({ ...s, lastTryAt: Date.now(), lastError: String(e instanceof Error ? e.message : e) });
-    throw e;
+  const primary = s.email;
+  const destinations = [...new Set([primary, ...(s.mirrors ?? [])])];
+  const pw = (password || null) ?? (s.usePassword ? '@vault' : null);
+  // Outras contas recebem sempre cópias protegidas.
+  if (destinations.length > 1 && !pw) throw new Error('drive-mirror-password');
+  await saveBackupPreferences();
+  const name = backupName();
+  const failures: string[] = [];
+  let primaryFile: DriveFile | undefined;
+  for (const email of destinations) {
+    try {
+      const target = { ...s, email, folderId: email === primary ? s.folderId : undefined };
+      const folderId = await ensureFolder(target);
+      const raw = await api.driveBackupUpload(email, folderId, name, pw);
+      if (email === primary) primaryFile = JSON.parse(raw) as DriveFile;
+      await prune({ ...target, folderId }).catch(() => {});
+    } catch (e) {
+      failures.push(`${email}: ${String(e instanceof Error ? e.message : e)}`);
+    }
   }
+  s = await loadDriveSettings();
+  if (failures.length || !primaryFile) {
+    const message = failures.join(' · ') || 'drive-backup-failed';
+    await saveDriveSettings({ ...s, lastTryAt: Date.now(), lastError: message });
+    throw new Error(message);
+  }
+  await saveDriveSettings({ ...s, lastAt: Date.now(), lastError: undefined });
+  return primaryFile;
 }
 
 /** Mantém só as N cópias mais recentes. */
 async function prune(s: DriveBackupSettings) {
   const keep = Math.max(1, s.keep || 10);
-  const files = await listBackups(s);
+  const files = (await listBackups(s)).filter((file) => file.appProperties?.app === 'GCP-Mail');
   for (const f of files.slice(keep)) await gfetch(s.email!, 'DELETE', `${DRIVE}/files/${f.id}`).catch(() => {});
 }
 

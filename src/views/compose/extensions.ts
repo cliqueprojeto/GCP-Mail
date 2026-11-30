@@ -124,7 +124,7 @@ export const Meeting = atom('meeting', { data: 'data-meeting' }, 'data-meeting-b
   dom.append(host, removeButton(editor, getPos, tr('editor.removeBlock')));
 }, 'ed-atom-paper');
 
-export const RawHtml = atom('rawHtml', { html: 'data-raw-html' }, 'data-raw-block', (dom, a, editor, getPos) => {
+export const RawHtml = atom('rawHtml', { html: 'data-raw-html', design: 'data-raw-design', templateName: 'data-raw-template-name' }, 'data-raw-block', (dom, a, editor, getPos) => {
   const host = document.createElement('div');
   const styles = (a.html.match(/<style[^>]*>[\s\S]*?<\/style>/gi) ?? []).join('');
   const body = a.html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? a.html;
@@ -144,7 +144,19 @@ export const RawHtml = atom('rawHtml', { html: 'data-raw-html' }, 'data-raw-bloc
     const node = editor.state.doc.nodeAt(pos);
     if (node) editor.chain().focus().insertContentAt({ from: pos, to: pos + node.nodeSize }, sanitize(body)).run();
   });
-  bar.append(label, edit);
+  bar.append(label);
+  if (a.design) {
+    const design = document.createElement('button');
+    design.type = 'button';
+    design.className = 'ed-raw-edit';
+    design.textContent = tr('tpl.editDesign');
+    design.addEventListener('mousedown', (event) => event.preventDefault());
+    design.addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('gcp-edit-template-design', { detail: { editor, getPos, design: a.design, name: a.templateName } }));
+    });
+    bar.append(design);
+  }
+  bar.append(edit);
   dom.append(bar, host, removeButton(editor, getPos, tr('editor.removeBlock')));
 }, 'ed-atom-paper ed-raw');
 
@@ -255,6 +267,8 @@ export interface SlashItem {
   group: string;
   icon: string; // nome lucide
   aliases: string;
+  label?: string;
+  description?: string;
   run: (editor: Editor, range: Range) => void;
 }
 
@@ -274,7 +288,10 @@ export function filterSlash(query: string): SlashItem[] {
   const q = norm(query.trim());
   const all = slashSource();
   if (!q) return all;
-  return all.filter((it) => norm(`${tr(`slash.${it.id}`)} ${tr(`slash.${it.id}.d`)} ${it.aliases}`).includes(q));
+  const matches = all.filter((it) => norm(`${it.label ?? tr(`slash.${it.id}`)} ${it.description ?? tr(`slash.${it.id}.d`)} ${it.aliases}`).includes(q));
+  const exact = matches.findIndex((it) => it.label && norm(it.label.trim()) === q);
+  if (exact > 0) matches.unshift(...matches.splice(exact, 1));
+  return matches;
 }
 
 function renderer<T>(store: ReturnType<typeof createMenuStore<T>>) {
@@ -297,7 +314,7 @@ export const SlashCommand = Extension.create({
       editor: this.editor,
       char: '/',
       pluginKey: new PluginKey('slash'),
-      allowSpaces: false,
+      allowSpaces: true,
       items: ({ query }) => filterSlash(query),
       command: ({ editor, range, props }) => { (props as unknown as SlashItem).run(editor, range); },
       render: renderer<SlashItem>(slashStore),

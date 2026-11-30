@@ -230,7 +230,10 @@ export async function mockInvoke<T>(cmd: string, args: Record<string, any> = {})
     }
     case 'message_move': {
       const map: Record<string, string> = { trash: 'Trash', spam: 'Spam', inbox: 'INBOX', archive: 'Archive' };
-      for (const m of messages) if (args.ids.includes(m.id)) m.folder = map[args.target] ?? args.target;
+      for (const m of messages) if (args.ids.includes(m.id)) {
+        m.folder = map[args.target] ?? args.target;
+        if (args.target === 'archive') m.snoozedUntil = null;
+      }
       return r(undefined);
     }
     case 'message_update_local': {

@@ -344,6 +344,7 @@ export interface Draft extends Doc {
   bcc?: string;
   subject: string;
   html: string;
+  attachments?: (OutgoingAttachment & { id: string; size: number })[];
   mode: 'new' | 'reply' | 'replyAll' | 'forward';
   sourceId?: string;
   updatedAt: string;
@@ -352,7 +353,9 @@ export interface Draft extends Doc {
 export interface EmailTemplate extends Doc {
   name: string;
   kind: 'email' | 'campaign';
+  subject?: string;
   html: string; // HTML pronto para e-mail
+  editorHtml?: string; // conteúdo editável para modelos criados no Composer
   design?: unknown; // estrutura do construtor de blocos (kind = campaign)
   thumbnail?: string;
   category?: string;

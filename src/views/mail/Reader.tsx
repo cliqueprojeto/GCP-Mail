@@ -1,3 +1,4 @@
+import { distinctThreadMessages } from './threadMessages';
 import { useEffect, useState, useRef } from 'react';
 import { ChevronsDownUp, ChevronsUpDown, FileDown, FileType2, MoreVertical, Printer, UserPlus } from 'lucide-react';
 import { runExport } from '../../lib/exportMail';
@@ -272,12 +273,16 @@ export function Reader({ onBack }: { onBack: () => void }) {
         let list: MessageSummary[] = [m];
         if (s.settings.groupThreads) {
           const tl = await api.query({ threadId: m.threadId, accountIds: [m.accountId], limit: 100 }).catch(() => []);
-          if (tl.length) list = tl;
+          if (tl.length) {
+            list = tl.some((copy) => copy.id === m.id) ? tl
+              : [...tl, m].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+          }
         }
         if (!alive) return;
         setThread(list);
-        const lastUnread = list.filter((x) => !x.seen).map((x) => x.id);
-        setOpen(Object.fromEntries([...lastUnread, list[list.length - 1].id, id].map((x) => [x, true])));
+        const visible = distinctThreadMessages(list, id);
+        const lastUnread = visible.filter((x) => !x.seen).map((x) => x.id);
+        setOpen(Object.fromEntries([...lastUnread, visible[visible.length - 1].id, id].map((x) => [x, true])));
         const unseen = list.filter((x) => !x.seen).map((x) => x.id);
         if (unseen.length) setTimeout(() => { void api.setFlags(unseen, { seen: true }).then(() => useApp.getState().refresh()); }, 700);
       } catch (e) { if (alive) setError(String(e)); }
@@ -297,7 +302,8 @@ export function Reader({ onBack }: { onBack: () => void }) {
     s.openComposer({ mode, source: full });
   };
   const kind = mailKind(head);
-  const msgs = thread.length ? thread : [head];
+  const allCopies = thread.length ? thread : [head];
+  const msgs = distinctThreadMessages(allCopies, head.id);
   const inArchive = head.archived || /archive|arquivo|all mail|todos/i.test(head.folder);
   const byNewest = [...msgs].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map((x) => x.id);
   const ageOf = (m: MessageSummary) => Math.max(0, byNewest.indexOf(m.id));
@@ -308,8 +314,8 @@ export function Reader({ onBack }: { onBack: () => void }) {
   };
   const starThread = () => {
     const on = !threadStarred;
-    void mailActions.star(msgs, on);
-    setThread(msgs.map((x) => ({ ...x, flagged: on })));
+    void mailActions.star(allCopies, on);
+    setThread(allCopies.map((x) => ({ ...x, flagged: on })));
     setHead({ ...head, flagged: on });
   };
 

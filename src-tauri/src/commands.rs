@@ -1,7 +1,9 @@
 //! Comandos expostos à interface (nomes iguais aos de src/lib/api.ts).
 use base64::Engine;
 use serde_json::Value;
+use std::io::Write;
 use tauri::{AppHandle, Manager, State};
+use tauri_plugin_fs::{FilePath, FsExt, OpenOptions};
 
 use crate::core::types::*;
 use crate::core::{ai, backup, http, providers};
@@ -306,19 +308,26 @@ pub async fn http_request(state: State<'_, AppState>, method: String, url: Strin
 }
 
 #[tauri::command]
-pub async fn backup_export(state: State<'_, AppState>, path: String, password: Option<String>) -> R<()> {
+pub async fn backup_export(app: AppHandle, state: State<'_, AppState>, path: FilePath, password: Option<String>) -> R<()> {
     let core = state.core.clone();
     blocking(move || {
-    backup::export(&core.db, &core.secrets, &path, password.as_deref().filter(|p| !p.is_empty()))
+        let data = backup::export(&core.db, &core.secrets, password.as_deref().filter(|p| !p.is_empty()))?;
+        let mut opts = OpenOptions::new();
+        opts.write(true).create(true).truncate(true);
+        app.fs().open(path, opts).and_then(|mut file| file.write_all(&data))
+            .map_err(|e| format!("Não foi possível gravar o backup: {e}"))
     })
     .await
 }
 
 #[tauri::command]
-pub async fn backup_import(state: State<'_, AppState>, path: String, password: Option<String>) -> R<()> {
+pub async fn backup_import(app: AppHandle, state: State<'_, AppState>, path: FilePath, password: Option<String>) -> R<()> {
     let core = state.core.clone();
     blocking(move || {
-    backup::import(&core.db, &core.secrets, &path, password.as_deref().filter(|p| !p.is_empty()))
+        let data = app.fs().read(path).map_err(|e| format!("Não foi possível ler o backup: {e}"))?;
+        backup::import(&core.db, &core.secrets, data, password.as_deref().filter(|p| !p.is_empty()))?;
+        load_oauth_clients(&core.db);
+        Ok(())
     })
     .await
 }
@@ -557,7 +566,9 @@ pub async fn oauth_fetch(state: State<'_, AppState>, provider: String, email: St
 pub async fn drive_backup_upload(state: State<'_, AppState>, email: String, folder_id: String, name: String, password: Option<String>) -> R<String> {
     let core = state.core.clone();
     // "@vault": backup automático usa a senha guardada no cofre do sistema (a interface nunca a lê de volta)
-    let password = if password.as_deref() == Some("@vault") { core.secrets.get("drive:backup-password") } else { password };
+    let password = if password.as_deref() == Some("@vault") {
+        Some(core.secrets.get("drive:backup-password").filter(|p| !p.is_empty()).ok_or("Senha do backup indisponível no cofre")?)
+    } else { password };
     crate::core::drive::upload(&core.db, &core.secrets, &email, &folder_id, &name, password.as_deref().filter(|p| !p.is_empty())).await
 }
 
@@ -565,7 +576,9 @@ pub async fn drive_backup_upload(state: State<'_, AppState>, email: String, fold
 #[tauri::command]
 pub async fn drive_backup_restore(state: State<'_, AppState>, email: String, file_id: String, password: Option<String>) -> R<()> {
     let core = state.core.clone();
-    crate::core::drive::restore(&core.db, &core.secrets, &email, &file_id, password.as_deref().filter(|p| !p.is_empty())).await
+    crate::core::drive::restore(&core.db, &core.secrets, &email, &file_id, password.as_deref().filter(|p| !p.is_empty())).await?;
+    load_oauth_clients(&core.db);
+    Ok(())
 }
 
 /// Reaplica categorias e regras aos e-mails já existentes.

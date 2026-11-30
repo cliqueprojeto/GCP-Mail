@@ -1,3 +1,4 @@
+import { distinctThreadMessages, groupConversationCopies } from './threadMessages';
 import { memo } from 'react';
 import { Archive, CalendarPlus, Clock, Forward, ListChecks, MailOpen, Mail, MessagesSquare, Paperclip, Reply, ReplyAll, ShieldAlert, Star, Trash2, Users } from 'lucide-react';
 import { useContextMenu, type ContextItem } from '../../ui/ContextMenu';
@@ -20,28 +21,24 @@ import { mailActions } from './actions';
 export interface ListItem {
   head: MessageSummary; // mensagem mais recente
   members: MessageSummary[];
+  unique: MessageSummary[];
   unread: boolean;
   flagged: boolean;
   participants: string[];
 }
 
 export function groupThreads(list: MessageSummary[], enabled: boolean, myEmails: Set<string>): ListItem[] {
-  if (!enabled) return list.map((m) => ({ head: m, members: [m], unread: !m.seen, flagged: m.flagged, participants: [m.from.name || m.from.email] }));
-  const map = new Map<string, MessageSummary[]>();
-  for (const m of list) {
-    const k = `${m.accountId}|${m.threadId}`;
-    const arr = map.get(k);
-    if (arr) arr.push(m); else map.set(k, [m]);
-  }
+  if (!enabled) return list.map((m) => ({ head: m, members: [m], unique: [m], unread: !m.seen, flagged: m.flagged, participants: [m.from.name || m.from.email] }));
   const items: ListItem[] = [];
-  for (const members of map.values()) {
+  for (const members of groupConversationCopies(list)) {
     members.sort((a, b) => sortDate(b).localeCompare(sortDate(a)));
+    const unique = distinctThreadMessages(members);
     const names: string[] = [];
-    for (const m of [...members].reverse()) {
+    for (const m of [...unique].reverse()) {
       const n = myEmails.has(m.from.email.toLowerCase()) ? '__me__' : (m.from.name || m.from.email).split(' ')[0];
       if (!names.includes(n)) names.push(n);
     }
-    items.push({ head: members[0], members, unread: members.some((m) => !m.seen), flagged: members.some((m) => m.flagged), participants: names });
+    items.push({ head: unique[0], members, unique, unread: members.some((m) => !m.seen), flagged: members.some((m) => m.flagged), participants: names });
   }
   return items.sort((a, b) => sortDate(b.head).localeCompare(sortDate(a.head)));
 }
@@ -57,7 +54,7 @@ const Row = memo(function Row({ item, active, checked, onOpen, onCheck, showAcco
   const people = item.participants.map((p) => (p === '__me__' ? t('mail.me') : p)).join(', ');
   const msgTags = m.tags.map((id) => tags.find((x) => x.id === id)).filter(Boolean);
   return (
-    <div className={`mrow ${item.members.length > 1 ? 'is-thread' : ''} ${active ? 'is-active' : ''} ${item.unread ? 'is-unread' : ''} ${checked ? 'is-checked' : ''}`} onClick={onOpen} onContextMenu={onContext} role="option" aria-selected={active} tabIndex={-1}>
+    <div className={`mrow ${item.unique.length > 1 ? 'is-thread' : ''} ${active ? 'is-active' : ''} ${item.unread ? 'is-unread' : ''} ${checked ? 'is-checked' : ''}`} onClick={onOpen} onContextMenu={onContext} role="option" aria-selected={active} tabIndex={-1}>
       <div className="mrow-lead" onClick={(e) => { e.stopPropagation(); onCheck(!checked, e.shiftKey); }}>
         <span className="mrow-avatar"><Avatar name={m.from.name} email={m.from.email} size={38} /></span>
         <span className="mrow-check"><input type="checkbox" checked={checked} readOnly aria-label="Selecionar" /></span>
@@ -67,9 +64,9 @@ const Row = memo(function Row({ item, active, checked, onOpen, onCheck, showAcco
         <div className="mrow-top">
           {item.unread && <span className="unread-icon" title={t('mail.unread')} aria-label={t('mail.unread')}><Mail size={12} strokeWidth={2.4} /></span>}
           <span className="mrow-from ellipsis">{people || m.from.email}</span>
-          {item.members.length > 1 && (() => {
-            const unread = item.members.filter((x) => !x.seen).length;
-            return <span className={`mrow-count ${unread ? 'has-new' : ''}`} title={t('mail.inThread', { n: item.members.length })}><MessagesSquare size={12} strokeWidth={2.4} />{item.members.length}{unread > 0 && unread < item.members.length ? <em>· {unread}</em> : null}</span>;
+          {item.unique.length > 1 && (() => {
+            const unread = item.unique.filter((x) => !x.seen).length;
+            return <span className={`mrow-count ${unread ? 'has-new' : ''}`} title={t('mail.inThread', { n: item.unique.length })}><MessagesSquare size={12} strokeWidth={2.4} />{item.unique.length}{unread > 0 && unread < item.unique.length ? <em>· {unread}</em> : null}</span>;
           })()}
           {acc && <span className="mrow-acc" title={acc.email}><ProviderIcon id={acc.provider} size={14} /></span>}
           {m.resurfacedAt

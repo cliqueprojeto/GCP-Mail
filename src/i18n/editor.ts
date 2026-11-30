@@ -5,6 +5,7 @@ registerBundle(defineBundle({
   'editor.sendArchive': ['Enviar e arquivar', 'Send and archive', 'Enviar y archivar'],
   'editor.sendDefault': ['Padrão: enviar', 'Default: send', 'Predeterminado: enviar'],
   'editor.archiveDefault': ['Padrão: enviar e arquivar', 'Default: send and archive', 'Predeterminado: enviar y archivar'],
+  'slash.g.savedTemplates': ['Modelos salvos', 'Saved templates', 'Plantillas guardadas'],
   // Janela
   'editor.mode.new': ['Nova mensagem', 'New message', 'Nuevo mensaje'],
   'editor.mode.reply': ['Responder', 'Reply', 'Responder'],
@@ -483,6 +484,8 @@ registerBundle(defineBundle({
   'emb.open': ['Abrir', 'Open', 'Abrir'],
   'ib.dialogTitle': ['Ícones e emojis', 'Icons & emojis', 'Iconos y emojis'],
   'tpl.save': ['Salvar como modelo', 'Save as template', 'Guardar como plantilla'],
+  'tpl.editDesign': ['Editar layout', 'Edit layout', 'Editar diseño'],
+  'tpl.useDesign': ['Aplicar ao e-mail', 'Apply to email', 'Aplicar al correo'],
   'tpl.saveTitle': ['Salvar e-mail como modelo', 'Save email as template', 'Guardar correo como plantilla'],
   'tpl.saveSub': ['Fica em Modelos para usar depois em e-mails e campanhas.', 'Kept in Templates for later use in emails and campaigns.', 'Queda en Plantillas para usar después.'],
   'tpl.description': ['Descrição', 'Description', 'Descripción'],

@@ -12,10 +12,6 @@ const UPLOAD: &str = "https://www.googleapis.com/upload/drive/v3/files?uploadTyp
 const FILES: &str = "https://www.googleapis.com/drive/v3/files";
 const MAX_DOWNLOAD: usize = 2 * 1024 * 1024 * 1024;
 
-fn tmp_path(tag: &str) -> std::path::PathBuf {
-    std::env::temp_dir().join(format!("gcp-mail-{tag}-{}.gcpbackup", uuid::Uuid::new_v4().simple()))
-}
-
 fn drive_error(status: u16, body: &str) -> String {
     if status == 401 || status == 403 {
         if body.contains("insufficient") || body.contains("ACCESS_TOKEN_SCOPE_INSUFFICIENT") || body.contains("PERMISSION_DENIED") {
@@ -39,12 +35,7 @@ pub fn multipart_body(boundary: &str, metadata: &serde_json::Value, data: &[u8])
 /// Retorna o JSON do arquivo criado ({id, name, size, createdTime}).
 pub async fn upload(db: &Db, secrets: &Secrets, email: &str, folder_id: &str, name: &str, password: Option<&str>) -> Result<String, String> {
     let token = oauth::access_token(secrets, Provider::Google, email, Purpose::Api).await?;
-    let path = tmp_path("drive-up");
-    let p = path.to_string_lossy().to_string();
-    backup::export(db, secrets, &p, password)?;
-    let data = std::fs::read(&path).map_err(|e| e.to_string());
-    let _ = std::fs::remove_file(&path);
-    let data = data?;
+    let data = backup::export(db, secrets, password)?;
     let boundary = format!("gcpmail{}", uuid::Uuid::new_v4().simple());
     let meta = serde_json::json!({
         "name": name,
@@ -92,12 +83,7 @@ pub async fn restore(db: &Db, secrets: &Secrets, email: &str, file_id: &str, pas
             return Err("Backup grande demais".into());
         }
     }
-    let path = tmp_path("drive-down");
-    std::fs::write(&path, &buf).map_err(|e| e.to_string())?;
-    let p = path.to_string_lossy().to_string();
-    let r = backup::import(db, secrets, &p, password);
-    let _ = std::fs::remove_file(&path);
-    r
+    backup::import(db, secrets, buf, password)
 }
 
 #[cfg(test)]

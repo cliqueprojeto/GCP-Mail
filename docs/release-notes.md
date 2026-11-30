@@ -1,5 +1,12 @@
 # Notas de versão do GCP-Mail
 
+## 1.2.5 — Modelos no editor, backups e respostas organizadas
+
+- **Modelos no editor:** salve um e-mail com nome, ícone e assunto. Use `/` seguido do nome em uma mensagem ou resposta. Modelos com layout estruturado podem ser editados e aplicados ao e-mail pelo próprio editor.
+- **Backups:** exportação e restauração em arquivo ou no Google Drive, com cópias em várias contas do Drive. Backups com senha incluem credenciais disponíveis, conexões OAuth e chaves de IA. A restauração mantém documentos locais mais recentes e inicia a sincronização das contas após recarregar o app.
+- **Conversas agrupadas:** cópias com o mesmo identificador de mensagem, dentro da mesma conta, contam como uma única mensagem.
+- **Respostas e adiados:** **Enviar** e **Enviar e arquivar** encerram o adiamento e arquivam a original quando a conversa está adiada. Na Caixa de entrada, **Enviar e arquivar** arquiva a original. A resposta aparece em **Enviados** após a sincronização da pasta.
+
 ## 1.2.4 — Assunto mais claro no editor e no leitor
 
 - **Editor:** o campo de assunto mostra uma dica dentro do próprio campo e fica destacado enquanto estiver vazio. A dica desaparece ao digitar.

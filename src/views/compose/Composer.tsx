@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { EmailDesign } from '../../lib/blocks/model';
+import type { Range } from '@tiptap/core';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -19,7 +21,7 @@ import '../../i18n/editor';
 import { api } from '../../lib/api';
 import { aiRun, htmlToText, type AiAction } from '../../lib/ai';
 import { buildEmail, dec, enc, sanitize } from '../../lib/emailHtml';
-import { mailActions } from '../mail/actions';
+import { fileSentReply, refreshSentFolder } from '../mail/actions';
 import { WritingSuggestions } from './writingSuggestions';
 import { scheduleMail } from '../../lib/scheduler';
 import type { Contact, Draft, EmailTemplate, MessageFull, OutgoingAttachment, OutgoingMail, Signature } from '../../lib/types';
@@ -38,7 +40,7 @@ import { fontStack, styleVars, useComposerStyle } from './composerStyle';
 import { useContextMenu } from '../../ui/ContextMenu';
 import { CellSelection } from '@tiptap/pm/tables';
 import { Input } from '../../ui';
-import { buildSlashItems, type SlashAction } from './slashItems';
+import { buildSlashItems, templateSlashItems, type SlashAction } from './slashItems';
 import { MentionMenu, SlashMenu } from './SuggestionMenu';
 import { RecipientField, tokenize, type Recipient } from './RecipientField';
 import { SelectionBubble, Toolbar, AI_ACTIONS, aiActionLabelKey, type ToolAction } from './Toolbar';
@@ -94,7 +96,7 @@ async function rememberContacts(list: { name?: string; email: string }[]) {
 }
 
 /** Envio com janela de "Desfazer". Fica fora do componente porque o editor fecha antes. */
-function dispatchSend(mail: OutgoingMail, draftId: string, mode: ComposerInit['mode'], archiveSourceId?: string) {
+function dispatchSend(mail: OutgoingMail, draftId: string, mode: ComposerInit['mode'], replySourceId?: string, archive = false) {
   const st = useApp.getState();
   const secs = Math.max(0, st.settings.undoSendSeconds ?? 5);
   let canceled = false;
@@ -109,20 +111,10 @@ function dispatchSend(mail: OutgoingMail, draftId: string, mode: ComposerInit['m
         await api.remove('drafts', draftId).catch(() => {});
         void rememberContacts([...mail.to, ...(mail.cc ?? []), ...(mail.bcc ?? [])]);
         useApp.getState().refresh();
-        if (archiveSourceId) {
-          try {
-            const source = await api.message(archiveSourceId);
-            const [thread, folders] = await Promise.all([
-              api.query({ accountIds: [source.accountId], threadId: source.threadId }),
-              api.folders(source.accountId),
-            ]);
-            const inboxPaths = new Set(folders.filter((folder) => folder.role === 'inbox').map((folder) => folder.path));
-            const inbox = thread.filter((message) => !message.archived && inboxPaths.has(message.folder));
-            if (inbox.length) await mailActions.archive(inbox);
-          } catch (error) {
-            useApp.getState().toast(tNow('common.error', { e: String(error) }), 'error');
-          }
+        if (replySourceId) {
+          await fileSentReply(replySourceId, archive);
         }
+        void refreshSentFolder(mail.accountId).finally(() => useApp.getState().refresh());
       } else {
         useApp.getState().toast(sendErrorText(res.errorCode, res.errorDetail), 'error');
         reopen();
@@ -203,9 +195,12 @@ export default function Composer() {
   return <ComposerInner key={keyOf.get(init)} init={init} />;
 }
 
+const TemplateBuilder = lazy(() => import('../templates/Builder').then((module) => ({ default: module.Builder })));
+
 type Dialog =
   | { kind: 'link' } | { kind: 'button' } | { kind: 'poll' } | { kind: 'meeting' } | { kind: 'emoji' } | { kind: 'template' }
   | { kind: 'iconBank' } | { kind: 'record'; media: 'audio' | 'video' } | { kind: 'youtube'; url?: string } | { kind: 'embed' } | { kind: 'chart'; data: TableData }
+  | { kind: 'templateDesign'; design: EmailDesign; name: string; getPos: () => number | undefined }
   | { kind: 'saveTemplate' } | { kind: 'imgAlt'; value: string } | { kind: 'imgLink'; value: string }
   | { kind: 'aiWrite' } | { kind: 'aiTemplate' } | { kind: 'schedule' } | { kind: 'scheduled' } | { kind: 'close' } | { kind: 'noSubject'; schedule?: Date; archive: boolean } | null;
 
@@ -256,6 +251,8 @@ function ComposerInner({ init }: { init: ComposerInit }) {
   const imageInput = useRef<HTMLInputElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const actionRef = useRef<(a: SlashAction, e: Editor) => void>(() => {});
+  const templatesRef = useRef<EmailTemplate[]>([]);
+  const insertTemplateRef = useRef<(e: Editor, tpl: EmailTemplate, range: Range) => void>(() => {});
   const suggestionsRef = useRef<Recipient[]>([]);
   suggestionsRef.current = suggestions;
   const account = accounts.find((a) => a.id === accountId);
@@ -333,6 +330,19 @@ function ComposerInner({ init }: { init: ComposerInit }) {
   });
   const editorRef = useRef<Editor | null>(null);
   editorRef.current = editor;
+  useEffect(() => {
+    if (!editor) return;
+    const edit = (event: Event) => {
+      const { editor: source, design, name, getPos } = (event as CustomEvent<{ editor: Editor; design: string; name: string; getPos: () => number | undefined }>).detail;
+      if (source !== editor) return;
+      try {
+        const data: EmailDesign = JSON.parse(design);
+        if (Array.isArray(data.rows) && data.settings) setDialog({ kind: 'templateDesign', design: data, name, getPos });
+      } catch { /* modelo sem estrutura editável */ }
+    };
+    window.addEventListener('gcp-edit-template-design', edit);
+    return () => window.removeEventListener('gcp-edit-template-design', edit);
+  }, [editor]);
   const ctx = useContextMenu();
   const replaceImageInput = useRef<HTMLInputElement>(null);
   const tableMenuRef = useRef<(e: MouseEvent) => void>(() => {});
@@ -359,7 +369,7 @@ function ComposerInner({ init }: { init: ComposerInit }) {
     if (empty && !force) return;
     draftAttachments.set(draftId, s.attachments);
     const draft: Draft = {
-      id: draftId, accountId: s.accountId, to: addrStr(s.to), cc: addrStr(s.cc), bcc: addrStr(s.bcc), subject: s.subject, html: e.getHTML(),
+      id: draftId, accountId: s.accountId, to: addrStr(s.to), cc: addrStr(s.cc), bcc: addrStr(s.bcc), subject: s.subject, html: e.getHTML(), attachments: s.attachments,
       mode: s.mode, sourceId: refs.current.sourceId, updatedAt: new Date().toISOString(), inReplyTo: refs.current.inReplyTo, references: refs.current.references,
     };
     try { await api.put('drafts', draft); dirty.current = false; setSavedAt(new Date()); } catch { /* tenta de novo depois */ }
@@ -387,9 +397,17 @@ function ComposerInner({ init }: { init: ComposerInit }) {
 
   // ---------- integração com os menus "/" e "@"
   useEffect(() => {
-    setSlashSource(() => buildSlashItems((a, e) => actionRef.current(a, e)));
+    const actions = buildSlashItems((a, e) => actionRef.current(a, e));
+    let active = true;
+    const loadTemplates = () => void api.list<EmailTemplate>('templates').then((templates) => {
+      if (active) templatesRef.current = templates.sort((a, b) => a.name.localeCompare(b.name));
+    }).catch(() => {});
+    setSlashSource(() => [...templateSlashItems(templatesRef.current, (...args) => insertTemplateRef.current(...args)), ...actions]);
+    loadTemplates();
+    window.addEventListener('gcp-templates-changed', loadTemplates);
     setMentionSource(() => suggestionsRef.current.map((r) => ({ name: r.name ?? '', email: r.email })));
     setMentionHandler((m) => setTo((cur) => (cur.some((r) => r.email.toLowerCase() === m.email.toLowerCase()) ? cur : [...cur, { name: m.name, email: m.email }])));
+    return () => { active = false; window.removeEventListener('gcp-templates-changed', loadTemplates); };
   }, []);
 
   // ---------- inicialização
@@ -408,6 +426,7 @@ function ComposerInner({ init }: { init: ComposerInit }) {
           if (d.cc) setShowCc(true);
           if (d.bcc) setShowBcc(true);
           setSubject(d.subject ?? '');
+          setAttachments(d.attachments ?? draftAttachments.get(draftId) ?? []);
           setMode(d.mode ?? init.mode);
           refs.current = { inReplyTo: d.inReplyTo as string | undefined, references: d.references as string[] | undefined, sourceId: d.sourceId };
           editor.commands.setContent(d.html || '<p></p>');
@@ -634,11 +653,17 @@ function ComposerInner({ init }: { init: ComposerInit }) {
   };
 
   // ---------- ações das ferramentas e do menu "/"
-  const insertTemplate = (e: Editor, tpl: EmailTemplate, atStart = false) => {
+  const insertTemplate = (e: Editor, tpl: EmailTemplate, atStart = false, range?: Range) => {
     const raw = tpl.html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? tpl.html;
-    const content = tpl.kind === 'campaign' || /<table/i.test(raw) ? { type: 'rawHtml', attrs: { html: tpl.html } } : sanitize(raw);
-    if (atStart) e.chain().insertContentAt(0, content).run();
-    else e.chain().focus().insertContent(content).run();
+    const content = tpl.editorHtml ? sanitize(tpl.editorHtml)
+      : tpl.kind === 'campaign' || /<table/i.test(raw) ? { type: 'rawHtml', attrs: { html: tpl.html, design: tpl.design ? JSON.stringify(tpl.design) : '', templateName: tpl.name } } : sanitize(raw);
+    const inserted = atStart ? e.commands.insertContentAt(0, content)
+      : range ? e.chain().focus().insertContentAt(range, content).run()
+        : e.chain().focus().insertContent(content).run();
+    if (inserted && tpl.subject && !atStart) setSubject((current) => current.trim() ? current : tpl.subject!);
+  };
+  insertTemplateRef.current = (e, tpl, range) => {
+    insertTemplate(e, tpl, false, range);
   };
 
   const insertSignature = (e: Editor) => {
@@ -690,7 +715,7 @@ function ComposerInner({ init }: { init: ComposerInit }) {
     tmp.appendChild(DOMSerializer.fromSchema(e.schema).serializeFragment(slice.content));
     const built = buildEmail(tmp.innerHTML, { preview: true, base: baseStyle() });
     const body = built.html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? built.html;
-    await api.put<EmailTemplate>('templates', { id: `tpl-${Date.now().toString(36)}`, kind: 'email', name: m.name, description: m.description, category: m.category, icon: m.icon, color: m.color, html: body, updatedAt: new Date().toISOString() });
+    await api.put<EmailTemplate>('templates', { id: `tpl-${crypto.randomUUID()}`, kind: 'email', subject: subject.trim() || undefined, name: m.name, description: m.description, category: m.category, icon: m.icon, color: m.color, html: body, editorHtml: tmp.innerHTML, updatedAt: new Date().toISOString() });
     toast(t('tpl.saved', { n: m.name }), 'success', { label: t('nav.templates'), run: () => { setWin('min'); useApp.getState().go('templates'); } });
   };
   const baseStyle = () => ({ font: fontStack(cstyle), fontSize: cstyle.fontSize, lineHeight: cstyle.lineHeight, color: cstyle.color });
@@ -794,7 +819,7 @@ function ComposerInner({ init }: { init: ComposerInit }) {
       return;
     }
     close();
-    dispatchSend(mail, draftId, mode, archive && canArchive ? refs.current.sourceId : undefined);
+    dispatchSend(mail, draftId, mode, canArchive ? refs.current.sourceId : undefined, archive);
   };
 
   const presetDate = (kind: 'tomorrow8' | 'tomorrow13' | 'monday8') => {
@@ -1093,7 +1118,7 @@ function ComposerInner({ init }: { init: ComposerInit }) {
           setDialog(null);
         }} />
       )}
-      {dialog?.kind === 'saveTemplate' && <SaveTemplateDialog initialName={subject.trim()} onClose={() => setDialog(null)} onSave={(m) => { setDialog(null); void saveAsTemplate(m); }} />}
+      {dialog?.kind === 'saveTemplate' && <SaveTemplateDialog initialName={subject.trim()} onClose={() => setDialog(null)} onSave={(m) => { setDialog(null); void saveAsTemplate(m).catch((e) => toast(t('common.error', { e: String(e) }), 'error')); }} />}
       {(dialog?.kind === 'imgAlt' || dialog?.kind === 'imgLink') && editor && (
         <SmallInputDialog title={t(dialog.kind === 'imgAlt' ? 'img.alt' : 'img.link')} hint={dialog.kind === 'imgAlt' ? t('img.altHint') : undefined}
           icon={dialog.kind === 'imgAlt' ? <Type size={20} /> : <Link2 size={20} />} initial={dialog.value} placeholder={dialog.kind === 'imgLink' ? 'https://' : ''}
@@ -1105,6 +1130,23 @@ function ComposerInner({ init }: { init: ComposerInit }) {
           }} />
       )}
       {ctx.element}
+      {dialog?.kind === 'templateDesign' && editor && createPortal(
+        <div className="cmp-design-overlay">
+          <Suspense fallback={<div className="boot"><Spinner /></div>}>
+            <TemplateBuilder initial={dialog.design} name={dialog.name} saveLabel={t('tpl.useDesign')} onClose={() => setDialog(null)}
+              onSave={(design, name, html) => {
+                const pos = dialog.getPos();
+                const node = pos === undefined ? null : editor.state.doc.nodeAt(pos);
+                if (pos === undefined || node?.type.name !== 'rawHtml') return false;
+                editor.commands.command(({ tr }) => {
+                  tr.setNodeMarkup(pos, undefined, { ...node.attrs, html, design: JSON.stringify(design), templateName: name });
+                  return true;
+                });
+                setDialog(null);
+              }} />
+          </Suspense>
+        </div>, document.body,
+      )}
       {dialog?.kind === 'template' && editor && <TemplateDialog onClose={() => setDialog(null)} onPick={(tpl) => { insertTemplate(editor, tpl); setDialog(null); }} />}
       {dialog?.kind === 'aiWrite' && (
         <AiPromptDialog title={t('dlg.aiWrite.title')} placeholder={t('dlg.aiWrite.ph')} onClose={() => setDialog(null)} onSubmit={(p) => {

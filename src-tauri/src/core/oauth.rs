@@ -283,10 +283,10 @@ pub fn identity_from_id_token(p: Provider, id_token: &str) -> Option<Identity> {
 }
 
 // ---------------- cofre e cache ----------------
-fn refresh_key(p: Provider, email: &str) -> String {
+pub(super) fn refresh_key(p: Provider, email: &str) -> String {
     format!("oauth:{}:{}", p.id(), email.to_lowercase())
 }
-const INDEX_KEY: &str = "oauth:index";
+pub(super) const INDEX_KEY: &str = "oauth:index";
 
 static CACHE: Mutex<Option<HashMap<String, (String, Instant)>>> = Mutex::new(None);
 

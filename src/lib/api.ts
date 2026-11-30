@@ -65,8 +65,17 @@ export const api = {
   // Armazenamento local de documentos
   list: <T extends { id: string }>(collection: Collection) => call<T[]>('store_list', { collection }),
   get: <T extends { id: string }>(collection: Collection, id: string) => call<T | null>('store_get', { collection, id }),
-  put: <T extends { id: string }>(collection: Collection, doc: T) => call<T>('store_put', { collection, doc }).then((r) => { if (collection === 'tags' || collection === 'categories') localChanged('docs'); return r; }),
-  remove: (collection: Collection, id: string) => call<void>('store_delete', { collection, id }).then((r) => { if (collection === 'tags' || collection === 'categories') localChanged('docs'); return r; }),
+  put: <T extends { id: string }>(collection: Collection, doc: T) =>
+    call<T>('store_put', { collection, doc }).then((result) => {
+      if (collection === 'templates') window.dispatchEvent(new Event('gcp-templates-changed'));
+      if (collection === 'tags' || collection === 'categories') localChanged('docs');
+      return result;
+    }),
+  remove: (collection: Collection, id: string) =>
+    call<void>('store_delete', { collection, id }).then(() => {
+      if (collection === 'templates') window.dispatchEvent(new Event('gcp-templates-changed'));
+      if (collection === 'tags' || collection === 'categories') localChanged('docs');
+    }),
 
   // Sincronização entre aparelhos (adiados, marcadores e categorias do app)
   cloudSync: (email: string, body: string) => call<string>('cloud_sync', { email, body }),

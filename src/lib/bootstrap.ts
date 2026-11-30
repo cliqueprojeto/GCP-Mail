@@ -49,9 +49,16 @@ export async function bootstrap() {
   await Promise.all([reloadAccounts(), reloadTags(), reloadCategories(), reloadSpaces()]);
   useApp.setState({ ready: true });
   startBackgroundServices();
+  const syncAfterRestore = () => {
+    if (!isTauri || useApp.getState().locked || sessionStorage.getItem('gcp-sync-after-restore') !== '1') return;
+    sessionStorage.removeItem('gcp-sync-after-restore');
+    void syncAll().catch(() => {});
+  };
+  syncAfterRestore();
 
   // Persiste configurações ao mudar
   useApp.subscribe((s, prev) => {
+    if (!s.locked && prev.locked) syncAfterRestore();
     if (s.settings === prev.settings) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => { void api.put('settings', { id: 'app', ...useApp.getState().settings }); }, 300);

@@ -50,8 +50,8 @@ export function SlashMenu() {
                     onMouseEnter={() => slashStore.set({ selected: i })} onClick={() => s.command?.(it)}>
                     <span className="slash-icon"><LIcon name={it.icon} size={18} /></span>
                     <span className="slash-text">
-                      <span className="slash-title">{t(`slash.${it.id}`)}</span>
-                      <span className="slash-desc">{t(`slash.${it.id}.d`)}</span>
+                      <span className="slash-title">{it.label ?? t(`slash.${it.id}`)}</span>
+                      <span className="slash-desc">{it.description ?? (it.label ? null : t(`slash.${it.id}.d`))}</span>
                     </span>
                   </button>
                 );

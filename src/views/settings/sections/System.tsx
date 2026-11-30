@@ -8,6 +8,7 @@ import { APP_VERSION, RELEASES_URL, bestAsset, checkForUpdates, compareVersions,
 import { shortDateTime } from '../../../lib/format';
 import { Button, Card, Input, Select, Toggle } from '../../../ui';
 import { backupNow, deleteBackup, listBackups, loadDriveSettings, restoreBackup, saveDriveSettings, VAULT_PASSWORD, type DriveAuto, type DriveBackupSettings, type DriveFile } from '../../../lib/driveBackup';
+import { restoreBackupPreferences, saveBackupPreferences } from '../../../lib/backupPreferences';
 import { Markdown } from '../../../ui/Markdown';
 import { SetRow } from './General';
 
@@ -22,7 +23,7 @@ export function BackupSection() {
     const path = await save({ defaultPath: `gcp-mail-backup-${new Date().toISOString().slice(0, 10)}.gcpbak`, filters: [{ name: 'GCP-Mail backup', extensions: ['gcpbak', 'zip'] }] });
     if (!path) return;
     setBusy('export');
-    try { await api.backupExport(path, pw || null); toast(t('set.backup.done', { p: path }), 'success'); }
+    try { await saveBackupPreferences(); await api.backupExport(path, pw || null); toast(t('set.backup.done', { p: path }), 'success'); }
     catch (e) { toast(t('common.error', { e: String(e) }), 'error'); }
     finally { setBusy(null); }
   };
@@ -32,7 +33,7 @@ export function BackupSection() {
     const path = await open({ multiple: false, filters: [{ name: 'GCP-Mail backup', extensions: ['gcpbak', 'zip'] }] });
     if (!path || Array.isArray(path)) return;
     setBusy('import');
-    try { await api.backupImport(path, pw || null); toast(t('set.backup.restored'), 'success'); setTimeout(() => location.reload(), 1200); }
+    try { await api.backupImport(path, pw || null); await restoreBackupPreferences(); sessionStorage.setItem('gcp-sync-after-restore', '1'); toast(t('set.backup.restored'), 'success'); setTimeout(() => location.reload(), 1200); }
     catch (e) { toast(t('common.error', { e: String(e) }), 'error'); }
     finally { setBusy(null); }
   };
@@ -63,7 +64,7 @@ export function DriveBackupSection() {
   const [pw, setPw] = useState('');
   const [restorePw, setRestorePw] = useState('');
 
-  const errText = (e: unknown) => { const m = String(e instanceof Error ? e.message : e); return /drive-scope/.test(m) ? t('set.drive.scope') : m; };
+  const errText = (e: unknown) => { const m = String(e instanceof Error ? e.message : e); return /drive-scope/.test(m) ? t('set.drive.scope') : m === 'drive-mirror-password' ? t('set.drive.mirrorPassword') : m === 'drive-backup-running' ? t('set.drive.running') : m; };
   const refresh = async (st?: DriveBackupSettings) => {
     const cur = st ?? s;
     if (!cur?.email) { setFiles([]); return; }
@@ -115,7 +116,7 @@ export function DriveBackupSection() {
   const doRestore = async (f: DriveFile) => {
     if (!confirm(t('set.drive.restoreAsk'))) return;
     setBusy(f.id);
-    try { await restoreBackup(s, f.id, restorePw || pw || null); toast(t('set.backup.restored'), 'success'); setTimeout(() => location.reload(), 1200); }
+    try { await restoreBackup(s, f.id, restorePw || pw || null); await restoreBackupPreferences(); sessionStorage.setItem('gcp-sync-after-restore', '1'); toast(t('set.backup.restored'), 'success'); setTimeout(() => location.reload(), 1200); }
     catch (e) { toast(errText(e), 'error'); }
     finally { setBusy(null); }
   };
@@ -141,6 +142,11 @@ export function DriveBackupSection() {
             </div>
             <Input type="password" label={t('set.backup.password')} hint={t('set.drive.pwHint')} value={pw} onChange={(e) => setPw(e.target.value)} icon={<KeyRound size={16} />} />
             <Toggle checked={!!s.usePassword} onChange={(v) => void togglePw(v)} label={t('set.drive.usePw')} />
+            {ids.filter((id) => id.email !== s.email).map((id) => (
+              <Toggle key={id.email} checked={s.mirrors?.includes(id.email) ?? false}
+                onChange={(enabled) => void patch({ mirrors: enabled ? [...new Set([...(s.mirrors ?? []), id.email])] : s.mirrors?.filter((email) => email !== id.email) })}
+                label={t('set.drive.mirror', { email: id.email })} />
+            ))}
             <div className="row wrap" style={{ alignItems: 'center' }}>
               <Button variant="primary" icon={<CloudUpload size={16} />} loading={busy === 'now'} onClick={() => void doNow()}>{t('set.drive.now')}</Button>
               <span className="muted">{s.lastAt ? t('set.drive.last', { d: shortDateTime(new Date(s.lastAt), lang) }) : t('set.drive.never')}</span>

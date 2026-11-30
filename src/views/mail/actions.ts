@@ -15,6 +15,31 @@ async function guard(fn: () => Promise<void>) {
   try { await fn(); } catch (e) { useApp.getState().toast(t('common.error', { e: String(e) }), 'error'); }
 }
 
+export async function fileSentReply(sourceId: string, archive: boolean) {
+  await guard(async () => {
+    const source = await api.message(sourceId);
+    const [thread, folders] = await Promise.all([
+      api.query({ accountIds: [source.accountId], threadId: source.threadId, limit: 500 }),
+      api.folders(source.accountId),
+    ]);
+    const roles = new Map(folders.map((folder) => [folder.path, folder.role]));
+    const now = Date.now();
+    const isSnoozed = (message: MessageSummary) => Date.parse(message.snoozedUntil ?? '') > now;
+    const eligible = (thread.some((message) => message.id === source.id) ? thread : [...thread, source])
+      .filter((message) => !['trash', 'spam', 'drafts'].includes(roles.get(message.folder) ?? ''));
+    if (!archive && !eligible.some(isSnoozed)) return;
+    const originals = eligible.filter((message) => isSnoozed(message) || (roles.get(message.folder) === 'inbox' && !message.archived));
+    if (originals.length) await mailActions.archive(originals);
+  });
+}
+
+export async function refreshSentFolder(accountId: string) {
+  try {
+    const sent = (await api.folders(accountId)).find((folder) => folder.role === 'sent');
+    if (sent) await api.sync(accountId, sent.path, 30);
+  } catch { /* a sincronização periódica pode atualizar a pasta depois */ }
+}
+
 export const mailActions = {
   archive: (msgs: MessageSummary[]) => guard(async () => {
     const ids = msgs.map((m) => m.id);

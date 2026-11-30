@@ -120,13 +120,18 @@ async fn full_mail_flow() {
     assert!(m.seen && m.flagged, "flags confirmadas pelo servidor");
     assert_eq!(core.db.query(&MessageQuery { folder_role: Some("flagged".into()), ..Default::default() }).unwrap().len(), 1);
 
-    // Mover para o arquivo
+    // Arquivar um e-mail adiado encerra o adiamento e mantém a mensagem no arquivo.
+    core.db.update_local(std::slice::from_ref(&promo.id), &LocalPatch {
+        snoozed_until: Some(Some("2999-01-01T00:00:00Z".into())), ..Default::default()
+    }).unwrap();
     core.move_messages(std::slice::from_ref(&promo.id), "archive").await.unwrap();
     assert!(core.db.summary(&promo.id).is_err());
     core.sync_account(&acc.id, None, 200).await;
     let arch = core.db.query(&MessageQuery { folder_role: Some("archive".into()), ..Default::default() }).unwrap();
     assert_eq!(arch.len(), 1);
     assert_eq!(arch[0].subject, "Black Friday: 70% off");
+    assert!(arch[0].snoozed_until.is_none());
+    assert!(core.db.query(&MessageQuery { snoozed: Some(true), ..Default::default() }).unwrap().is_empty());
 
     // Busca no servidor
     let n = core.server_search(&acc.id, "festival").await.unwrap();

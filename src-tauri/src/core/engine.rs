@@ -634,7 +634,7 @@ impl Core {
             let Some(dest) = dest else {
                 if target == "archive" {
                     // Sem pasta de arquivo no servidor: arquiva localmente.
-                    self.db.update_local(&msg_ids, &LocalPatch { archived: Some(true), ..Default::default() })?;
+                    self.db.update_local(&msg_ids, &LocalPatch { archived: Some(true), snoozed_until: Some(None), ..Default::default() })?;
                     continue;
                 }
                 return Err(format!("A conta {} não tem pasta para '{target}'", acc.config.email));
@@ -642,6 +642,8 @@ impl Core {
             if dest == folder {
                 if target == "inbox" {
                     self.db.update_local(&msg_ids, &LocalPatch { archived: Some(false), ..Default::default() })?;
+                } else if target == "archive" {
+                    self.db.update_local(&msg_ids, &LocalPatch { archived: Some(true), snoozed_until: Some(None), ..Default::default() })?;
                 }
                 continue;
             }
@@ -651,7 +653,10 @@ impl Core {
                     self.db.with(|c| {
                         for (id, uid) in &items {
                             let new_id = format!("{}:{}:{}", acc_id, dest, uid);
-                            c.execute("UPDATE messages SET folder=?, id=? WHERE id=?", rusqlite::params![dest, new_id, id])?;
+                            c.execute(
+                                "UPDATE messages SET folder=?, id=?, snoozed_until=CASE WHEN ? THEN NULL ELSE snoozed_until END WHERE id=?",
+                                rusqlite::params![dest, new_id, target == "archive", id],
+                            )?;
                             c.execute("UPDATE messages_fts SET id=? WHERE id=?", rusqlite::params![new_id, id])?;
                             c.execute("UPDATE bodies SET id=? WHERE id=?", rusqlite::params![new_id, id])?;
                         }
