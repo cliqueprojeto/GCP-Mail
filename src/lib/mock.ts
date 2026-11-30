@@ -5,6 +5,7 @@ import type {
   MessageSummary, OutgoingMail, ProviderPreset,
 } from './types';
 import { PRESETS } from './presets';
+import { sortDate } from './format';
 
 const now = Date.now();
 const H = 3600_000;
@@ -205,12 +206,12 @@ export async function mockInvoke<T>(cmd: string, args: Record<string, any> = {})
     case 'messages_query': {
       const q = args.q as MessageQuery;
       const cmp: Record<string, (a: MessageFull, b: MessageFull) => number> = {
-        oldest: (a, b) => a.date.localeCompare(b.date),
+        oldest: (a, b) => sortDate(a).localeCompare(sortDate(b)),
         sender: (a, b) => (a.from.name || a.from.email).localeCompare(b.from.name || b.from.email),
         subject: (a, b) => a.subject.localeCompare(b.subject),
         size: (a, b) => (b.size ?? 0) - (a.size ?? 0),
       };
-      const list = messages.filter((m) => accounts.some((a) => a.id === m.accountId) && matches(m, q)).sort(q.threadId ? cmp.oldest : cmp[q.sort ?? ''] ?? ((a, b) => b.date.localeCompare(a.date)));
+      const list = messages.filter((m) => accounts.some((a) => a.id === m.accountId) && matches(m, q)).sort(q.threadId ? cmp.oldest : cmp[q.sort ?? ''] ?? ((a, b) => sortDate(b).localeCompare(sortDate(a))));
       return r(list.slice(q.offset ?? 0, (q.offset ?? 0) + (q.limit ?? 100)).map(summary));
     }
     case 'messages_count': return r(messages.filter((m) => accounts.some((a) => a.id === m.accountId) && matches(m, args.q)).length);
@@ -240,6 +241,8 @@ export async function mockInvoke<T>(cmd: string, args: Record<string, any> = {})
         if (p.category) m.category = p.category;
         if (p.snoozedUntil !== undefined) m.snoozedUntil = p.snoozedUntil;
         if (p.archived !== undefined) m.archived = p.archived;
+        if (p.snoozedUntil) m.resurfacedAt = null;
+        if (p.resurface) { m.snoozedUntil = null; m.resurfacedAt = new Date().toISOString(); }
       }
       return r(undefined);
     }

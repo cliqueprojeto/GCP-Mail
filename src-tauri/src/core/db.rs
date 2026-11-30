@@ -38,6 +38,9 @@ CREATE TABLE IF NOT EXISTS docs(collection TEXT NOT NULL, id TEXT NOT NULL, json
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 "#;
 
+/// Adiado no Gmail (a data de volta não é exposta pelo IMAP).
+pub const GMAIL_SNOOZE: &str = "9999-12-31T23:59:59+00:00";
+
 fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
@@ -65,6 +68,10 @@ impl Db {
         let has = |col: &str| conn.prepare(&format!("SELECT {col} FROM messages LIMIT 0")).is_ok();
         if !has("attachment_names") {
             let _ = conn.execute_batch("ALTER TABLE messages ADD COLUMN attachment_names TEXT NOT NULL DEFAULT '[]'");
+        }
+        // Adiados que voltaram: sobem para o topo da caixa (como no Gmail) sem perder a data original.
+        if !has("resurfaced_at") {
+            let _ = conn.execute_batch("ALTER TABLE messages ADD COLUMN resurfaced_at TEXT; ALTER TABLE messages ADD COLUMN bump_ts INTEGER;");
         }
         // Desempenho: índices para as consultas da barra lateral e das caixas "todas as pastas",
         // e WAL para leituras não esperarem gravações da sincronização.
@@ -355,6 +362,13 @@ impl Db {
                 }
                 if let Some(s) = &patch.snoozed_until {
                     c.execute("UPDATE messages SET snoozed_until=? WHERE id=?", params![s, m.id])?;
+                    if s.is_some() {
+                        c.execute("UPDATE messages SET resurfaced_at=NULL, bump_ts=NULL WHERE id=?", params![m.id])?;
+                    }
+                }
+                if patch.resurface == Some(true) {
+                    let now = chrono::Utc::now();
+                    c.execute("UPDATE messages SET snoozed_until=NULL, resurfaced_at=?, bump_ts=? WHERE id=?", params![now.to_rfc3339(), now.timestamp(), m.id])?;
                 }
                 if let Some(a) = patch.archived {
                     c.execute("UPDATE messages SET archived=? WHERE id=?", params![a, m.id])?;
@@ -405,6 +419,7 @@ impl Db {
             list_unsubscribe: r.get("list_unsubscribe")?,
             in_reply_to: r.get("in_reply_to")?,
             references: serde_json::from_str(&refs).unwrap_or_default(),
+            resurfaced_at: r.get::<_, Option<String>>("resurfaced_at").ok().flatten(),
             attachment_names: r.get::<_, Option<String>>("attachment_names").ok().flatten().and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default(),
         })
     }
@@ -633,11 +648,11 @@ impl Db {
             "m.ts ASC, m.uid ASC"
         } else {
             match q.sort.as_deref() {
-                Some("oldest") => "m.ts ASC, m.uid ASC",
+                Some("oldest") => "COALESCE(m.bump_ts, m.ts) ASC, m.uid ASC",
                 Some("sender") => "lower(COALESCE(NULLIF(m.from_name,''), m.from_email)) ASC, m.ts DESC",
                 Some("subject") => "lower(m.subject) ASC, m.ts DESC",
                 Some("size") => "COALESCE(m.size,0) DESC, m.ts DESC",
-                _ => "m.ts DESC, m.uid DESC",
+                _ => "COALESCE(m.bump_ts, m.ts) DESC, m.uid DESC",
             }
         };
         let sql = format!("SELECT m.* FROM messages m WHERE {clause} ORDER BY {order} LIMIT ? OFFSET ?");
@@ -652,6 +667,41 @@ impl Db {
         let (clause, p) = self.build_where(q);
         let sql = format!("SELECT COUNT(*) FROM messages m WHERE {clause}");
         self.with(|c| c.query_row(&sql, params_from_iter(p.iter()), |r| r.get(0)))
+    }
+
+    /// Gmail: espelha os adiados de lá. `snoozed` são os UIDs de "Todos os e-mails" adiados agora no Gmail.
+    /// Marca esses como adiados (sem data conhecida) e devolve os Message-IDs dos que deixaram de estar adiados.
+    pub fn mirror_gmail_snoozed(&self, account_id: &str, all_path: &str, snoozed: &[u32]) -> Vec<String> {
+        let set: std::collections::HashSet<u32> = snoozed.iter().copied().collect();
+        self.with(|c| {
+            let mut st = c.prepare("SELECT uid, message_id FROM messages WHERE account_id=? AND folder=? AND snoozed_until=?")?;
+            let prev: Vec<(u32, Option<String>)> = st.query_map(params![account_id, all_path, GMAIL_SNOOZE], |r| Ok((r.get(0)?, r.get(1)?)))?.filter_map(|r| r.ok()).collect();
+            let mut woke = vec![];
+            for (uid, mid) in prev {
+                if !set.contains(&uid) {
+                    c.execute("UPDATE messages SET snoozed_until=NULL WHERE account_id=? AND folder=? AND uid=?", params![account_id, all_path, uid])?;
+                    if let Some(mid) = mid {
+                        woke.push(mid);
+                    }
+                }
+            }
+            for uid in snoozed {
+                c.execute("UPDATE messages SET snoozed_until=?, resurfaced_at=NULL, bump_ts=NULL WHERE account_id=? AND folder=? AND uid=?", params![GMAIL_SNOOZE, account_id, all_path, uid])?;
+            }
+            Ok(woke)
+        })
+        .unwrap_or_default()
+    }
+
+    /// Faz as cópias de uma mensagem (por Message-ID) voltarem ao topo, como não lidas na caixa.
+    pub fn resurface_by_message_id(&self, account_id: &str, message_ids: &[String]) {
+        let now = chrono::Utc::now();
+        let _ = self.with(|c| {
+            for mid in message_ids {
+                c.execute("UPDATE messages SET resurfaced_at=?, bump_ts=? WHERE account_id=? AND message_id=? AND (snoozed_until IS NULL OR snoozed_until<>?)", params![now.to_rfc3339(), now.timestamp(), account_id, mid, GMAIL_SNOOZE])?;
+            }
+            Ok(())
+        });
     }
 
     /// Mensagens com adiamento vencido (para notificar e limpar).

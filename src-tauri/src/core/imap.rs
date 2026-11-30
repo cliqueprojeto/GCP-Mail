@@ -382,7 +382,16 @@ pub async fn search(s: &mut Session, folder: &str, text: &str) -> MResult<HashSe
 /// Usa a busca do próprio Gmail (X-GM-RAW). Em outros servidores devolve erro e o chamador ignora.
 pub async fn gmail_archived_uids(s: &mut Session, all_mail: &str) -> MResult<Vec<u32>> {
     examine(s, all_mail).await?;
-    let found = with_timeout("search", s.uid_search("X-GM-RAW \"-in:inbox -in:sent -in:drafts -in:spam -in:trash -in:chats\"")).await?.map_err(|e| imap_err(e, "search"))?;
+    let found = with_timeout("search", s.uid_search("X-GM-RAW \"-in:inbox -in:sent -in:drafts -in:spam -in:trash -in:chats -in:snoozed\"")).await?.map_err(|e| imap_err(e, "search"))?;
+    let mut v: Vec<u32> = found.into_iter().collect();
+    v.sort_unstable();
+    Ok(v)
+}
+
+/// Gmail: UIDs (em "Todos os e-mails") das mensagens adiadas agora no Gmail.
+pub async fn gmail_snoozed_uids(s: &mut Session, all_mail: &str) -> MResult<Vec<u32>> {
+    examine(s, all_mail).await?;
+    let found = with_timeout("search", s.uid_search("X-GM-RAW \"in:snoozed\"")).await?.map_err(|e| imap_err(e, "search"))?;
     let mut v: Vec<u32> = found.into_iter().collect();
     v.sort_unstable();
     Ok(v)

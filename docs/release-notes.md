@@ -1,5 +1,26 @@
 # Notas de versão do GCP-Mail
 
+## 1.2.1 — Adiados como no Gmail, espelhamento quase em tempo real e Android mais caprichado
+
+### Adiados
+- **Mensagens adiadas voltam no topo da caixa de entrada, como não lidas**, mostrando a hora em que voltaram (a data original continua no e-mail).
+- **Adiados do Gmail espelhados:** o que você adia no Gmail (web ou celular) aparece em “Adiados” no GCP-Mail e, quando volta lá, sobe para o topo aqui. Esses adiados não aparecem mais por engano em “Arquivados”.
+
+### Sincronização
+- **Quase em tempo real:** a caixa de entrada é conferida a cada 45 segundos — mensagens novas, lidas/não lidas, favoritas e apagadas em outro aparelho ou no webmail aparecem logo. A sincronização completa (Enviados, Arquivados, adiados do Gmail) segue o intervalo das configurações.
+- **Enviados na hora:** depois de enviar, o e-mail aparece em “Itens enviados” em segundos (inclusive no Gmail).
+- **Sem piscar:** a atualização automática não recria o e-mail aberto nem redesenha a lista inteira; só muda o que mudou.
+
+### Responder
+- **Responder e Responder a todos** preenchem os destinatários com mais precisão: respeitam o “Responder para” (Reply-To) de formulários, listas e sistemas, tratam e-mails enviados por você (inclusive de aliases) e nunca deixam o campo vazio.
+
+### Android
+- **Puxe a lista para baixo para atualizar** — sincroniza só a conta da caixa aberta (ou todas, na caixa unificada).
+- **Notificações caprichadas:** ícone do GCP-Mail, logo colorido, remetente em destaque, assunto e o começo da mensagem; várias mensagens viram uma lista, com a conta no resumo.
+
+### Imprimir e exportar
+- O cabeçalho do PDF, da impressão e do Word traz a **logo do GCP-Mail**, e saiu a frase “Documento gerado pelo GCP-Mail…” do final.
+
 ## 1.2.0 — Assistente em todo o app, Gmail sem senha de app e links que abrem
 
 ### Assistente de IA

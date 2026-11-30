@@ -42,3 +42,13 @@ export function snoozePresets(lang: Lang): { key: string; label: string; date: D
 export function shortDateTime(d: Date, lang: Lang) {
   return d.toLocaleString(locales[lang], { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
+
+/** Data usada para ordenar: quando um adiamento termina, a mensagem conta como recém-chegada. */
+export const sortDate = (m: { date: string; resurfacedAt?: string | null }) => {
+  const d = m.resurfacedAt || m.date;
+  const t = Date.parse(d);
+  return Number.isNaN(t) ? d : new Date(t).toISOString();
+};
+
+/** Adiado pelo próprio Gmail (o IMAP não informa até quando). */
+export const isGmailSnooze = (until?: string | null) => !!until && until.startsWith('9999-');

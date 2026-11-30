@@ -6,6 +6,7 @@ import { api, isTauri } from './api';
 import type { MessageFull } from './types';
 import { useApp } from '../store/app';
 import { translate, locales } from '../i18n';
+import LOGO from '../assets/logo-128.png?inline';
 
 const tr = (k: string, v?: Record<string, string | number>) => translate(useApp.getState().lang, k, v);
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -89,7 +90,7 @@ const DOC_CSS = `
 html, body { margin: 0; background: #ffffff; color: #1d1b26; font: 13.5px/1.55 Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body { padding: 28px 34px 30px; }
 .doc-head { display: flex; align-items: center; gap: 14px; padding: 0 0 14px; margin: 0 0 18px; border-bottom: 2px solid #5e3feb; }
-.doc-mark { width: 40px; height: 40px; border-radius: 11px; background: linear-gradient(135deg, #7c62f5, #4c2fd9); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 15px; flex: none; }
+.doc-mark { width: 44px; height: 44px; flex: none; display: block; }
 .doc-head h1 { margin: 0; font-size: 19px; line-height: 1.3; color: #14112a; }
 .doc-head p { margin: 3px 0 0; color: #5b5675; font-size: 12px; }
 .msg { margin: 0 0 22px; border: 1px solid #e3dff3; border-radius: 12px; overflow: hidden; break-inside: auto; }
@@ -108,7 +109,6 @@ body { padding: 28px 34px 30px; }
 .body blockquote { margin: 8px 0; padding: 2px 0 2px 12px; border-left: 3px solid #d8d3f5; color: #555; }
 .body pre { white-space: pre-wrap; }
 .msg-id { padding: 6px 14px 8px; border-top: 1px dashed #e3dff3; color: #8a85a3; font-size: 10.5px; word-break: break-all; }
-.doc-foot { margin-top: 10px; padding-top: 10px; border-top: 1px solid #e3dff3; color: #8a85a3; font-size: 10.5px; text-align: center; }
 `;
 
 /** Documento HTML completo (impressão e PDF). */
@@ -135,9 +135,9 @@ ${msgId ? `<div class="msg-id">Message-ID: ${esc(msgId)}</div>` : ''}
   }
   const sub = [msgs.length > 1 ? tr('exp.nMessages', { n: msgs.length }) : tr('exp.oneMessage'), o.account, tr('exp.exportedAt', { d: now })].filter(Boolean).join(' · ');
   return `<!doctype html><html lang="${useApp.getState().lang === 'pt' ? 'pt-BR' : useApp.getState().lang}"><head><meta charset="utf-8"><title>${esc(o.title)}</title><style>${DOC_CSS}</style></head>
-<body><header class="doc-head"><div class="doc-mark">GCP</div><div><h1>${esc(o.title || tr('mail.noSubject'))}</h1><p>${esc(sub)}</p></div></header>
+<body><header class="doc-head"><img class="doc-mark" src="${LOGO}" alt="Gestão Cultural Pro Mail"><div><h1>${esc(o.title || tr('mail.noSubject'))}</h1><p>${esc(sub)}</p></div></header>
 ${parts.join('\n')}
-<div class="doc-foot">${esc(tr('exp.footer', { d: now }))}</div></body></html>`;
+</body></html>`;
 }
 
 /** Monta o documento num iframe invisível (largura de uma folha A4) e espera as imagens carregarem. */
@@ -269,6 +269,7 @@ export async function exportDocx(msgs: MessageFull[], o: ExportOptions) {
   const now = new Date().toLocaleString(locales[useApp.getState().lang], { dateStyle: 'long', timeStyle: 'short' });
   const row = (k: string, v: string, bold = false) => `<tr><td width="130" style="width:130px;padding:3px 8px;background-color:#f3f0ff;color:#5b5675;font-weight:bold;vertical-align:top">${esc(k)}</td><td width="510" style="width:510px;padding:3px 8px;${bold ? 'font-weight:bold;' : ''}">${esc(v)}</td></tr>`;
   const parts: string[] = [];
+  parts.push(`<p><img src="${LOGO}" width="44" height="44" alt="Gestão Cultural Pro Mail" /></p>`);
   parts.push(`<h1 style="color:#14112a;font-size:20pt">${esc(o.title || tr('mail.noSubject'))}</h1>`);
   parts.push(`<p style="color:#5b5675;font-size:9pt">${esc([msgs.length > 1 ? tr('exp.nMessages', { n: msgs.length }) : tr('exp.oneMessage'), o.account, tr('exp.exportedAt', { d: now })].filter(Boolean).join(' · '))}</p>`);
   for (let i = 0; i < msgs.length; i++) {
@@ -287,7 +288,6 @@ ${msgId ? row('Message-ID', msgId) : ''}
 </table>`);
     parts.push(`<div>${await bodyHtml(m, '', true)}</div>`);
   }
-  parts.push(`<p style="color:#8a85a3;font-size:8pt;text-align:center">${esc(tr('exp.footer', { d: now }))}</p>`);
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(o.title)}</title></head><body>${parts.join('\n')}</body></html>`;
   const out = await HTMLtoDOCX(html, null, {
     title: o.title, subject: o.title, creator: 'GCP-Mail · Gestão Cultural Pro', lastModifiedBy: 'GCP-Mail',

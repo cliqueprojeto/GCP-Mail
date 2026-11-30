@@ -150,6 +150,9 @@ pub struct MessageSummary {
     pub category: String,
     pub tags: Vec<String>,
     pub snoozed_until: Option<String>,
+    /// Quando um adiamento terminou (a conversa volta ao topo da caixa).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resurfaced_at: Option<String>,
     pub archived: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub list_unsubscribe: Option<String>,
@@ -232,6 +235,8 @@ pub struct LocalPatch {
     #[serde(default, deserialize_with = "double_option")]
     pub snoozed_until: Option<Option<String>>,
     pub archived: Option<bool>,
+    /// Adiamento venceu: limpa e sobe a mensagem para o topo da caixa.
+    pub resurface: Option<bool>,
 }
 
 fn double_option<'de, D>(de: D) -> Result<Option<Option<String>>, D::Error>

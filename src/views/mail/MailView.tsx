@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { usePullToRefresh } from '../../lib/pullRefresh';
 import { NeuroIcon } from '../../ui/NeuroIcon';
 import {
+  RefreshCw,
   Archive, CheckSquare, SlidersHorizontal, MailCheck, ArrowDownUp, PanelBottom, PanelRight, Square, Columns2, Clock, FileText, Inbox, Layers, MailOpen, MailPlus, Paperclip, Search, Server, Star, Trash2, X, Mail, FileDown, FileType2, Printer,
 } from 'lucide-react';
+import { syncAccounts } from '../../lib/bootstrap';
 import '../../i18n/mail';
 import { useT } from '../../i18n';
 import { useApp, type Mailbox } from '../../store/app';
@@ -53,6 +56,20 @@ function buildQuery(mb: Mailbox, accountsInScope: string[] | undefined, search: 
   return q;
 }
 
+/** Mantém os mesmos objetos das mensagens que não mudaram (as linhas não são redesenhadas). */
+function reuseRows(prev: MessageSummary[], next: MessageSummary[]): MessageSummary[] {
+  if (!prev.length) return next;
+  const old = new Map(prev.map((m) => [m.id, m]));
+  let same = prev.length === next.length;
+  const out = next.map((m, i) => {
+    const o = old.get(m.id);
+    const keep = o && JSON.stringify(o) === JSON.stringify(m) ? o : m;
+    if (same && keep !== prev[i]) same = false;
+    return keep;
+  });
+  return same ? prev : out;
+}
+
 export function MailView() {
   const t = useT();
   const s = useApp();
@@ -76,13 +93,17 @@ export function MailView() {
   useEffect(() => { const h = setTimeout(() => setAttNameDeb(attName), 250); return () => clearTimeout(h); }, [attName]);
   const lastChecked = useRef<number>(-1);
   const rootRef = useRef<HTMLDivElement>(null);
+  // Atualização automática silenciosa: sem indicador de carregamento e reaproveitando as linhas que não mudaram
+  const tickRef = useRef(s.refreshTick);
+  const accountsKey = s.accounts.map((a) => `${a.id}|${a.email}|${a.provider}`).join(',');
 
   const scopeIds = useMemo(() => {
     if (mb.scope === 'account' && mb.id) return [mb.id];
     if (mb.scope === 'space') return s.spaces.find((x) => x.id === mb.id)?.accountIds ?? [];
     if (mb.scope === 'provider') return s.accounts.filter((a) => a.provider === mb.id).map((a) => a.id);
     return undefined;
-  }, [mb.scope, mb.id, s.spaces, s.accounts]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mb.scope, mb.id, s.spaces, accountsKey]);
 
   // Debounce da busca
   useEffect(() => { const h = setTimeout(() => useApp.setState({ search: searchText }), 220); return () => clearTimeout(h); }, [searchText]);
@@ -91,7 +112,9 @@ export function MailView() {
   const showCats = s.settings.showCategories && mb.role === 'inbox' && !mb.folder && !mb.special && !mb.tag && !s.search && !criteriaActive(adv);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    const silent = tickRef.current !== s.refreshTick;
+    tickRef.current = s.refreshTick;
+    if (!silent) setLoading(true);
     try {
       if (isDrafts) {
         const d = await api.list<Draft>('drafts');
@@ -101,7 +124,8 @@ export function MailView() {
       } else {
         const q = buildQuery(mb, scopeIds, s.search, filters, s.settings.showCategories, { adv, attKinds, attName: attNameDeb, sort: s.settings.mailSort });
         q.limit = limit;
-        setList(await api.query(q));
+        const next = await api.query(q);
+        setList((prev) => reuseRows(prev, next));
       }
     } catch (e) { s.toast(t('common.error', { e: String(e) }), 'error'); }
     finally { setLoading(false); }
@@ -133,10 +157,28 @@ export function MailView() {
     return () => { alive = false; };
   }, [showCats, s.categories, scopeIds, s.refreshTick]);
 
-  const myEmails = useMemo(() => new Set(s.accounts.map((a) => a.email.toLowerCase())), [s.accounts]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const myEmails = useMemo(() => new Set(s.accounts.map((a) => a.email.toLowerCase())), [accountsKey]);
   const items = useMemo(() => groupThreads(list, s.settings.groupThreads && !mb.special, myEmails), [list, s.settings.groupThreads, mb.special, myEmails]);
   const checkedMsgs = useMemo(() => items.filter((i) => checked.has(i.head.id)).flatMap((i) => i.members), [items, checked]);
   const selectedItem = items.find((i) => i.members.some((m) => m.id === s.selectedId));
+  // A chave do leitor só muda quando o usuário abre outra conversa: a atualização automática da lista
+  // (mensagem lida saindo do filtro, nova resposta chegando) não recria o leitor nem faz a tela piscar.
+  const readerKeyRef = useRef<{ id: string | null; key: string }>({ id: null, key: 'none' });
+  if (readerKeyRef.current.id !== s.selectedId) {
+    const k = s.selectedId ? (selectedItem?.head.threadId ?? s.selectedId) : 'none';
+    readerKeyRef.current = { id: s.selectedId, key: k };
+  }
+  const readerKey = readerKeyRef.current.key;
+
+  // Puxar para atualizar: sincroniza só a(s) conta(s) da caixa aberta
+  const ptrAccounts = scopeIds ?? s.accounts.map((a) => a.id);
+  const ptrLabel = ptrAccounts.length === 1 ? (s.accounts.find((a) => a.id === ptrAccounts[0])?.email ?? '') : t('ptr.allAccounts', { n: ptrAccounts.length });
+  const ptr = usePullToRefresh(async () => {
+    const r = await syncAccounts(ptrAccounts);
+    const n = r.reduce((acc, x) => acc + (x.newMessages || 0), 0);
+    s.toast(n ? t('ptr.done', { n }) : t('ptr.upToDate'), 'success');
+  });
 
   const onCheck = (item: ListItem, v: boolean, shift: boolean) => {
     const idx = items.indexOf(item);
@@ -323,10 +365,16 @@ export function MailView() {
           </div>
         )}
 
-        <div className="mail-list-scroll" onScroll={(e) => {
+        <div className="mail-list-scroll" ref={ptr.ref} onScroll={(e) => {
           const el = e.currentTarget;
           if (!loading && list.length >= limit && el.scrollTop + el.clientHeight > el.scrollHeight - 300) setLimit(limit + PAGE);
         }}>
+          {(ptr.pull > 0 || ptr.busy) && (
+            <div className={`ptr ${ptr.ready ? 'is-ready' : ''} ${ptr.busy ? 'is-busy' : ''}`} style={{ height: ptr.pull }}>
+              <RefreshCw size={18} style={{ transform: ptr.busy ? undefined : `rotate(${ptr.pull * 3}deg)` }} className={ptr.busy ? 'spin' : ''} />
+              <span>{ptr.busy ? t('ptr.syncing', { a: ptrLabel }) : ptr.ready ? t('ptr.release') : t('ptr.pull')}</span>
+            </div>
+          )}
           {isDrafts ? (
             drafts.length || items.length ? (
               <div className="mlist">
@@ -382,7 +430,7 @@ export function MailView() {
           }} />
       )}
       <section className="mail-reader-pane">
-        <Reader key={selectedItem?.head.threadId ?? s.selectedId ?? 'none'} onBack={() => s.select(null)} />
+        <Reader key={readerKey} onBack={() => s.select(null)} />
       </section>
     </div>
   );

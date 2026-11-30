@@ -285,6 +285,7 @@ impl Core {
             category,
             tags: outcome.tags.clone(),
             snoozed_until: None,
+            resurfaced_at: None,
             archived: outcome.archive,
             list_unsubscribe: p.list_unsubscribe.clone(),
             in_reply_to: p.in_reply_to.clone(),
@@ -448,6 +449,27 @@ impl Core {
         // Para a pasta Arquivados mostrar algo, busca no Gmail os arquivados de verdade e baixa os mais recentes.
         if only.is_none() && !folders.iter().any(|f| f.role == "archive") {
             if let Some(all) = folders.iter().find(|f| f.role == "all") {
+                // Adiados no Gmail: aparecem em "Adiados" aqui; quando voltam lá, sobem ao topo da caixa aqui.
+                if let Ok(snoozed) = imap::gmail_snoozed_uids(s, &all.path).await {
+                    let known: std::collections::HashSet<u32> = self.db.recent_uids(&acc.id, &all.path, 100_000).into_iter().collect();
+                    let missing: Vec<u32> = snoozed.iter().copied().filter(|u| !known.contains(u)).take(200).collect();
+                    for chunk in missing.chunks(50) {
+                        let Ok(fetched) = imap::fetch_uids(s, chunk).await else { break };
+                        for fx in &fetched {
+                            if let Ok((new, _, _)) = self.store_parsed(acc, &all.path, fx.uid, &fx.partial, (fx.seen, fx.flagged, fx.answered), fx.size, fx.internal_date.clone(), fx.bs_attachment, &ctx, None) {
+                                let _ = self.db.set_attachment_names(&format!("{}:{}:{}", acc.id, all.path, fx.uid), &fx.attachment_names);
+                                if new {
+                                    new_total += 1;
+                                }
+                            }
+                        }
+                    }
+                    let woke = self.db.mirror_gmail_snoozed(&acc.id, &all.path, &snoozed);
+                    if !woke.is_empty() {
+                        self.db.resurface_by_message_id(&acc.id, &woke);
+                        inbox_new += woke.len() as u32;
+                    }
+                }
                 if let Ok(uids) = imap::gmail_archived_uids(s, &all.path).await {
                     let known: std::collections::HashSet<u32> = self.db.recent_uids(&acc.id, &all.path, 100_000).into_iter().collect();
                     let first = !uids.iter().any(|u| known.contains(u));

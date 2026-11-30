@@ -13,7 +13,8 @@ export const DEFAULT_CATEGORIES: Category[] = [
 
 export async function reloadAccounts() {
   const accounts = await api.accounts();
-  useApp.setState({ accounts });
+  // evita redesenhar as telas quando nada mudou
+  if (JSON.stringify(accounts) !== JSON.stringify(useApp.getState().accounts)) useApp.setState({ accounts });
   return accounts;
 }
 
@@ -78,6 +79,25 @@ export async function bootstrap() {
   }
 }
 
+/** Sincroniza só as contas indicadas (puxar para atualizar na caixa de uma conta). */
+export async function syncAccounts(ids: string[]) {
+  const accounts = useApp.getState().accounts.filter((a) => ids.includes(a.id));
+  const results = await Promise.all(accounts.map(async (a) => {
+    useApp.setState({ syncing: { ...useApp.getState().syncing, [a.id]: true } });
+    try { return await api.sync(a.id); }
+    catch (e) { return { accountId: a.id, ok: false, newMessages: 0, folders: 0, errorDetail: String(e) }; }
+    finally { useApp.setState({ syncing: { ...useApp.getState().syncing, [a.id]: false } }); }
+  }));
+  await reloadAccounts();
+  useApp.getState().refresh();
+  const failed = results.find((r) => !r.ok);
+  if (failed) {
+    const acc = accounts.find((a) => a.id === failed.accountId);
+    useApp.getState().toast(`${acc?.email ?? ''}: ${failed.errorDetail ?? 'erro'}`, 'error');
+  }
+  return results;
+}
+
 export async function syncAll(silent = false) {
   const { accounts, toast } = useApp.getState();
   const results = await Promise.all(accounts.map(async (a) => {
@@ -125,6 +145,23 @@ export async function notifyNewMail(accountId?: string) {
   const fresh = recent.filter((m) => new Date(m.date).getTime() > since - 60_000 && (focus === 'all' || m.category === 'principal'));
   if (!fresh.length) return;
   const { notifyNative } = await import('../views/mail/actions');
-  if (fresh.length === 1) await notifyNative(fresh[0].from.name || fresh[0].from.email, fresh[0].subject);
-  else await notifyNative('GCP-Mail', `${fresh.length} novos e-mails importantes · ${fresh.slice(0, 3).map((m) => m.from.name || m.from.email).join(', ')}`);
+  const accEmail = (id: string) => st.accounts.find((a) => a.id === id)?.email ?? '';
+  const name = (m: (typeof fresh)[number]) => m.from.name || m.from.email;
+  const clip = (x: string, n: number) => (x.length > n ? `${x.slice(0, n - 1)}…` : x);
+  if (fresh.length === 1) {
+    const m = fresh[0];
+    // Remetente em destaque, assunto e o começo da mensagem; a conta aparece no resumo
+    await notifyNative(name(m), m.subject || '(sem assunto)', {
+      largeBody: `${m.subject || '(sem assunto)'}${m.snippet ? `\n${clip(m.snippet.replace(/\s+/g, ' ').trim(), 280)}` : ''}`,
+      summary: accEmail(m.accountId), group: `mail-${m.accountId}`,
+    });
+  } else {
+    const accs = [...new Set(fresh.map((m) => accEmail(m.accountId)))].filter(Boolean);
+    await notifyNative(`${fresh.length} novos e-mails`, fresh.slice(0, 3).map(name).join(', '), {
+      inboxLines: fresh.slice(0, 5).map((m) => `${name(m)} — ${clip(m.subject || '(sem assunto)', 60)}`),
+      largeBody: fresh.slice(0, 5).map((m) => `${name(m)}: ${m.subject || '(sem assunto)'}`).join('\n'),
+      summary: accs.length === 1 ? accs[0] : `${accs.length} contas`,
+      group: 'mail',
+    });
+  }
 }

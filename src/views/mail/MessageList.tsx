@@ -9,7 +9,7 @@ import { FileTypeIcon } from '../../ui/FileTypeIcon';
 import { kindOfFile } from './AttachmentFilters';
 import { useT } from '../../i18n';
 import { useApp } from '../../store/app';
-import { formatListDate } from '../../lib/format';
+import { formatListDate, isGmailSnooze, sortDate } from '../../lib/format';
 import type { MessageSummary } from '../../lib/types';
 import { Avatar } from '../../ui';
 import { ProviderIcon } from '../../ui/ProviderIcon';
@@ -35,7 +35,7 @@ export function groupThreads(list: MessageSummary[], enabled: boolean, myEmails:
   }
   const items: ListItem[] = [];
   for (const members of map.values()) {
-    members.sort((a, b) => b.date.localeCompare(a.date));
+    members.sort((a, b) => sortDate(b).localeCompare(sortDate(a)));
     const names: string[] = [];
     for (const m of [...members].reverse()) {
       const n = myEmails.has(m.from.email.toLowerCase()) ? '__me__' : (m.from.name || m.from.email).split(' ')[0];
@@ -43,7 +43,7 @@ export function groupThreads(list: MessageSummary[], enabled: boolean, myEmails:
     }
     items.push({ head: members[0], members, unread: members.some((m) => !m.seen), flagged: members.some((m) => m.flagged), participants: names });
   }
-  return items.sort((a, b) => b.head.date.localeCompare(a.head.date));
+  return items.sort((a, b) => sortDate(b.head).localeCompare(sortDate(a.head)));
 }
 
 const Row = memo(function Row({ item, active, checked, onOpen, onCheck, showAccount, onContext }: { item: ListItem; active: boolean; checked: boolean; onOpen: () => void; onCheck: (v: boolean, shift: boolean) => void; showAccount: boolean; onContext: (e: React.MouseEvent) => void }) {
@@ -72,14 +72,16 @@ const Row = memo(function Row({ item, active, checked, onOpen, onCheck, showAcco
             return <span className={`mrow-count ${unread ? 'has-new' : ''}`} title={t('mail.inThread', { n: item.members.length })}><MessagesSquare size={12} strokeWidth={2.4} />{item.members.length}{unread > 0 && unread < item.members.length ? <em>· {unread}</em> : null}</span>;
           })()}
           {acc && <span className="mrow-acc" title={acc.email}><ProviderIcon id={acc.provider} size={14} /></span>}
-          <span className="mrow-date">{formatListDate(m.date, lang)}</span>
+          {m.resurfacedAt
+            ? <span className="mrow-date mrow-back" title={t('snooze.returned')}><Clock size={11} strokeWidth={2.6} />{formatListDate(m.resurfacedAt, lang)}</span>
+            : <span className="mrow-date">{formatListDate(m.date, lang)}</span>}
         </div>
         <div className="mrow-subject ellipsis">{m.subject || t('mail.noSubject')}</div>
         <div className="mrow-bottom">
           <span className="mrow-snippet ellipsis">{m.snippet}</span>
           {msgTags.slice(0, 2).map((tag) => <span key={tag!.id} className="chip chip-xs" style={{ ['--chip' as string]: tag!.color }}>{tag!.name}</span>)}
           {item.members.some((x) => x.hasAttachments) && <Paperclip size={14} className="muted" />}
-          {m.snoozedUntil && new Date(m.snoozedUntil) > new Date() && <Clock size={14} className="accent-text" />}
+          {m.snoozedUntil && new Date(m.snoozedUntil) > new Date() && <span title={isGmailSnooze(m.snoozedUntil) ? t('snooze.gmail') : t('mail.snoozedUntil', { d: formatListDate(m.snoozedUntil, lang) })} style={{ display: 'inline-flex' }}><Clock size={14} className="accent-text" /></span>}
         </div>
         {(m.attachmentNames?.length ?? 0) > 0 && m.attachmentNames![0] !== 'anexo' && (
           <div className="mrow-files">

@@ -100,6 +100,8 @@ export interface MessageSummary {
   category: string;
   tags: string[]; // ids de tags locais
   snoozedUntil?: string | null;
+  /** quando um adiamento terminou: a conversa volta ao topo da caixa */
+  resurfacedAt?: string | null;
   archived?: boolean;
   listUnsubscribe?: string;
   inReplyTo?: string;
@@ -156,6 +158,8 @@ export interface LocalPatch {
   category?: string;
   snoozedUntil?: string | null;
   archived?: boolean;
+  /** adiamento venceu: limpa e sobe para o topo da caixa */
+  resurface?: boolean;
 }
 
 export interface OutgoingAttachment {

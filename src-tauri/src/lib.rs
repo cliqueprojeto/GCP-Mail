@@ -16,10 +16,15 @@ pub struct AppState {
     pub core: Arc<Core>,
 }
 
-/// Sincroniza periodicamente a caixa de entrada de todas as contas.
+/// Mantém o app espelhado com o servidor quase em tempo real: a cada 45 s confere só a caixa de entrada
+/// (novas mensagens, lidas/não lidas, favoritas e removidas em outro aparelho ou no webmail) e, no intervalo
+/// escolhido nas configurações (mínimo de 2 min), faz a sincronização completa (Enviados, Arquivados,
+/// adiados do Gmail etc.).
 fn start_background_sync(core: Arc<Core>) {
     tauri::async_runtime::spawn(async move {
+        let mut last_full = std::time::Instant::now();
         loop {
+            tokio::time::sleep(std::time::Duration::from_secs(45)).await;
             let minutes = core
                 .db
                 .doc_get("settings", "app")
@@ -27,11 +32,14 @@ fn start_background_sync(core: Arc<Core>) {
                 .flatten()
                 .and_then(|v| v.get("syncIntervalMinutes").and_then(|m| m.as_u64()))
                 .unwrap_or(5)
-                .clamp(1, 240);
-            tokio::time::sleep(std::time::Duration::from_secs(minutes * 60)).await;
+                .clamp(2, 240);
+            let full = last_full.elapsed().as_secs() >= minutes * 60;
+            if full {
+                last_full = std::time::Instant::now();
+            }
             for id in core.account_ids() {
-                let inbox = core.db.folder_by_role(&id, "inbox");
-                let _ = core.sync_account(&id, inbox, 100).await;
+                let folder = if full { None } else { core.db.folder_by_role(&id, "inbox") };
+                let _ = core.sync_account(&id, folder, 100).await;
             }
         }
     });

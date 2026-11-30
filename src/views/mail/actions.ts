@@ -66,11 +66,11 @@ export function startSnoozeWatcher() {
         if (notified.has(m.id)) continue;
         notified.add(m.id);
         setTimeout(async () => {
-          await api.updateLocal([m.id], { snoozedUntil: null }).catch(() => {});
+          await api.updateLocal([m.id], { resurface: true }).catch(() => {});
           await api.setFlags([m.id], { seen: false }).catch(() => {});
           useApp.getState().refresh();
           useApp.getState().toast(t('snooze.back', { s: m.subject }), 'info', { label: t('common.open'), run: () => { useApp.getState().setMailbox({ scope: 'all', role: 'inbox' }, true); useApp.getState().select(m.id); } });
-          void notifyNative('GCP-Mail', t('snooze.back', { s: m.subject }));
+          void notifyNative(m.from.name || m.from.email, t('snooze.back', { s: m.subject }), { largeBody: `${t('snooze.returned')}\n${m.subject}${m.snippet ? `\n${m.snippet}` : ''}`, summary: t('snooze.returned') });
         }, Math.max(0, new Date(m.snoozedUntil!).getTime() - Date.now()));
       }
     } catch { /* ignora */ }
@@ -79,7 +79,20 @@ export function startSnoozeWatcher() {
   setInterval(tick, 45_000);
 }
 
-export async function notifyNative(title: string, body: string) {
+export interface NotifyExtra {
+  /** texto expandido (Android: estilo "texto grande") */
+  largeBody?: string;
+  /** linha de resumo (Android: conta de e-mail) */
+  summary?: string;
+  /** linhas no estilo caixa de entrada (várias mensagens) */
+  inboxLines?: string[];
+  group?: string;
+}
+
+const isAndroid = typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
+let channelReady = false;
+
+export async function notifyNative(title: string, body: string, extra: NotifyExtra = {}) {
   if (!useApp.getState().settings.notifications) return;
   try {
     const { isTauri } = await import('../../lib/api');
@@ -87,9 +100,24 @@ export async function notifyNative(title: string, body: string) {
       const n = await import('@tauri-apps/plugin-notification');
       let ok = await n.isPermissionGranted();
       if (!ok) ok = (await n.requestPermission()) === 'granted';
-      if (ok) n.sendNotification({ title, body });
+      if (!ok) return;
+      if (isAndroid) {
+        // Canal próprio de e-mails (som e destaque), ícone do GCP-Mail e o logo colorido ao lado, como no Gmail
+        if (!channelReady) {
+          channelReady = true;
+          await n.createChannel({ id: 'mail', name: 'E-mails', description: 'Novos e-mails e lembretes', importance: n.Importance.High, visibility: n.Visibility.Private, vibration: true, lights: true, lightColor: '#5E3FEB' }).catch(() => {});
+        }
+        n.sendNotification({
+          title, body, channelId: 'mail', icon: 'ic_stat_gcpmail', largeIcon: 'ic_large_gcpmail', iconColor: '#5E3FEB', autoCancel: true,
+          ...(extra.inboxLines?.length ? { inboxLines: extra.inboxLines.slice(0, 5) } : extra.largeBody ? { largeBody: extra.largeBody } : {}),
+          ...(extra.summary ? { summary: extra.summary } : {}),
+          ...(extra.group ? { group: extra.group } : {}),
+        });
+      } else {
+        n.sendNotification({ title, body: extra.largeBody ?? body });
+      }
     } else if ('Notification' in window && Notification.permission === 'granted') {
-      new Notification(title, { body });
+      new Notification(title, { body: extra.largeBody ?? body, icon: '/icon.svg' });
     }
   } catch { /* sem notificações */ }
 }

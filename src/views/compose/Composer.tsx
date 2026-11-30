@@ -410,11 +410,30 @@ function ComposerInner({ init }: { init: ComposerInit }) {
           editor.commands.insertContentAt(0, { type: 'rawHtml', attrs: { html: init.html } });
         } else editor.commands.setContent(init.html ? sanitize(init.html) : '<p></p>');
         if (src) {
-          const fromOwn = own.has(src.from.email.toLowerCase());
-          if (init.mode === 'reply') rTo = fromOwn ? notOwn(src.to) : [{ name: src.from.name, email: src.from.email }];
-          else if (init.mode === 'replyAll') {
-            rTo = fromOwn ? notOwn(src.to) : [{ name: src.from.name, email: src.from.email }, ...notOwn(src.to)];
-            rCc = notOwn(src.cc ?? []);
+          if (init.mode === 'reply' || init.mode === 'replyAll') {
+            // Destinatários da resposta, como no Gmail: respeita o "Responder para" (Reply-To) de formulários,
+            // listas e sistemas; numa mensagem enviada por você, responde a quem ela foi enviada.
+            const hdr = (k: string) => Object.entries(src.headers ?? {}).find(([h]) => h.toLowerCase() === k)?.[1] ?? '';
+            const replyTo = tokenize(hdr('reply-to').replace(/\s+/g, ' ')).filter((r) => !r.invalid)
+              .map((r) => ({ email: r.email, name: r.name && !/=\?/.test(r.name) ? r.name : (r.email.toLowerCase() === src.from?.email?.toLowerCase() ? src.from.name : undefined) }));
+            const fromAddr = src.from?.email ? [{ name: src.from.name, email: src.from.email }] : [];
+            // endereços seus: as contas e o próprio remetente quando a mensagem saiu da sua conta (alias)
+            const mine = new Set(own);
+            if (src.folder && /sent|enviad/i.test(src.folder) && src.from?.email) mine.add(src.from.email.toLowerCase());
+            const isMine = (e: string) => mine.has(e.toLowerCase());
+            const fromOwn = !!src.from?.email && isMine(src.from.email);
+            const people = (l: { name?: string; email: string }[] = []) => l.filter((x) => x.email && !isMine(x.email)).map((x) => ({ name: x.name, email: x.email }));
+            const uniq = (l: Recipient[], skip: Recipient[] = []) => {
+              const seen = new Set(skip.map((x) => x.email.toLowerCase()));
+              return l.filter((x) => { const k = x.email.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+            };
+            const primary = fromOwn ? people(src.to) : (replyTo.length ? replyTo : fromAddr);
+            if (init.mode === 'reply') rTo = uniq(primary.length ? primary : [...fromAddr, ...(src.to ?? [])].map((x) => ({ name: x.name, email: x.email })));
+            else {
+              rTo = uniq([...primary, ...(fromOwn ? [] : people(src.to))]);
+              if (!rTo.length) rTo = uniq([...fromAddr, ...(src.to ?? [])].map((x) => ({ name: x.name, email: x.email })));
+              rCc = uniq(people(src.cc), rTo);
+            }
           }
           const base = src.subject || '';
           if (init.mode === 'forward') subj = FWD_PREFIX.test(base) ? base : `${t('editor.prefix.fwd')} ${base}`;

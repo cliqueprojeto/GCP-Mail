@@ -54,6 +54,7 @@
 .mrow-snippet { flex: 1; font-size: 13px; color: var(--muted); }
 .is-unread .mrow-from, .is-unread .mrow-subject { font-weight: 700; }
 .is-unread .mrow-date { color: var(--accent-text); font-weight: 700; }
+.mrow-back { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-text); font-weight: 700; }
 .unread-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
 .chip-xs { height: 18px; font-size: 11px; padding: 0 6px; }
 .mrow-star { position: absolute; right: 8px; top: 9px; border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px; border-radius: 6px; opacity: .55; }
@@ -305,3 +306,7 @@ button.attachments-head:hover { color: var(--text); }
   .bulk-count-label { display: none; }
   .bulk-actions { justify-content: flex-start; mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent); padding-right: 18px; }
 }
+
+/* Puxar para atualizar */
+.ptr { display: flex; align-items: center; justify-content: center; gap: 8px; overflow: hidden; color: var(--muted); font-size: 13px; font-weight: 600; transition: height .18s ease; }
+.ptr.is-ready, .ptr.is-busy { color: var(--accent-text); }

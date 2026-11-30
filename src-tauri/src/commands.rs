@@ -148,7 +148,23 @@ pub async fn messages_fetch_older(state: State<'_, AppState>, account_id: String
 
 #[tauri::command]
 pub async fn send_mail(state: State<'_, AppState>, mail: OutgoingMail) -> R<SendResult> {
-    Ok(state.core.send(&mail).await)
+    let res = state.core.send(&mail).await;
+    // "Enviados" na hora: busca a cópia que o servidor guardou (o Gmail guarda sozinho) logo após o envio.
+    if res.ok && mail.save_to_sent != Some(false) {
+        let core = state.core.clone();
+        let account_id = mail.account_id.clone();
+        tauri::async_runtime::spawn(async move {
+            for delay in [800u64, 4000] {
+                tokio::time::sleep(std::time::Duration::from_millis(delay)).await;
+                let Some(sent) = core.db.folder_by_role(&account_id, "sent") else { return };
+                let r = core.sync_account(&account_id, Some(sent), 20).await;
+                if r.new_messages > 0 {
+                    return;
+                }
+            }
+        });
+    }
+    Ok(res)
 }
 
 #[tauri::command]
