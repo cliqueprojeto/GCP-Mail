@@ -38,6 +38,7 @@ As mensagens ficam **no seu computador** (SQLite embutido), as senhas no **chave
 
 | Versão | Destaques |
 |---|---|
+| **1.1.7** | **Imprimir e exportar e-mails** (conversa ou mensagem) em PDF fiel à tela e Word editável, com cabeçalhos para comprovação; baixar o original .eml; expandir/recolher a conversa; buscar mensagens mais antigas no servidor |
 | **1.1.6** | Arrastar arquivos do computador para a **conversa aberta** do WhatsApp Web (além da lista de conversas) |
 | **1.1.5** | **Arquivados do Gmail** aparecem na pasta Arquivados, com contador |
 | **1.1.4** | **Assinaturas** exatamente como salvas e editáveis no e-mail; **Responder/Encaminhar em cada mensagem** da conversa, favoritar por mensagem e cor pela idade; contadores em todas as pastas; **arquivar tarefas concluídas**; Android com área de escrita maior |

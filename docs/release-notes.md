@@ -1,5 +1,25 @@
 # Notas de versão do GCP-Mail
 
+## 1.1.7 — Imprimir e exportar e-mails para comprovação
+
+### Imprimir e exportar (estilo Gmail)
+- No título da conversa: **Imprimir tudo** (impressora) e **Exportar**, com a conversa inteira em **PDF** ou **Word (.docx)**.
+- Em cada mensagem, o menu **⋮** traz Responder, Responder a todos, Encaminhar, **Imprimir**, **Exportar em PDF**, **Exportar em Word** e **Baixar mensagem (.eml)** — o original, com todos os cabeçalhos.
+- Documento pronto para **comprovação e prestação de contas**: cada mensagem com De, Para, Cc, data completa, assunto, lista de anexos e **Message-ID**, rodapé com a data da exportação e numeração de páginas.
+- **PDF A4 fiel à tela**, com o texto pesquisável e copiável; as quebras de página não cortam linhas ao meio.
+- **Word editável** de verdade (abre no Word, LibreOffice e Google Docs), com cabeçalhos em tabela e o corpo formatado.
+- Imagens remotas do e-mail entram no documento; no celular, “Imprimir” gera o PDF.
+
+### Conversas
+- Botão **Expandir/Recolher todas as mensagens** no título da conversa.
+
+### Caixas
+- **Buscar mais antigas no servidor:** no fim da lista (ou com a pasta vazia) o app baixa as mensagens anteriores às que já estão no aparelho.
+- Na busca, mesmo com resultados, **Não encontrou? Buscar no servidor**.
+
+### Menus
+- **Corrigido:** menus e seletores ficavam abertos ao clicar sobre o corpo do e-mail. Agora fecham ao clicar em qualquer lugar fora, com **Esc** ou ao trocar de janela.
+
 ## 1.1.6 — Soltar arquivos na conversa aberta do WhatsApp
 
 - **Corrigido (Linux):** arquivos soltos na conversa aberta do WhatsApp Web (e de outros WebApps que mostram uma área “solte aqui”) não eram recebidos — só funcionava soltando sobre o nome da conversa na lista. Agora funciona nos dois lugares: na lista de conversas e na área grande da conversa aberta.
