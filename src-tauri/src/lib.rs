@@ -53,6 +53,36 @@ pub fn guard_webkit(view: &webkit2gtk::WebView) {
     });
 }
 
+/// Janela principal: links que pedem janela nova (target="_blank" no corpo dos e-mails, que roda isolado e
+/// sem scripts — o WebKit não deixa o app tratar o clique ali dentro) abrem no navegador padrão do sistema.
+#[cfg(target_os = "linux")]
+pub fn open_new_windows_externally(view: &webkit2gtk::WebView, app: tauri::AppHandle) {
+    use tauri::Emitter;
+    use webkit2gtk::WebViewExt;
+    view.connect_decide_policy(move |_, decision, kind| {
+        use webkit2gtk::{glib::prelude::*, NavigationPolicyDecisionExt, PolicyDecisionExt, URIRequestExt};
+        if kind != webkit2gtk::PolicyDecisionType::NewWindowAction {
+            return false;
+        }
+        let uri = decision
+            .downcast_ref::<webkit2gtk::NavigationPolicyDecision>()
+            .and_then(|d| d.navigation_action())
+            .and_then(|a| a.request())
+            .and_then(|r| r.uri())
+            .map(|u| u.to_string())
+            .unwrap_or_default();
+        let lower = uri.to_ascii_lowercase();
+        if lower.starts_with("mailto:") {
+            // mailto abre o editor do próprio GCP-Mail
+            let _ = app.emit("open-mailto", uri.clone());
+        } else if lower.starts_with("http://") || lower.starts_with("https://") {
+            let _ = tauri_plugin_opener::open_url(uri.as_str(), None::<&str>);
+        }
+        decision.ignore();
+        true
+    });
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // WebKitGTK em Wayland/Hyprland (Omarchy) e GPUs NVIDIA: o renderizador DMA-BUF derruba o
@@ -108,10 +138,12 @@ pub fn run() {
             // Linux (WebKitGTK): libera microfone e câmera para gravar áudio/vídeo no editor.
             #[cfg(target_os = "linux")]
             if let Some(w) = app.get_webview_window("main") {
-                let _ = w.with_webview(|wv| {
+                let app_handle = app.handle().clone();
+                let _ = w.with_webview(move |wv| {
                     use webkit2gtk::{glib::prelude::*, PermissionRequestExt, SettingsExt, WebViewExt};
                     let view = wv.inner();
                     crate::guard_webkit(&view);
+                    crate::open_new_windows_externally(&view, app_handle.clone());
                     crate::webpanel::imp::init(&view);
                     if let Some(settings) = WebViewExt::settings(&view) {
                         settings.set_enable_media_stream(true);

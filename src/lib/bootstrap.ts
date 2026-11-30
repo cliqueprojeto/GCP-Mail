@@ -67,6 +67,14 @@ export async function bootstrap() {
       useApp.setState({ syncing });
       if (e.payload.stage === 'done') { useApp.getState().refresh(); void reloadAccounts(); }
     });
+    // Linux: links mailto: clicados no corpo dos e-mails abrem o editor do próprio app
+    await listen<string>('open-mailto', (e) => {
+      const raw = String(e.payload || '').replace(/^mailto:/i, '');
+      const [addr, query] = raw.split('?');
+      const params = new URLSearchParams(query ?? '');
+      const body = params.get('body') ?? '';
+      useApp.getState().openComposer({ mode: 'new', to: decodeURIComponent(addr || ''), subject: params.get('subject') ?? '', html: body ? `<p>${body.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>` : undefined });
+    });
   }
 }
 
