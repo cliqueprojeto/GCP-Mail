@@ -244,6 +244,7 @@ export async function mockInvoke<T>(cmd: string, args: Record<string, any> = {})
       return r(undefined);
     }
     case 'server_search': return r(0);
+    case 'messages_fetch_older': return r(0);
     case 'messages_mark_all_read': { let n = 0; for (const m of messages) if (accounts.some((a) => a.id === m.accountId) && matches(m, { ...args.q, unread: true })) { m.seen = true; n++; } return r(n); }
     case 'rules_reapply': return r(0);
     case 'send_mail': {

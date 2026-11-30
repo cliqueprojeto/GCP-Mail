@@ -260,6 +260,9 @@ class Imap(Base):
                         t["next"] += 1
                         t["msgs"].append(nm)
                         self.send(f"* {idx+1} EXPUNGE\r\n")
+                elif sub == "SEARCH" and re.search(r'UID (\d+):(\d+)', rest):
+                    a, z = map(int, re.search(r'UID (\d+):(\d+)', rest).groups())
+                    self.send("* SEARCH " + " ".join(str(x["uid"]) for x in ms if a <= x["uid"] <= z) + "\r\n")
                 elif sub == "SEARCH":
                     m = re.search(r'TEXT "([^"]*)"', rest)
                     needle = (m.group(1) if m else "").lower()

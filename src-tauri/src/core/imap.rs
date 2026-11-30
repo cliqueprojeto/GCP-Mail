@@ -388,6 +388,18 @@ pub async fn gmail_archived_uids(s: &mut Session, all_mail: &str) -> MResult<Vec
     Ok(v)
 }
 
+/// UIDs da pasta menores que `below` (para baixar mensagens mais antigas que as já sincronizadas).
+pub async fn uids_below(s: &mut Session, folder: &str, below: u32) -> MResult<Vec<u32>> {
+    if below <= 1 {
+        return Ok(vec![]);
+    }
+    examine(s, folder).await?;
+    let found = with_timeout("search", s.uid_search(format!("UID 1:{}", below - 1))).await?.map_err(|e| imap_err(e, "search"))?;
+    let mut v: Vec<u32> = found.into_iter().filter(|u| *u < below).collect();
+    v.sort_unstable();
+    Ok(v)
+}
+
 pub async fn noop(s: &mut Session) -> bool {
     matches!(tokio::time::timeout(std::time::Duration::from_secs(10), s.noop()).await, Ok(Ok(())))
 }

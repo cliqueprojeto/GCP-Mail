@@ -193,6 +193,22 @@ export function MailView() {
 
   const toggleFilter = (f: string) => { const n = new Set(filters); n.has(f) ? n.delete(f) : n.add(f); setFilters(n); };
 
+  // Mensagens mais antigas que as já baixadas: busca direto no servidor
+  const [olderBusy, setOlderBusy] = useState(false);
+  const olderRole = mb.folder ? null : (mb.role ?? 'inbox');
+  const canFetchOlder = !mb.special && (!!mb.folder || ['inbox', 'sent', 'archive', 'spam', 'trash'].includes(olderRole ?? ''));
+  const fetchOlder = async () => {
+    setOlderBusy(true);
+    try {
+      const ids = scopeIds ?? s.accounts.map((a) => a.id);
+      let n = 0;
+      for (const id of ids) n += await api.fetchOlder(id, mb.folder ?? null, olderRole, 200).catch((e) => { s.toast(t('common.error', { e: String(e) }), 'error'); return 0; });
+      s.refresh();
+      if (n) { setLimit((l) => l + n); s.toast(t('mail.olderFetched', { n }), 'success'); }
+      else s.toast(t('mail.noOlder'));
+    } finally { setOlderBusy(false); }
+  };
+
   const searchServer = async () => {
     setServerBusy(true);
     try {
@@ -315,12 +331,17 @@ export function MailView() {
           ) : items.length ? (
             <>
               <MessageList items={items} selectedId={s.selectedId} checked={checked} onOpen={(m) => s.select(m.id)} onCheck={onCheck} showAccount={mb.scope !== 'account'} />
-              {list.length >= limit && <div className="load-more"><Button size="sm" onClick={() => setLimit(limit + PAGE)}>{t('mail.loadMore')}</Button></div>}
+              {list.length >= limit
+                ? <div className="load-more"><Button size="sm" onClick={() => setLimit(limit + PAGE)}>{t('mail.loadMore')}</Button></div>
+                : s.search
+                  ? <div className="load-more load-older"><span className="muted">{t('mail.notFoundHint')}</span><Button size="sm" icon={<Server size={15} />} loading={serverBusy} onClick={() => void searchServer()}>{t('mail.searchServer')}</Button></div>
+                  : canFetchOlder && <div className="load-more load-older"><span className="muted">{t('mail.olderHint')}</span><Button size="sm" icon={<Server size={15} />} loading={olderBusy} onClick={() => void fetchOlder()}>{t('mail.fetchOlder')}</Button></div>}
             </>
           ) : s.search ? (
             <Empty icon={<Search size={28} />} title={t('mail.empty.search', { q: s.search })} action={<Button icon={<Server size={16} />} loading={serverBusy} onClick={() => void searchServer()}>{t('mail.searchServer')}</Button>} />
           ) : (
-            <Empty icon={mb.special === 'snoozed' ? <Clock size={28} /> : <Inbox size={28} />} title={t('mail.empty.title')} text={t('mail.empty.text')} />
+            <Empty icon={mb.special === 'snoozed' ? <Clock size={28} /> : <Inbox size={28} />} title={t('mail.empty.title')} text={t('mail.empty.text')}
+              action={canFetchOlder ? <Button icon={<Server size={16} />} loading={olderBusy} onClick={() => void fetchOlder()}>{t('mail.fetchOlder')}</Button> : undefined} />
           )}
         </div>
       </section>

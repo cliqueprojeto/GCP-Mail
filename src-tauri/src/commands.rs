@@ -140,6 +140,12 @@ pub async fn server_search(state: State<'_, AppState>, account_id: String, text:
     state.core.server_search(&account_id, &text).await
 }
 
+/// Baixa do servidor mensagens mais antigas que as já sincronizadas (pasta exata ou papel).
+#[tauri::command]
+pub async fn messages_fetch_older(state: State<'_, AppState>, account_id: String, folder: Option<String>, role: Option<String>, count: Option<u32>) -> R<u32> {
+    state.core.fetch_older(&account_id, folder, role, count.unwrap_or(200)).await
+}
+
 #[tauri::command]
 pub async fn send_mail(state: State<'_, AppState>, mail: OutgoingMail) -> R<SendResult> {
     Ok(state.core.send(&mail).await)

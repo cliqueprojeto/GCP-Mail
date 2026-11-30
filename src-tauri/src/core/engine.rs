@@ -708,6 +708,56 @@ impl Core {
         Ok(total)
     }
 
+    /// Baixa do servidor até `count` mensagens mais antigas que a mais antiga já sincronizada na pasta
+    /// (caminho exato ou papel: inbox, sent, archive…). Devolve quantas mensagens novas entraram.
+    pub async fn fetch_older(&self, account_id: &str, folder: Option<String>, role: Option<String>, count: u32) -> Result<u32, String> {
+        let acc = self.db.account(account_id)?;
+        if acc.config.incoming_protocol != IncomingProtocol::Imap {
+            return Ok(0);
+        }
+        let path = match folder {
+            Some(f) => f,
+            None => {
+                let r = role.unwrap_or_else(|| "inbox".into());
+                // Gmail não tem pasta de arquivo: usa "Todos os e-mails"
+                let found = self.db.folder_by_role(account_id, &r).or_else(|| if r == "archive" { self.db.folder_by_role(account_id, "all") } else { None });
+                match found {
+                    Some(p) => p,
+                    None if r == "inbox" => "INBOX".into(),
+                    None => return Ok(0),
+                }
+            }
+        };
+        let known = self.db.recent_uids(account_id, &path, 100_000);
+        let min_known = known.iter().copied().min().unwrap_or(u32::MAX);
+        let ctx = self.classify_ctx();
+        let mut g = self.session(&acc).await.map_err(|e| e.detail)?;
+        let s = g.as_mut().unwrap();
+        let older = match imap::uids_below(s, &path, min_known).await {
+            Ok(v) => v,
+            Err(e) => {
+                *g = None;
+                return Err(e.detail);
+            }
+        };
+        let take: Vec<u32> = older.iter().rev().take(count.clamp(1, 1000) as usize).copied().collect();
+        let mut new_total = 0u32;
+        let mut sorted = take;
+        sorted.sort_unstable();
+        for chunk in sorted.chunks(50) {
+            let fetched = imap::fetch_uids(s, chunk).await.map_err(|e| e.detail)?;
+            for fx in fetched {
+                if let Ok((new, _, _)) = self.store_parsed(&acc, &path, fx.uid, &fx.partial, (fx.seen, fx.flagged, fx.answered), fx.size, fx.internal_date.clone(), fx.bs_attachment, &ctx, None) {
+                    let _ = self.db.set_attachment_names(&format!("{}:{}:{}", acc.id, path, fx.uid), &fx.attachment_names);
+                    if new {
+                        new_total += 1;
+                    }
+                }
+            }
+        }
+        Ok(new_total)
+    }
+
     // ---------------- envio ----------------
     pub async fn send(&self, mail: &OutgoingMail) -> SendResult {
         let acc = match self.db.account(&mail.account_id) {

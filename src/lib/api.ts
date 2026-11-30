@@ -49,6 +49,7 @@ export const api = {
   move: (ids: string[], target: string) => call<void>('message_move', { ids, target }),
   updateLocal: (ids: string[], patch: LocalPatch) => call<void>('message_update_local', { ids, patch }),
   serverSearch: (accountId: string, text: string) => call<number>('server_search', { accountId, text }),
+  fetchOlder: (accountId: string, folder: string | null, role: string | null, count = 200) => call<number>('messages_fetch_older', { accountId, folder, role, count }),
   send: (mail: OutgoingMail) => call<SendResult>('send_mail', { mail }),
   saveAttachment: (messageId: string, index: number, path: string) => call<void>('attachment_save', { messageId, index, path }),
   attachmentData: (messageId: string, index: number) => call<string>('attachment_data', { messageId, index }),

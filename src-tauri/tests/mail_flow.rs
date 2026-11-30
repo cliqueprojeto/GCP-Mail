@@ -133,6 +133,16 @@ async fn full_mail_flow() {
     assert!(n >= 1);
     assert_eq!(core.db.query(&MessageQuery { text: Some("festival".into()), ..Default::default() }).unwrap().len(), 1);
 
+    // "Buscar mais antigas no servidor": outra instalação que só baixou a mensagem mais nova da caixa de entrada
+    let core2 = Core::new(Db::memory(), Secrets::memory(), Arc::new(|_: &str, _v| {}));
+    let acc2 = core2.add_account(cfg(&f, IncomingProtocol::Imap), "senha-certa").unwrap();
+    assert!(core2.sync_account(&acc2.id, Some("INBOX".into()), 1).await.ok);
+    assert_eq!(core2.db.query(&MessageQuery::default()).unwrap().len(), 1);
+    let older = core2.fetch_older(&acc2.id, None, Some("inbox".into()), 200).await.unwrap();
+    assert!(older >= 1, "trouxe mensagens mais antigas");
+    assert_eq!(core2.db.query(&MessageQuery::default()).unwrap().len() as u32, older + 1);
+    assert_eq!(core2.fetch_older(&acc2.id, None, Some("inbox".into()), 200).await.unwrap(), 0, "nada mais antigo");
+
     // Envio com imagem inline + anexo + resposta
     let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
     let out = OutgoingMail {
@@ -207,3 +217,4 @@ async fn full_mail_flow() {
     core.remove_account(&acc.id).await.unwrap();
     assert!(core.db.query(&MessageQuery { account_ids: Some(vec![acc.id.clone()]), ..Default::default() }).unwrap().is_empty());
 }
+

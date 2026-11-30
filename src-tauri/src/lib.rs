@@ -168,6 +168,7 @@ pub fn run() {
             commands::backup_import,
             commands::drive_backup_upload,
             commands::file_write_base64,
+            commands::messages_fetch_older,
             commands::message_save_eml,
             commands::http_image_data_url,
             commands::drive_backup_restore,
