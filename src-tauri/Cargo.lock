@@ -1523,6 +1523,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-biometric",
  "tauri-plugin-dialog",
+ "tauri-plugin-fs",
  "tauri-plugin-notification",
  "tauri-plugin-opener",
  "tauri-plugin-os",

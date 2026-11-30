@@ -87,6 +87,7 @@ export const api = {
   writeTextFile: (path: string, contents: string) => call<void>('file_write_text', { path, contents }),
   writeBase64File: (path: string, data: string) => call<void>('file_write_base64', { path, data }),
   saveEml: (id: string, path: string) => call<void>('message_save_eml', { id, path }),
+  rawMessageBase64: (id: string) => call<string>('message_raw_base64', { id }),
   imageDataUrl: (url: string) => call<string>('http_image_data_url', { url }),
   readTextFile: (path: string) => call<string>('file_read_text', { path }),
 

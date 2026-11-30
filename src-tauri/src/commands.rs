@@ -393,6 +393,14 @@ pub async fn message_save_eml(state: State<'_, AppState>, id: String, path: Stri
     tokio::fs::write(&p, raw).await.map_err(|e| e.to_string())
 }
 
+/// Mensagem original (.eml) em base64 — no Android o arquivo é gravado pelo plugin de arquivos (content://).
+#[tauri::command]
+pub async fn message_raw_base64(state: State<'_, AppState>, id: String) -> R<String> {
+    use base64::Engine;
+    let raw = state.core.raw_message(&id).await?;
+    Ok(base64::engine::general_purpose::STANDARD.encode(raw))
+}
+
 /// Imagem remota como data: URL (para embutir em PDF/Word exportados).
 #[tauri::command]
 pub async fn http_image_data_url(url: String) -> R<String> {

@@ -63,6 +63,7 @@ pub fn run() {
     }
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_os::init());
@@ -170,6 +171,7 @@ pub fn run() {
             commands::file_write_base64,
             commands::messages_fetch_older,
             commands::message_save_eml,
+            commands::message_raw_base64,
             commands::http_image_data_url,
             commands::drive_backup_restore,
             commands::lock_set,

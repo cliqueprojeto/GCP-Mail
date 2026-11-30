@@ -155,18 +155,22 @@ async function mountFrame(html: string): Promise<HTMLIFrameElement> {
   return f;
 }
 
+const isMobile = () => /android|iphone|ipad/i.test(navigator.userAgent);
+const b64ToBytes = (b64: string) => { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+
 async function saveFile(name: string, base64: string, mime: string, filterName: string, ext: string) {
   if (isTauri) {
     const { save } = await import('@tauri-apps/plugin-dialog');
     const path = await save({ defaultPath: name, filters: [{ name: filterName, extensions: [ext] }] });
     if (!path) return false;
-    await api.writeBase64File(path, base64);
+    // Android: o diálogo devolve um endereço content:// — só o plugin de arquivos sabe gravar nele
+    if (isMobile() || !/^([a-z]:[\\/]|\/)/i.test(path)) {
+      const { writeFile } = await import('@tauri-apps/plugin-fs');
+      await writeFile(path, b64ToBytes(base64));
+    } else await api.writeBase64File(path, base64);
     return true;
   }
-  const bin = atob(base64);
-  const u = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-  const url = URL.createObjectURL(new Blob([u], { type: mime }));
+  const url = URL.createObjectURL(new Blob([b64ToBytes(base64)], { type: mime }));
   const a = document.createElement('a');
   a.href = url; a.download = name; a.style.display = 'none';
   document.body.appendChild(a); a.click(); a.remove();
@@ -195,8 +199,8 @@ export async function exportPdf(msgs: MessageFull[], o: ExportOptions) {
     const d = f.contentDocument!;
     const root = d.documentElement;
     const totalH = root.scrollHeight;
-    const scale = 2;
-    const canvas = await html2canvas(root, { scale, backgroundColor: '#ffffff', useCORS: true, logging: false, width: 794, height: totalH, windowWidth: 794, windowHeight: totalH });
+    // celular: resolução um pouco menor e uma imagem por página (o Android limita o tamanho de cada imagem)
+    const scale = isMobile() ? 1.6 : 2;
 
     // quebras de página nas bordas de blocos (não corta linhas de texto ao meio)
     const marginTop = 10 * PX_PER_MM, marginBottom = 14 * PX_PER_MM;
@@ -234,14 +238,10 @@ export async function exportPdf(msgs: MessageFull[], o: ExportOptions) {
       texts.push({ y: r.top, x: r.left, h: fs, s });
     }
 
-    breaks.forEach(([y0, y1], i) => {
+    for (let i = 0; i < breaks.length; i++) {
+      const [y0, y1] = breaks[i];
       if (i > 0) pdf.addPage();
-      const slice = document.createElement('canvas');
-      slice.width = canvas.width;
-      slice.height = Math.max(1, Math.round((y1 - y0) * scale));
-      const g = slice.getContext('2d')!;
-      g.fillStyle = '#ffffff'; g.fillRect(0, 0, slice.width, slice.height);
-      g.drawImage(canvas, 0, Math.round(y0 * scale), canvas.width, slice.height, 0, 0, slice.width, slice.height);
+      const slice = await html2canvas(root, { scale, backgroundColor: '#ffffff', useCORS: true, logging: false, x: 0, y: y0, width: 794, height: Math.max(1, y1 - y0), windowWidth: 794, windowHeight: totalH, scrollX: 0, scrollY: 0 });
       const hMm = (y1 - y0) / PX_PER_MM;
       pdf.addImage(slice.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 10, 210, hMm, undefined, 'FAST');
       // camada de texto invisível
@@ -255,7 +255,7 @@ export async function exportPdf(msgs: MessageFull[], o: ExportOptions) {
       pdf.setFontSize(8); pdf.setTextColor(130, 125, 150);
       pdf.text(`GCP-Mail · ${(o.title || '').slice(0, 70)}`, 12, 290);
       pdf.text(`${tr('exp.page', { i: i + 1, n: breaks.length })} · ${now}`, 198, 290, { align: 'right' });
-    });
+    }
     const b64 = pdf.output('datauristring').split(',')[1] ?? '';
     return await saveFile(exportFileName(o.title, 'pdf'), b64, 'application/pdf', 'PDF', 'pdf');
   } finally { f.remove(); }
@@ -328,7 +328,10 @@ export async function saveEml(m: MessageFull) {
   const { save } = await import('@tauri-apps/plugin-dialog');
   const path = await save({ defaultPath: exportFileName(m.subject, 'eml'), filters: [{ name: 'E-mail (.eml)', extensions: ['eml'] }] });
   if (!path) return false;
-  await api.saveEml(m.id, path);
+  if (isMobile() || !/^([a-z]:[\\/]|\/)/i.test(path)) {
+    const { writeFile } = await import('@tauri-apps/plugin-fs');
+    await writeFile(path, b64ToBytes(await api.rawMessageBase64(m.id)));
+  } else await api.saveEml(m.id, path);
   return true;
 }
 

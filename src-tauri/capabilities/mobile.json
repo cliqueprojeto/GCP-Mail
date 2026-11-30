@@ -1,8 +1,16 @@
 {
   "$schema": "../gen/schemas/mobile-schema.json",
   "identifier": "mobile",
-  "description": "Biometria no Android/iOS",
-  "platforms": ["android", "iOS"],
-  "windows": ["main"],
-  "permissions": ["biometric:default"]
+  "description": "Biometria e gravação de arquivos escolhidos pelo usuário (exportar PDF/Word) no Android/iOS",
+  "platforms": [
+    "android",
+    "iOS"
+  ],
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "biometric:default",
+    "fs:allow-write-file"
+  ]
 }
