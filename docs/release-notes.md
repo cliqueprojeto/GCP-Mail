@@ -12,7 +12,7 @@
 - **Sem piscar:** a atualização automática não recria o e-mail aberto nem redesenha a lista inteira; só muda o que mudou.
 
 ### Responder
-- **Responder e Responder a todos** preenchem os destinatários com mais precisão: respeitam o “Responder para” (Reply-To) de formulários, listas e sistemas, tratam e-mails enviados por você (inclusive de aliases) e nunca deixam o campo vazio.
+- **Responder e Responder a todos** preenchem os destinatários com mais precisão: respeitam o “Responder para” (Reply-To) de formulários, listas e sistemas, tratam e-mails enviados por você (inclusive de aliases e para você mesmo) e nunca deixam o campo vazio. **Outras contas sincronizadas no app** (de colegas do setor) agora entram normalmente nos destinatários: só sai o endereço que está respondendo.
 
 ### Android
 - **Puxe a lista para baixo para atualizar** — sincroniza só a conta da caixa aberta (ou todas, na caixa unificada).
