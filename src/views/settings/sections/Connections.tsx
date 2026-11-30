@@ -86,7 +86,8 @@ export function ConnectionsSection() {
     setBusy(`mail:${a.email}`);
     try {
       // Microsoft: o token de e-mail (IMAP/SMTP) exige consentimento próprio.
-      const id = a.provider === 'microsoft' ? await signInWith('microsoft', 'mail', t, a.email) : { email: a.email, name: a.name ?? '' };
+      // o acesso ao e-mail tem consentimento próprio (Microsoft e Google)
+      const id = await signInWith(a.provider, 'mail', t, a.email);
       if (id) { await addOAuthMailAccount(a.provider, id); patchAcc(a, { mail: true }); }
     } catch (e) { s.toast(t('common.error', { e: String(e instanceof Error ? e.message : e) }), 'error'); }
     finally { setBusy(null); }

@@ -99,7 +99,8 @@ pub fn scopes(p: Provider, purpose: Purpose) -> String {
     match p {
         Provider::Google => {
             let mut s = "openid email profile https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/tasks https://www.googleapis.com/auth/contacts https://www.googleapis.com/auth/drive.file".to_string();
-            if cfg::GOOGLE_MAIL_SCOPE {
+            // Acesso ao e-mail (IMAP/SMTP) só quando a pessoa adiciona a conta Gmail ("Entrar com Google" no e-mail)
+            if cfg::GOOGLE_MAIL_SCOPE && purpose == Purpose::Mail {
                 s.push_str(" https://mail.google.com/");
             }
             s
