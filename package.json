@@ -47,6 +47,7 @@
     "html2canvas-pro": "2.6.4",
     "ical.js": "^2.2.1",
     "jspdf": "4.2.1",
+    "jszip": "3.10.1",
     "lucide-react": "^1.83.0",
     "pdfjs-dist": "^6.5.438",
     "qrcode": "^1.5.4",

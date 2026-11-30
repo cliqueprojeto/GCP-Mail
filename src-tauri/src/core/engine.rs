@@ -540,6 +540,11 @@ impl Core {
         Ok(MessageFull { summary, html: p.html, text: p.text, attachments: p.attachments, headers: Some(headers) })
     }
 
+    /// Mensagem original (RFC 822) — usada em "Baixar mensagem (.eml)".
+    pub async fn raw_message(&self, id: &str) -> Result<Vec<u8>, String> {
+        self.raw_body(id).await.map_err(|e| e.detail)
+    }
+
     pub async fn attachment(&self, id: &str, index: u32) -> Result<(Vec<u8>, String), String> {
         let raw = self.raw_body(id).await.map_err(|e| e.detail)?;
         let p = parse::parse_message(&raw, false);

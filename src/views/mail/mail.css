@@ -291,3 +291,4 @@ button.attachments-head:hover { color: var(--text); }
   .attachments:not(.show-all) .att-extra { display: none; }
   .att-more { display: inline-flex; }
 }
+.thread-item-head > .thread-item-meta { min-width: min(180px, 100%); flex: 1 1 180px; }

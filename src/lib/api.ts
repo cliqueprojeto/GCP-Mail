@@ -84,6 +84,9 @@ export const api = {
   attachmentTemp: (messageId: string, index: number, filename: string) => call<string>('attachment_temp', { messageId, index, filename }),
   readDroppedFile: (path: string) => call<{ name: string; mime: string; size: number; data: string }>('file_read_dropped', { path }),
   writeTextFile: (path: string, contents: string) => call<void>('file_write_text', { path, contents }),
+  writeBase64File: (path: string, data: string) => call<void>('file_write_base64', { path, data }),
+  saveEml: (id: string, path: string) => call<void>('message_save_eml', { id, path }),
+  imageDataUrl: (url: string) => call<string>('http_image_data_url', { url }),
   readTextFile: (path: string) => call<string>('file_read_text', { path }),
 
   // OAuth (Google / Microsoft): login pelo navegador e chamadas autenticadas às APIs oficiais

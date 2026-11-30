@@ -361,6 +361,38 @@ pub async fn file_write_text(path: String, contents: String) -> R<()> {
     tokio::fs::write(&p, contents).await.map_err(|e| e.to_string())
 }
 
+/// Grava um arquivo binário (base64) escolhido pelo usuário num diálogo de salvar (PDF, Word…).
+#[tauri::command]
+pub async fn file_write_base64(path: String, data: String) -> R<()> {
+    use base64::Engine;
+    let p = std::path::PathBuf::from(&path);
+    if !p.is_absolute() {
+        return Err("Caminho inválido".into());
+    }
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data.trim()).map_err(|e| e.to_string())?;
+    if bytes.len() > 200 * 1024 * 1024 {
+        return Err("Arquivo grande demais".into());
+    }
+    tokio::fs::write(&p, bytes).await.map_err(|e| e.to_string())
+}
+
+/// Salva a mensagem original (.eml), com todos os cabeçalhos — útil para comprovação.
+#[tauri::command]
+pub async fn message_save_eml(state: State<'_, AppState>, id: String, path: String) -> R<()> {
+    let p = std::path::PathBuf::from(&path);
+    if !p.is_absolute() {
+        return Err("Caminho inválido".into());
+    }
+    let raw = state.core.raw_message(&id).await?;
+    tokio::fs::write(&p, raw).await.map_err(|e| e.to_string())
+}
+
+/// Imagem remota como data: URL (para embutir em PDF/Word exportados).
+#[tauri::command]
+pub async fn http_image_data_url(url: String) -> R<String> {
+    http::image_data_url(&url).await
+}
+
 /// Lê um arquivo de texto escolhido pelo usuário em um diálogo de abrir (importações).
 #[tauri::command]
 pub async fn file_read_text(path: String) -> R<String> {

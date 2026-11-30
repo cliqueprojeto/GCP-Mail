@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
-import { UserPlus } from 'lucide-react';
+import { ChevronsDownUp, ChevronsUpDown, FileDown, FileType2, MoreVertical, Printer, UserPlus } from 'lucide-react';
+import { runExport } from '../../lib/exportMail';
 import { NeuroIcon } from '../../ui/NeuroIcon';
 import {
   Archive, ArrowLeft, Bot, CalendarPlus, ChevronDown, ChevronUp, Download, FileText, Forward, Inbox, ListChecks, MailOpen, MoreHorizontal,
@@ -186,6 +187,14 @@ function ThreadItem({ m, expanded, onToggle, age, total }: { m: MessageSummary; 
     const src = full ?? await api.message(m.id).catch(() => null);
     if (src) useApp.getState().openComposer({ mode, source: src });
   };
+  const getFull = async () => full ?? await api.message(m.id).catch(() => null);
+  const respondTo = async (mode: 'reply' | 'replyAll' | 'forward') => { const src = await getFull(); if (src) useApp.getState().openComposer({ mode, source: src }); };
+  const exportOne = async (kind: 'print' | 'pdf' | 'docx' | 'eml') => {
+    const src = await getFull();
+    if (!src) return;
+    const acc = accounts.find((a) => a.id === src.accountId);
+    await runExport(kind, [src], { title: src.subject, account: acc?.email });
+  };
   const toggleStar = (e: React.MouseEvent) => { e.stopPropagation(); void mailActions.star([m], !flagged); setFlagged(!flagged); };
   // cor pela idade: 0 = mais recente (verde forte) … mais antigas cada vez mais neutras
   const strength = total > 1 ? Math.round(100 - (age / (total - 1)) * 85) : 100;
@@ -213,6 +222,17 @@ function ThreadItem({ m, expanded, onToggle, age, total }: { m: MessageSummary; 
             <IconButton size="sm" className="ti-reply" label={t('mail.reply')} icon={<Reply size={16} />} onClick={(e) => void respond(e, 'reply')} />
             <IconButton size="sm" className="ti-replyall" label={t('mail.replyAll')} icon={<ReplyAll size={16} />} onClick={(e) => void respond(e, 'replyAll')} />
             <IconButton size="sm" className="ti-forward" label={t('mail.forward')} icon={<Forward size={16} />} onClick={(e) => void respond(e, 'forward')} />
+            <Menu align="right" width={260} trigger={(o) => <IconButton size="sm" label={t('mail.more')} icon={<MoreVertical size={16} />} onClick={(e) => { e.stopPropagation(); o(); }} />}
+              items={[
+                { label: t('mail.reply'), icon: <Reply size={15} />, onClick: () => void respondTo('reply') },
+                { label: t('mail.replyAll'), icon: <ReplyAll size={15} />, onClick: () => void respondTo('replyAll') },
+                { label: t('mail.forward'), icon: <Forward size={15} />, onClick: () => void respondTo('forward') },
+                { divider: true, label: '' },
+                { label: t('exp.print'), icon: <Printer size={15} />, onClick: () => void exportOne('print') },
+                { label: t('exp.pdf'), icon: <FileDown size={15} />, onClick: () => void exportOne('pdf') },
+                { label: t('exp.docx'), icon: <FileType2 size={15} />, onClick: () => void exportOne('docx') },
+                { label: t('exp.eml'), icon: <Download size={15} />, onClick: () => void exportOne('eml') },
+              ]} />
           </div>
         </div>
       </header>
@@ -282,6 +302,10 @@ export function Reader({ onBack }: { onBack: () => void }) {
   const byNewest = [...msgs].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map((x) => x.id);
   const ageOf = (m: MessageSummary) => Math.max(0, byNewest.indexOf(m.id));
   const threadStarred = msgs.some((x) => x.flagged) || head.flagged;
+  const exportThread = async (kind: 'print' | 'pdf' | 'docx') => {
+    const fulls = (await Promise.all(msgs.map((x) => (x.id === head.id ? Promise.resolve(head) : api.message(x.id).catch(() => null))))).filter(Boolean) as MessageFull[];
+    await runExport(kind, fulls, { title: head.subject, account: acc?.email });
+  };
   const starThread = () => {
     const on = !threadStarred;
     void mailActions.star(msgs, on);
@@ -312,6 +336,10 @@ export function Reader({ onBack }: { onBack: () => void }) {
             { label: t('mail.replyAll'), icon: <ReplyAll size={15} />, onClick: () => s.openComposer({ mode: 'replyAll', source: head }) },
             { label: t('mail.forward'), icon: <Forward size={15} />, onClick: () => s.openComposer({ mode: 'forward', source: head }) },
             { divider: true, label: '' },
+            { label: msgs.length > 1 ? t('exp.printAll') : t('exp.print'), icon: <Printer size={15} />, onClick: () => void exportThread('print') },
+            { label: msgs.length > 1 ? t('exp.pdfAll') : t('exp.pdf'), icon: <FileDown size={15} />, onClick: () => void exportThread('pdf') },
+            { label: msgs.length > 1 ? t('exp.docxAll') : t('exp.docx'), icon: <FileType2 size={15} />, onClick: () => void exportThread('docx') },
+            { divider: true, label: '' },
             { label: t('mail.createTask'), icon: <ListChecks size={15} />, onClick: () => void import('../tasks/TaskListPicker').then((m) => m.askTaskList([head])) },
             { label: t('mail.createEvent'), icon: <CalendarPlus size={15} />, onClick: () => void import('../../lib/reminders').then((m) => m.createEventFromMessage(head)) },
             ...CategoryMenuItems([head]),
@@ -330,6 +358,19 @@ export function Reader({ onBack }: { onBack: () => void }) {
               {msgs.length > 1 && <span className="badge">{t('mail.inThread', { n: msgs.length })}</span>}
             </div>
           </div>
+          {msgs.length > 1 && (() => {
+            const allOpen = msgs.every((x) => open[x.id]);
+            return <IconButton label={allOpen ? t('mail.collapseAll') : t('mail.expandAll')} icon={allOpen ? <ChevronsDownUp size={19} /> : <ChevronsUpDown size={19} />}
+              onClick={() => setOpen(allOpen ? { __all: true } : { __all: true, ...Object.fromEntries(msgs.map((x) => [x.id, true])) })} />;
+          })()}
+          <IconButton label={msgs.length > 1 ? t('exp.printAll') : t('exp.print')} icon={<Printer size={19} />} onClick={() => void exportThread('print')} />
+          <Menu align="right" width={270} trigger={(o) => <IconButton label={t('exp.export')} icon={<FileDown size={19} />} onClick={o} />}
+            items={[
+              { label: msgs.length > 1 ? t('exp.printAll') : t('exp.print'), icon: <Printer size={15} />, onClick: () => void exportThread('print') },
+              { label: msgs.length > 1 ? t('exp.pdfAll') : t('exp.pdf'), icon: <FileDown size={15} />, onClick: () => void exportThread('pdf') },
+              { label: msgs.length > 1 ? t('exp.docxAll') : t('exp.docx'), icon: <FileType2 size={15} />, onClick: () => void exportThread('docx') },
+              ...(msgs.length === 1 ? [{ label: t('exp.eml'), icon: <Download size={15} />, onClick: () => void runExport('eml', [head], { title: head.subject }) }] : []),
+            ]} />
           <IconButton label={threadStarred ? (msgs.length > 1 ? t('mail.unstarThread') : t('mail.unstar')) : (msgs.length > 1 ? t('mail.starThread') : t('mail.star'))} icon={<Star size={19} fill={threadStarred ? 'currentColor' : 'none'} />} className={threadStarred ? 'star-on' : ''} onClick={starThread} />
         </div>
         <div className="reply-actions">

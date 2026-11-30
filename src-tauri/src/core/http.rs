@@ -87,3 +87,25 @@ pub async fn request(method: &str, url: &str, headers: &std::collections::HashMa
     }
     Ok((status, String::from_utf8_lossy(&buf).to_string()))
 }
+
+/// Baixa uma imagem (até 8 MB) e devolve como data: URL — para embutir imagens remotas em PDFs e documentos Word.
+pub async fn image_data_url(url: &str) -> Result<String, String> {
+    use base64::Engine;
+    check_url(url, false)?;
+    let mut resp = client(20)?.get(url).send().await.map_err(|e| e.to_string())?;
+    if !resp.status().is_success() {
+        return Err(format!("HTTP {}", resp.status().as_u16()));
+    }
+    let mime = resp.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").split(';').next().unwrap_or("").trim().to_string();
+    if !mime.starts_with("image/") {
+        return Err("Não é uma imagem".into());
+    }
+    let mut buf: Vec<u8> = vec![];
+    while let Some(chunk) = resp.chunk().await.map_err(|e| e.to_string())? {
+        buf.extend_from_slice(&chunk);
+        if buf.len() > 8 * 1024 * 1024 {
+            return Err("Imagem grande demais".into());
+        }
+    }
+    Ok(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(buf)))
+}
