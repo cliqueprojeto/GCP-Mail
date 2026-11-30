@@ -1,5 +1,22 @@
 # Notas de versão do GCP-Mail
 
+## 1.1.8 — Android afinado, gestos e tarefas mais completas
+
+### Android
+- **Corrigido:** imprimir e exportar e-mails (PDF, Word e .eml) falhava com “Caminho inválido”. Agora os arquivos são salvos onde você escolher, e “Imprimir” gera o PDF.
+- **Gestos de voltar e avançar:** o gesto/botão “voltar” do sistema volta passo a passo dentro do app (e-mail aberto, pasta, tela); deslizar da borda esquerda volta e da borda direita (no meio da tela) avança, com indicador e um limiar para não disparar sem querer.
+- Barra de **e-mails selecionados** compacta, sem sobrepor os botões, e com **exportar/imprimir os selecionados** num documento só.
+- **Aparência:** cartões como “Fonte padrão dos e-mails” não espremem mais o título.
+- **Construtor de e-mails** adaptado: barra de visualização numa linha e tabelas que cabem no modo celular.
+- PDFs longos gerados página por página (sem estourar a memória do celular).
+
+### Tarefas
+- Tarefa criada a partir de um e-mail mostra o **e-mail formatado** nos detalhes, como no leitor.
+- **Tarefas repetidas:** editar só esta ou **toda a série**, **excluir a série inteira** e **parar de repetir** — sincronizado com Google Tarefas/Microsoft To Do.
+
+### E-mails
+- **Exportar/imprimir os e-mails selecionados** na lista (também no computador).
+
 ## 1.1.7 — Imprimir e exportar e-mails para comprovação
 
 ### Imprimir e exportar (estilo Gmail)

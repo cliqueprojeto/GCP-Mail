@@ -1,6 +1,6 @@
 [package]
 name = "gcp-mail"
-version = "1.1.7"
+version = "1.1.8"
 description = "GCP-Mail — cliente de e-mail premium da Gestão Cultural Pro"
 authors = ["Bruno Albertini | Gestão Cultural Pro"]
 license = "GPL-3.0-or-later"
