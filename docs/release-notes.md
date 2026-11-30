@@ -6,6 +6,9 @@
 - **Mensagens adiadas voltam no topo da caixa de entrada, como não lidas**, mostrando a hora em que voltaram (a data original continua no e-mail).
 - **Adiados do Gmail espelhados:** o que você adia no Gmail (web ou celular) aparece em “Adiados” no GCP-Mail e, quando volta lá, sobe para o topo aqui. Esses adiados não aparecem mais por engano em “Arquivados”.
 
+### macOS
+- **Novo instalador para Mac:** um só `.dmg` universal, nativo em **Intel e Apple Silicon (série M)**. Na primeira abertura, botão direito no app → **Abrir** (o app ainda não tem assinatura da Apple).
+
 ### Computador e celular iguais
 - **Nova: sincronização entre aparelhos.** Com a conta Google conectada (a mesma nos dois aparelhos), **adiados feitos no GCP-Mail, marcadores e categorias** — tanto as definições quanto o que foi marcado em cada mensagem — ficam iguais no computador e no celular, em segundos. Fica em **Configurações → Backup**, vem ligada e pode ser desligada (desligar apaga os dados da nuvem).
 - Privacidade: a nuvem do GCP-Mail (Google Cloud) guarda só códigos que identificam as mensagens, sem conteúdo, assunto ou remetente. Lidos, favoritos, pastas e enviados continuam vindo do próprio servidor de e-mail.

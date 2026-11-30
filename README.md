@@ -6,11 +6,11 @@
 
 **Cliente de e-mail premium: várias contas numa caixa unificada, Neuro Mails, editor com “/”, IA, tarefas, calendário, contatos, mail marketing e WebApps integrados — nativo e com os seus dados no seu computador.**
 
-Gratuito · Sem anúncios · Linux, Windows e Android · Português, English e Español
+Gratuito · Sem anúncios · Linux, Windows, macOS e Android · Português, English e Español
 
 [![Última versão](https://img.shields.io/github/v/release/cliqueprojeto/GCP-Mail?label=vers%C3%A3o&color=7c5cff)](https://github.com/cliqueprojeto/GCP-Mail/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/cliqueprojeto/GCP-Mail/total?color=4cc3f5)](https://github.com/cliqueprojeto/GCP-Mail/releases)
-![Plataformas](https://img.shields.io/badge/Linux%20%C2%B7%20Windows%20%C2%B7%20Android-ec4899)
+![Plataformas](https://img.shields.io/badge/Linux%20%C2%B7%20Windows%20%C2%B7%20macOS%20%C2%B7%20Android-ec4899)
 ![Idiomas](https://img.shields.io/badge/PT%20%C2%B7%20EN%20%C2%B7%20ES-34d399)
 [![Licença](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-f59e0b)](LICENSE)
 
@@ -167,6 +167,7 @@ Baixe o arquivo do seu sistema na [página da última versão](https://github.co
 | **Fedora, openSUSE, RHEL** | `GCP-Mail-x.y.z-1.x86_64.rpm` | Dê dois cliques e escolha **Instalar**. |
 | **Qualquer Linux** | `GCP-Mail_x.y.z_amd64.AppImage` | Torne executável e abra. |
 | **Windows 10/11** | `GCP-Mail_x.y.z_x64-setup.exe` ou `.msi` | Dê dois cliques e avance. |
+| **macOS (Intel e série M)** | `GCP-Mail_x.y.z_universal.dmg` | Abra e arraste o GCP-Mail para **Aplicativos**. Na primeira vez: botão direito no app → **Abrir**. |
 | **Android 7.0+ (celular e tablet)** | `GCP-Mail_x.y.z_android.apk` | Baixe pelo celular, toque no arquivo, permita *Instalar apps desconhecidos* e confirme. |
 
 <details>
@@ -196,6 +197,8 @@ Quando sai uma versão nova, aparece um aviso no topo do app. Em **Atualizar ago
 <summary><b>Avisos de segurança no primeiro uso (Windows)</b></summary>
 
 O GCP-Mail ainda não usa certificado pago de assinatura de código, por isso o Windows pode exibir um aviso na primeira vez: clique em **Mais informações → Executar assim mesmo**.
+
+No **macOS**, o aviso é “não é possível verificar o desenvolvedor”: clique com o botão direito no GCP-Mail em Aplicativos → **Abrir** → **Abrir**. Se aparecer “está danificado”, rode no Terminal `xattr -cr /Applications/GCP-Mail.app` e abra de novo.
 </details>
 
 <details>
@@ -291,7 +294,7 @@ cd src-tauri && cargo test   # núcleo IMAP/SMTP/POP3 contra servidor TLS local
 npm run tauri build      # instaladores do seu sistema
 ```
 
-Requisitos: Node 22, Rust estável e, no Linux, `libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev`. Para lançar uma versão: atualize `version` em `package.json`, `src-tauri/Cargo.toml` e `src-tauri/tauri.conf.json`, escreva as notas em [docs/release-notes.md](docs/release-notes.md) e crie a tag `vX.Y.Z` — ou use **Actions → Release → Run workflow** informando a versão. O [release.yml](.github/workflows/release.yml) compila e publica os instaladores de Linux (Arch, deb, rpm, AppImage), Windows e Android. As capturas desta página são geradas por `tests/docs-shots.cjs`.
+Requisitos: Node 22, Rust estável e, no Linux, `libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev`. Para lançar uma versão: atualize `version` em `package.json`, `src-tauri/Cargo.toml` e `src-tauri/tauri.conf.json`, escreva as notas em [docs/release-notes.md](docs/release-notes.md) e crie a tag `vX.Y.Z` — ou use **Actions → Release → Run workflow** informando a versão. O [release.yml](.github/workflows/release.yml) compila e publica os instaladores de Linux (Arch, deb, rpm, AppImage), Windows, macOS (universal: Intel e série M) e Android. As capturas desta página são geradas por `tests/docs-shots.cjs`.
 
 Estrutura: `src/` interface (React + TypeScript), `src-tauri/` núcleo nativo (Rust: IMAP, POP3, SMTP, SQLite, cofre de senhas, IA, backup, atualizador, WebApps), `tracking/` servidor opcional de métricas de campanhas, `packaging/arch/` pacote Arch.
 
@@ -316,7 +319,7 @@ Software livre sob a [GNU General Public License v3.0](LICENSE) ou posterior. Co
 
 ## 🇺🇸 English
 
-**GCP-Mail** is a premium email client that brings all your accounts into one unified inbox, with **Neuro Mails** (a network map linking emails, tasks and templates through synapses), a `/` command editor, built-in AI, tasks, calendar, contacts, email marketing and integrated **web apps** — native for Linux, Windows and Android, with your data stored on your own device.
+**GCP-Mail** is a premium email client that brings all your accounts into one unified inbox, with **Neuro Mails** (a network map linking emails, tasks and templates through synapses), a `/` command editor, built-in AI, tasks, calendar, contacts, email marketing and integrated **web apps** — native for Linux, Windows, macOS and Android, with your data stored on your own device.
 
 - **Accounts:** Gmail, Outlook/Microsoft 365, Yahoo, iCloud, Zoho, Proton Bridge, Hostinger, Brazilian providers, IMAP and POP3, with a step-by-step connection test and actionable errors.
 - **Inbox:** unified or per account (Alt+1…9), privacy mode, color categories, labels, rules, snooze, Archived and Attachments boxes, Gmail-style advanced search with contact suggestions.
@@ -332,7 +335,7 @@ Download the installer for your system from the [latest release](https://github.
 
 ## 🇪🇸 Español
 
-**GCP-Mail** es un cliente de correo premium que reúne todas tus cuentas en una bandeja unificada, con **Neuro Mails** (un mapa en red que conecta correos, tareas y plantillas mediante sinapsis), editor con comandos `/`, IA integrada, tareas, calendario, contactos, email marketing y **web apps** integradas — nativo para Linux, Windows y Android, con tus datos en tu propio dispositivo.
+**GCP-Mail** es un cliente de correo premium que reúne todas tus cuentas en una bandeja unificada, con **Neuro Mails** (un mapa en red que conecta correos, tareas y plantillas mediante sinapsis), editor con comandos `/`, IA integrada, tareas, calendario, contactos, email marketing y **web apps** integradas — nativo para Linux, Windows, macOS y Android, con tus datos en tu propio dispositivo.
 
 - **Cuentas:** Gmail, Outlook/Microsoft 365, Yahoo, iCloud, Zoho, Proton Bridge, Hostinger, IMAP y POP3, con prueba de conexión paso a paso.
 - **Bandeja:** unificada o por cuenta, modo privacidad, categorías, etiquetas, reglas, posponer, Archivados y Adjuntos, búsqueda avanzada con sugerencias.

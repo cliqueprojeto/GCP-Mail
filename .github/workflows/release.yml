@@ -13,6 +13,10 @@ on:
         description: 'Gerar só o APK (release já publicada)'
         type: boolean
         default: false
+      only_macos:
+        description: 'Gerar só o macOS (release já publicada)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -30,11 +34,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: ubuntu-22.04
-            args: --bundles deb,rpm,appimage
-          - platform: windows-latest
-            args: --bundles nsis,msi
+        # macOS universal: um só .dmg nativo para Intel e Apple Silicon (série M). Sem assinatura Apple:
+        # na primeira abertura, botão direito → Abrir.
+        include: ${{ fromJSON(inputs.only_macos && '[{"platform":"macos-latest","args":"--target universal-apple-darwin --bundles app,dmg"}]' || '[{"platform":"ubuntu-22.04","args":"--bundles deb,rpm,appimage"},{"platform":"windows-latest","args":"--bundles nsis,msi"},{"platform":"macos-latest","args":"--target universal-apple-darwin --bundles app,dmg"}]') }}
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
@@ -43,6 +45,8 @@ jobs:
           node-version: 22
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ startsWith(matrix.platform, 'macos') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
@@ -79,6 +83,7 @@ jobs:
 
   arch:
     needs: desktop
+    if: ${{ !inputs.only_macos }}
     runs-on: ubuntu-latest
     container: archlinux:base-devel
     steps:
@@ -104,7 +109,7 @@ jobs:
 
   android:
     needs: desktop
-    if: ${{ always() && (needs.desktop.result == 'success' || needs.desktop.result == 'skipped') }}
+    if: ${{ always() && !inputs.only_macos && (needs.desktop.result == 'success' || needs.desktop.result == 'skipped') }}
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4

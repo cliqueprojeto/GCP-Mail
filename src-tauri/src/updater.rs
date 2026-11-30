@@ -112,6 +112,11 @@ fn install(kind: &str, file: &Path) -> R<String> {
             Command::new(file).spawn().map_err(|e| e.to_string())?;
             Ok("exit".into())
         }
+        "macos" => {
+            // Abre o .dmg no Finder (arrastar para Aplicativos substitui a versão antiga); o app fecha.
+            Command::new("open").arg(file).spawn().map_err(|e| e.to_string())?;
+            Ok("exit".into())
+        }
         _ => Err("Atualização automática indisponível nesta instalação.".into()),
     }
 }
