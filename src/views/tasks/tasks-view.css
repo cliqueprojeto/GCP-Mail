@@ -187,3 +187,9 @@
 .tv-source-body { border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--border); background: #fff; max-height: 520px; overflow-y: auto; }
 .tv-source-empty { margin: 0; font-size: 13px; }
 .tv-source .btn { align-self: flex-start; }
+
+/* Série de tarefas repetidas */
+.tv-series { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: var(--radius); background: var(--accent-soft); color: var(--accent-soft-text); }
+.tv-series-label { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px; }
+.tv-series .segmented { margin-left: auto; }
+.tv-series-hint { flex: 1 1 100%; font-size: 12px; }

@@ -23,6 +23,8 @@ export interface Task {
   archived?: boolean;
   status?: TaskStatus;
   repeat?: TaskRepeat | null;
+  /** Mesma série de tarefas repetidas (id da primeira ocorrência) */
+  seriesId?: string;
   remoteId?: string;
   parentId?: string | null;
   order: number;
@@ -61,6 +63,12 @@ interface State {
   updateList: (id: string, p: Partial<TaskList>) => Promise<void>;
   clearCompleted: (listId: string) => Promise<Task[]>;
   setArchived: (ids: string[], archived: boolean) => Promise<void>;
+  /** Ocorrências da mesma série (inclui a própria tarefa) */
+  seriesOf: (id: string) => Task[];
+  /** Aplica a alteração às ocorrências pendentes da série (título, detalhes, repetição, lembrete, estrela, lista) */
+  updateSeries: (id: string, p: Partial<Task>) => Promise<void>;
+  /** Exclui a série inteira (ocorrências pendentes e concluídas) */
+  removeSeries: (id: string) => Promise<Task[]>;
 }
 
 export function nextDue(due: string, r: TaskRepeat): string {
@@ -159,7 +167,9 @@ export const useTasks = create<State>((set, get) => ({
     const value = done ?? !t.done;
     await st.update(id, { done: value, status: value ? 'done' : 'todo', doneAt: value ? new Date().toISOString() : null });
     if (value && t.repeat && t.due) {
-      await st.add({ title: t.title, notes: t.notes, listId: t.listId, due: nextDue(t.due, t.repeat), repeat: t.repeat, remind: t.remind, starred: t.starred, status: 'todo' });
+      const seriesId = t.seriesId ?? t.id;
+      if (!t.seriesId) await st.update(id, { seriesId });
+      await st.add({ title: t.title, notes: t.notes, listId: t.listId, due: nextDue(t.due, t.repeat), repeat: t.repeat, remind: t.remind, starred: t.starred, status: 'todo', seriesId });
     }
   },
   setStatus: async (id, status) => {
@@ -190,6 +200,28 @@ export const useTasks = create<State>((set, get) => ({
     if (l) await api.put('tasks', l);
     set({ lists });
   },
+  seriesOf: (id) => {
+    const all = get().tasks;
+    const t = all.find((x) => x.id === id);
+    if (!t) return [];
+    const sid = t.seriesId ?? (all.some((x) => x.seriesId === t.id) ? t.id : undefined);
+    if (sid) return all.filter((x) => x.id === sid || x.seriesId === sid);
+    // séries antigas (antes do identificador): mesmo título, lista e frequência
+    if (!t.repeat) return [t];
+    return all.filter((x) => !x.parentId && x.title === t.title && x.listId === t.listId && (x.repeat?.freq ?? null) === t.repeat!.freq);
+  },
+  updateSeries: async (id, p) => {
+    const st = get();
+    const series = st.seriesOf(id);
+    const sid = series.find((x) => x.seriesId)?.seriesId ?? series[0]?.id ?? id;
+    const { due: _due, done: _done, status: _status, doneAt: _doneAt, ...shared } = p;
+    for (const x of series) {
+      if (x.id === id) await st.update(x.id, { ...p, seriesId: sid });
+      else if (!x.done) await st.update(x.id, { ...shared, seriesId: sid });
+      else if (shared.title !== undefined) await st.update(x.id, { title: shared.title, seriesId: sid });
+    }
+  },
+  removeSeries: async (id) => get().remove(get().seriesOf(id).map((x) => x.id)),
   setArchived: async (ids, archived) => { for (const id of ids) await get().update(id, { archived }); },
   clearCompleted: async (listId) => get().remove(get().tasks.filter((t) => t.listId === listId && t.done && !t.parentId).map((t) => t.id)),
 }));

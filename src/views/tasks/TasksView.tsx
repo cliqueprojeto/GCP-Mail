@@ -405,12 +405,20 @@ function TaskDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const st = useTasks();
   const task = st.tasks.find((x) => x.id === id);
   const [sub, setSub] = useState('');
+  const [scope, setScope] = useState<'one' | 'series'>('one');
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !(e.target as HTMLElement)?.closest('input, textarea')) onClose(); };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [onClose]);
   if (!task) return null;
+  const series = st.seriesOf(task.id);
+  const isSeries = !!task.repeat || series.length > 1;
+  const pendingInSeries = series.filter((x) => !x.done).length;
+  // "Toda a série": título, detalhes, repetição, lembrete, estrela e lista valem para as ocorrências pendentes
+  const upd = (p: Partial<Task>) => (isSeries && scope === 'series' ? st.updateSeries(task.id, p) : st.update(task.id, p));
+  const removeOne = async () => { const gone = await st.remove([task.id]); onClose(); useApp.getState().toast(t('tk.deleted', { n: gone.length }), 'info', { label: t('tk.undo'), run: () => void st.restore(gone) }); };
+  const removeSeries = async () => { const gone = await st.removeSeries(task.id); onClose(); useApp.getState().toast(t('tk.deleted', { n: gone.length }), 'info', { label: t('tk.undo'), run: () => void st.restore(gone) }); };
   const subs = st.tasks.filter((x) => x.parentId === task.id).sort((a, b) => a.order - b.order);
   const quick = (days: number, hour = 9) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0); void st.update(task.id, { due: d.toISOString(), notifiedAt: null }); };
   const repeatVal = task.repeat?.freq ?? 'none';
@@ -420,15 +428,22 @@ function TaskDrawer({ id, onClose }: { id: string; onClose: () => void }) {
         <button className="tv-check" onClick={() => void st.toggleDone(task.id)} aria-label={task.done ? t('tk.reopen') : t('tk.complete')}>
           {task.done ? <CircleCheck size={22} /> : <span className="tv-ring" />}
         </button>
-        <input className="tv-drawer-title" value={task.title} placeholder={t('tk.untitled')} onChange={(e) => void st.update(task.id, { title: e.target.value })} />
-        <button className={`tv-star ${task.starred ? 'on' : ''}`} onClick={() => void st.update(task.id, { starred: !task.starred })} aria-label={t('tk.star')}><Star size={19} fill={task.starred ? 'currentColor' : 'none'} /></button>
+        <input className="tv-drawer-title" value={task.title} placeholder={t('tk.untitled')} onChange={(e) => void upd({ title: e.target.value })} />
+        <button className={`tv-star ${task.starred ? 'on' : ''}`} onClick={() => void upd({ starred: !task.starred })} aria-label={t('tk.star')}><Star size={19} fill={task.starred ? 'currentColor' : 'none'} /></button>
         <IconButton label={t('common.close')} icon={<X size={18} />} onClick={onClose} />
       </header>
       <div className="tv-drawer-body">
-        <Textarea label={t('tk.notes')} value={task.notes ?? ''} rows={task.sourceMessageId ? 2 : 4} onChange={(e) => void st.update(task.id, { notes: e.target.value })} />
+        {isSeries && (
+          <div className="tv-series">
+            <span className="tv-series-label"><Repeat size={14} /> {t('tk.seriesInfo', { n: series.length })}</span>
+            <Segmented size="sm" value={scope} onChange={setScope} options={[{ value: 'one', label: t('tk.editOne') }, { value: 'series', label: t('tk.editSeries') }]} />
+            {scope === 'series' && <span className="muted tv-series-hint">{t('tk.seriesHint', { n: pendingInSeries })}</span>}
+          </div>
+        )}
+        <Textarea label={t('tk.notes')} value={task.notes ?? ''} rows={task.sourceMessageId ? 2 : 4} onChange={(e) => void upd({ notes: e.target.value })} />
         {task.sourceMessageId && <SourceMail task={task} />}
         <div className="grid-2">
-          <Select label={t('tk.col.list')} value={task.listId} onChange={(v) => void st.move(task.id, v)} options={st.lists.map((l) => ({ value: l.id, label: l.name || t('tk.defaultList') }))} />
+          <Select label={t('tk.col.list')} value={task.listId} onChange={(v) => void (isSeries && scope === 'series' ? st.updateSeries(task.id, { listId: v }) : st.move(task.id, v))} options={st.lists.map((l) => ({ value: l.id, label: l.name || t('tk.defaultList') }))} />
           <Select label={t('tk.status')} value={task.status ?? 'todo'} onChange={(v) => void st.setStatus(task.id, v as TaskStatus)} options={STATUSES.map((s) => ({ value: s, label: t(`tk.st.${s}`) }))} />
         </div>
         <div className="field">
@@ -442,11 +457,11 @@ function TaskDrawer({ id, onClose }: { id: string; onClose: () => void }) {
           <DateTimeField value={toLocalInput(task.due)} ariaLabel={t('tk.due')} defaultTime="18:00" onChange={(v) => void st.update(task.id, { due: v ? new Date(v).toISOString() : null, notifiedAt: null })} />
         </div>
         <div className="grid-2">
-          <Select label={t('tk.repeat')} value={repeatVal} onChange={(v) => void st.update(task.id, { repeat: v === 'none' ? null : { freq: v as 'daily', interval: task.repeat?.interval ?? 1 } })}
+          <Select label={t('tk.repeat')} value={repeatVal} onChange={(v) => void upd({ repeat: v === 'none' ? null : { freq: v as 'daily', interval: task.repeat?.interval ?? 1 } })}
             options={(['none', 'daily', 'weekly', 'monthly', 'yearly'] as const).map((r) => ({ value: r, label: t(`tk.rep.${r}`) }))} />
-          {task.repeat && <Input label={t('tk.rep.every')} type="number" min={1} max={365} value={task.repeat.interval} onChange={(e) => void st.update(task.id, { repeat: { ...task.repeat!, interval: Math.max(1, Number(e.target.value) || 1) } })} />}
+          {task.repeat && <Input label={t('tk.rep.every')} type="number" min={1} max={365} value={task.repeat.interval} onChange={(e) => void upd({ repeat: { ...task.repeat!, interval: Math.max(1, Number(e.target.value) || 1) } })} />}
         </div>
-        <Toggle checked={!!task.remind} onChange={(v) => void st.update(task.id, { remind: v, notifiedAt: null })} label={t('tk.remind')} />
+        <Toggle checked={!!task.remind} onChange={(v) => void upd({ remind: v, notifiedAt: null })} label={t('tk.remind')} />
         <div className="field">
           <span className="field-label">{t('tk.subtasks')}</span>
           {subs.map((x) => (
@@ -464,7 +479,16 @@ function TaskDrawer({ id, onClose }: { id: string; onClose: () => void }) {
       </div>
       <footer className="tv-drawer-foot">
         <span className="muted tv-nowrap">{t('tk.col.created')}: {new Date(task.createdAt).toLocaleString()}</span>
-        <Button variant="ghost" className="danger-text" icon={<Trash2 size={16} />} onClick={async () => { const gone = await st.remove([task.id]); onClose(); useApp.getState().toast(t('tk.deleted', { n: gone.length }), 'info', { label: t('tk.undo'), run: () => void st.restore(gone) }); }}>{t('tk.delete')}</Button>
+        {isSeries ? (
+          <Menu align="right" width={260} trigger={(o) => <Button variant="ghost" className="danger-text" icon={<Trash2 size={16} />} onClick={o}>{t('tk.delete')}</Button>}
+            items={[
+              { label: t('tk.deleteOne'), icon: <Trash2 size={15} />, onClick: () => void removeOne() },
+              { label: t('tk.deleteSeries', { n: series.length }), icon: <Repeat size={15} />, danger: true, onClick: () => { if (confirm(t('tk.deleteSeriesConfirm', { n: series.length }))) void removeSeries(); } },
+              ...(task.repeat ? [{ divider: true, label: '' }, { label: t('tk.stopRepeat'), icon: <X size={15} />, onClick: () => void st.updateSeries(task.id, { repeat: null }) }] : []),
+            ]} />
+        ) : (
+          <Button variant="ghost" className="danger-text" icon={<Trash2 size={16} />} onClick={() => void removeOne()}>{t('tk.delete')}</Button>
+        )}
       </footer>
     </aside>
   );
