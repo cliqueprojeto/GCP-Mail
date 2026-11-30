@@ -1,4 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { startNavHistory } from './lib/navHistory';
+import { startEdgeSwipe } from './lib/edgeSwipe';
 import { useApp } from './store/app';
 import { bootstrap, syncAll } from './lib/bootstrap';
 import { useThemeApplier } from './theme/useTheme';
@@ -41,6 +43,8 @@ export default function App() {
   const [drawer, setDrawer] = useState(false);
 
   useEffect(() => { void bootstrap().then(() => { void checkForUpdates(false); }); }, []);
+  // voltar/avançar: histórico do app (gesto/botão do Android, mouse) e gestos nas bordas no celular
+  useEffect(() => { startNavHistory(); startEdgeSwipe(); }, []);
 
   // Arquivos soltos de fora (gerenciador de arquivos): nunca deixa o WebKit abrir o arquivo na janela.
   // O núcleo nativo intercepta o soltar e chama __gcpExternalDrop com os caminhos.

@@ -2,6 +2,7 @@
 # Ajusta o projeto Android gerado por "tauri android init" (src-tauri/gen/android, que não fica no git):
 #  1. ícones do GCP-Mail (em vez do ícone padrão do Tauri);
 #  2. a interface não fica atrás da barra de status, do entalhe da câmera nem da barra de navegação
+#  3. faixa no meio da borda direita reservada ao gesto "avançar" do app
 #     (o Android 15 desenha o app de ponta a ponta; aqui reservamos esse espaço e o espaço do teclado).
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -44,6 +45,16 @@ class MainActivity : TauriActivity() {
       val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
       v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
       WindowInsetsCompat.CONSUMED
+    }
+    // Gesto "avançar" do app: reserva ao app uma faixa no meio da borda direita (o sistema usa as bordas para "voltar").
+    content.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+      if (android.os.Build.VERSION.SDK_INT >= 29) {
+        val d = resources.displayMetrics.density
+        val band = (200 * d).toInt()
+        val edge = (32 * d).toInt()
+        val top = maxOf(0, (v.height - band) / 2)
+        v.systemGestureExclusionRects = listOf(android.graphics.Rect(v.width - edge, top, v.width, top + band))
+      }
     }
   }
 }
