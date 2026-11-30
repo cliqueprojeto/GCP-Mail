@@ -489,3 +489,10 @@
   .cmp-toolbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .cmp-toolbar::-webkit-scrollbar { display: none; }
 }
+
+.cmp-writing-suggestion { color: var(--muted); opacity: .78; pointer-events: none; user-select: none; }
+@media (max-width: 600px) {
+  .cmp-foot { flex-wrap: wrap; }
+  .cmp-foot > .btn, .cmp-send > .btn { min-height: 40px; }
+}
+@media (pointer: coarse) { .cmp-writing-suggestion { pointer-events: auto; } }

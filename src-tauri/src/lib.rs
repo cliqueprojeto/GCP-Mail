@@ -148,9 +148,12 @@ pub fn run() {
             if let Some(w) = app.get_webview_window("main") {
                 let app_handle = app.handle().clone();
                 let _ = w.with_webview(move |wv| {
-                    use webkit2gtk::{glib::prelude::*, PermissionRequestExt, SettingsExt, WebViewExt};
+                    use webkit2gtk::{glib::prelude::*, PermissionRequestExt, SettingsExt, WebContextExt, WebViewExt};
                     let view = wv.inner();
                     crate::guard_webkit(&view);
+                    if let Some(context) = view.context() {
+                        context.set_spell_checking_enabled(true);
+                    }
                     crate::open_new_windows_externally(&view, app_handle.clone());
                     crate::webpanel::imp::init(&view);
                     if let Some(settings) = WebViewExt::settings(&view) {

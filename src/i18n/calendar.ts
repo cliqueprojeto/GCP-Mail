@@ -2,6 +2,14 @@ import { registerBundle } from './index';
 import { defineBundle } from './define';
 
 registerBundle(defineBundle({
+  'ev.editSeries': ['Editar série', 'Edit series', 'Editar serie'],
+  'ev.deleteRecurring': ['Excluir evento recorrente', 'Delete recurring event', 'Eliminar evento recurrente'],
+  'ev.deleteScope': ['Quais ocorrências excluir?', 'Which occurrences should be deleted?', '¿Qué ocurrencias deseas eliminar?'],
+  'ev.deleteOne': ['Somente esta ocorrência', 'Only this occurrence', 'Solo esta ocurrencia'],
+  'ev.deleteFuture': ['Esta e as próximas', 'This and future occurrences', 'Esta y las siguientes'],
+  'ev.deleteSeries': ['Toda a série', 'Entire series', 'Toda la serie'],
+  'ev.recurrenceRule': ['Regra iCalendar (RRULE)', 'iCalendar rule (RRULE)', 'Regla iCalendar (RRULE)'],
+  'ev.invalidRecurrence': ['A regra de repetição é inválida.', 'The recurrence rule is invalid.', 'La regla de repetición no es válida.'],
   'cal.title': ['Calendário', 'Calendar', 'Calendario'],
   'cal.today': ['Hoje', 'Today', 'Hoy'],
   'cal.prev': ['Anterior', 'Previous', 'Anterior'],

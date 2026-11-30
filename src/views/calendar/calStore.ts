@@ -4,7 +4,7 @@ import { exportIcs, newUid, normalizeIcsUrl, parseIcs, type CalEvent, type Calen
 
 export const LOCAL_CALENDAR: Calendar = { id: 'local', name: 'Pessoal', color: '#5e3feb', kind: 'local', visible: true };
 
-export type EditorPrefill = Partial<CalEvent> & { sourceMessageId?: string };
+export type EditorPrefill = Partial<CalEvent> & { sourceMessageId?: string; occurrenceStart?: string };
 
 interface CalState {
   loaded: boolean;

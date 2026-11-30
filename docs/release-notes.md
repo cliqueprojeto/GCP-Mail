@@ -1,5 +1,13 @@
 # Notas de versão do GCP-Mail
 
+## 1.2.3 — Mapas, respostas e eventos recorrentes
+
+- **Neuro Mails:** trocar, criar, renomear e excluir mapas pelo seletor redesenhado, com área de toque maior em telas pequenas.
+- **Editor:** correção pelo sistema quando disponível e sugestões locais de frases em português, inglês e espanhol. Pressione **Tab** para completar ou toque na sugestão no celular.
+- **Respostas:** escolha **Enviar** ou **Enviar e arquivar**. O padrão começa em **Enviar** e pode ser alterado para todas as contas pelo menu do botão. O arquivamento acontece após o envio.
+- **Calendário:** editor com ações que cabem em telas pequenas. Em séries locais e do Google Agenda, é possível editar a repetição e excluir uma ocorrência, esta e as próximas ou a série inteira. Alterações de calendários Google graváveis entram na fila de sincronização.
+- **Instalação:** preserve a instalação existente ao atualizar. A distribuição Android usa a chave de assinatura da release.
+
 ## 1.2.2 — Contas organizadas, erros explicados e fonte padrão no editor
 
 ### Contas

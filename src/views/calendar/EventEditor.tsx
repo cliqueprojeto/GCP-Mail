@@ -9,7 +9,7 @@ import { useT, locales } from '../../i18n';
 import { useApp } from '../../store/app';
 import { api } from '../../lib/api';
 import { parseAddressList } from '../../lib/contacts';
-import { exportIcs, freqOf, newUid, rruleFor, type CalEvent, type EventReminder } from '../../lib/ics';
+import { exportIcs, freqOf, newUid, normalizeRecurrence, rruleFor, truncateRecurrence, type CalEvent, type EventReminder } from '../../lib/ics';
 import { Button, Input, Modal, Segmented, Select, Textarea, Toggle } from '../../ui';
 import { useCal, type EditorPrefill } from './calStore';
 import { addDays, fromYmdHm, hm, ymd } from './dates';
@@ -22,6 +22,8 @@ import { TimeInput } from '../../ui/DateTimeField';
 
 const COLORS = ['', '#5e3feb', '#2563eb', '#0891b2', '#16a34a', '#ca8a04', '#ea580c', '#dc2626', '#db2777', '#6b7280'];
 const REMINDER_PRESETS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
+
+type DeleteScope = 'one' | 'future' | 'series';
 
 type Freq = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom';
 
@@ -46,6 +48,9 @@ function buildDraft(p: EditorPrefill): CalEvent {
     uid: p.uid ?? newUid(),
     readOnly: p.readOnly,
     color: p.color,
+    remoteId: p.remoteId,
+    etag: p.etag,
+    timeZone: p.timeZone,
   };
 }
 
@@ -70,6 +75,8 @@ export function EventEditor({ prefill, onClose }: { prefill: EditorPrefill; onCl
   const [sendInvite, setSendInvite] = useState(false);
   const [fromAccount, setFromAccount] = useState(useApp.getState().settings.defaultAccountId ?? accounts[0]?.id ?? '');
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteScope, setDeleteScope] = useState<DeleteScope>('series');
   const [invPreset, setInvPreset] = useState<InvitePreset>(() => (localStorage.getItem('gcp-invite-preset') as InvitePreset) || 'modern');
   const [invAccent, setInvAccent] = useState<string>('');
   const [invDevice, setInvDevice] = useState<'desktop' | 'mobile'>('desktop');
@@ -77,9 +84,10 @@ export function EventEditor({ prefill, onClose }: { prefill: EditorPrefill; onCl
   const [designer, setDesigner] = useState(false);
   const [error, setError] = useState('');
   const readOnly = !!ev.readOnly;
-  const writable = calendars.filter((c) => c.kind === 'local');
+  const existingCalendar = calendars.find((calendar) => calendar.id === existing?.calendarId);
+  const writable = existingCalendar?.remote ? [existingCalendar] : calendars.filter((c) => c.kind === 'local');
 
-  useEffect(() => { setError(''); }, [ev.start, ev.end]);
+  useEffect(() => { setError(''); }, [ev.start, ev.end, ev.rrule, freq, interval]);
 
   const set = (p: Partial<CalEvent>) => setEv((e) => ({ ...e, ...p }));
   const setStart = (date: string, time: string) => {
@@ -114,8 +122,11 @@ export function EventEditor({ prefill, onClose }: { prefill: EditorPrefill; onCl
   const save = async () => {
     if (new Date(ev.end).getTime() < new Date(ev.start).getTime()) { setError(t('ev.invalidRange')); return; }
     const attendees = parseAddressList(attendeesText).map((a) => a.email);
-    const rrule = freq === 'custom' ? ev.rrule : rruleFor(freq as 'none', interval);
-    const final: CalEvent = { ...ev, title: ev.title.trim() || t('ev.titlePh'), attendees, rrule };
+    let rrule: string | undefined;
+    try {
+      rrule = freq === 'custom' ? normalizeRecurrence(ev.rrule ?? '') : rruleFor(freq, interval);
+    } catch { setError(t('ev.invalidRecurrence')); return; }
+    const final: CalEvent = { ...ev, title: ev.title.trim() || t('ev.titlePh'), attendees, rrule, exdates: rrule ? ev.exdates : undefined };
     setSaving(true);
     try {
       await saveEvent(final);
@@ -144,15 +155,28 @@ export function EventEditor({ prefill, onClose }: { prefill: EditorPrefill; onCl
     } finally { setSaving(false); }
   };
 
+  const occurrence = existing?.rrule && prefill.occurrenceStart;
   const remove = async () => {
-    if (!existing || !confirm(t('ev.deleteConfirm'))) return;
-    await deleteEvent(existing.id);
-    toast(t('ev.deleted'));
-    onClose();
+    if (!existing || saving) return;
+    setSaving(true);
+    try {
+      if (occurrence && deleteScope === 'one') {
+        await saveEvent({ ...existing, exdates: [...new Set([...(existing.exdates ?? []), occurrence])] });
+      } else if (occurrence && deleteScope === 'future' && new Date(occurrence) > new Date(existing.start)) {
+        const exdates = existing.exdates?.filter((date) => new Date(date) < new Date(occurrence));
+        await saveEvent({ ...existing, rrule: truncateRecurrence(existing, occurrence), exdates });
+      } else {
+        await deleteEvent(existing.id);
+      }
+      toast(t('ev.deleted'));
+      onClose();
+    } catch (e) {
+      toast(t('common.error', { e: String(e) }), 'error');
+    } finally { setSaving(false); }
   };
 
   const duplicate = () => {
-    setEv({ ...ev, id: `local:${newUid()}`, uid: newUid(), calendarId: readOnly ? 'local' : ev.calendarId, readOnly: false, title: ev.title });
+    setEv({ ...ev, id: `local:${newUid()}`, uid: newUid(), calendarId: readOnly ? 'local' : ev.calendarId, remoteId: undefined, etag: undefined, readOnly: false, title: ev.title });
     useCal.setState({ editor: { ...prefill, id: undefined } });
   };
 
@@ -173,6 +197,21 @@ export function EventEditor({ prefill, onClose }: { prefill: EditorPrefill; onCl
     return o;
   }, [freq, t]);
 
+  if (deleting) {
+    return (
+      <Modal open onClose={() => { if (!saving) setDeleting(false); }} width={440}
+        title={t(existing?.rrule ? 'ev.deleteRecurring' : 'ev.deleteConfirm')} icon={<Trash2 size={20} />}
+        footer={<><Button disabled={saving} onClick={() => setDeleting(false)}>{t('common.cancel')}</Button>
+          <Button variant="primary" loading={saving} onClick={() => void remove()}>{t('common.delete')}</Button></>}>
+        {occurrence && <Select label={t('ev.deleteScope')} value={deleteScope} onChange={setDeleteScope} options={[
+          { value: 'one', label: t('ev.deleteOne') },
+          { value: 'future', label: t('ev.deleteFuture') },
+          { value: 'series', label: t('ev.deleteSeries') },
+        ]} />}
+      </Modal>
+    );
+  }
+
   if (readOnly) {
     return (
       <Modal open onClose={onClose} width={520} title={ev.title} subtitle={cal?.name} icon={<CalendarDays size={20} />}
@@ -191,10 +230,10 @@ export function EventEditor({ prefill, onClose }: { prefill: EditorPrefill; onCl
   }
 
   return (
-    <Modal open onClose={onClose} width={640} title={isNew ? t('ev.new') : t('ev.edit')} icon={<CalendarDays size={20} />}
+    <Modal open onClose={onClose} width={640} className="ev-editor-modal" title={isNew ? t('ev.new') : t(existing?.rrule ? 'ev.editSeries' : 'ev.edit')} icon={<CalendarDays size={20} />}
       subtitle={prefill.sourceMessageId ? t('ev.fromMessage') : undefined}
       footer={<>
-        {!isNew && <Button variant="ghost" icon={<Trash2 size={15} />} onClick={() => void remove()} className="ev-delete">{t('common.delete')}</Button>}
+        {!isNew && <Button variant="ghost" icon={<Trash2 size={15} />} onClick={() => { setDeleteScope(occurrence ? 'one' : 'series'); setDeleting(true); }} disabled={saving} className="ev-delete">{t('common.delete')}</Button>}
         {!isNew && <Button variant="ghost" icon={<Copy size={15} />} onClick={duplicate}>{t('ev.duplicate')}</Button>}
         <span className="grow" />
         <Button onClick={onClose}>{t('common.cancel')}</Button>
@@ -230,6 +269,8 @@ export function EventEditor({ prefill, onClose }: { prefill: EditorPrefill; onCl
             <Input label={t('ev.interval')} type="number" min={1} max={99} value={interval} onChange={(e) => setInterval(Math.max(1, Number(e.target.value) || 1))} />
           )}
         </div>
+
+        {freq === 'custom' && <Input label={t('ev.recurrenceRule')} value={ev.rrule ?? ''} onChange={(e) => set({ rrule: e.target.value })} />}
 
         <div className="ev-grid2">
           <Input label={t('ev.location')} icon={<MapPin size={16} />} placeholder={t('ev.locationPh')} value={ev.location ?? ''} onChange={(e) => set({ location: e.target.value || undefined })} />

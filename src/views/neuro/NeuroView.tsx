@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NeuroIcon } from '../../ui/NeuroIcon';
 import {
-  ChartGantt, Download, Eye, Filter, Layers, Lightbulb, Link2, Maximize, Minus, Orbit, PanelLeft, PanelRight, Pencil, Pin, PinOff,
+  ChevronDown, ChartGantt, Download, Eye, Filter, Layers, Lightbulb, Link2, Maximize, Minus, Orbit, PanelLeft, PanelRight, Pencil, Pin, PinOff,
   Plus, Search, BrainCircuit, Trash2, Waypoints, ExternalLink, Palette as PaletteIcon, X, Eraser, Unlink,
 } from 'lucide-react';
 import '../../i18n/neuro';
@@ -11,7 +11,7 @@ import { useApp } from '../../store/app';
 import { api } from '../../lib/api';
 import type { MessageSummary } from '../../lib/types';
 import { KINDS, KIND_LABELS } from '../../lib/mailIcons';
-import { Button, IconButton, Input, Menu, Modal, Select, Spinner, usePopupDismiss } from '../../ui';
+import { Button, IconButton, Input, Menu, Modal, Spinner, usePopupDismiss } from '../../ui';
 import { LIcon } from '../../ui/LIcon';
 import { canvasControls, edgeColor, NeuroCanvas, usePalette } from './Canvas';
 import { SearchPanel } from './SearchPanel';
@@ -335,9 +335,16 @@ export default function NeuroView() {
         <div className="nm-toolbar">
           <IconButton className="nm-desk" label={t('neuro.searchTitle')} icon={<PanelLeft size={18} />} active={showSearch} onClick={() => setShowSearch(!showSearch)} />
           <div className="nm-mapsel">
-            <NeuroIcon size={16} className="accent-text" />
-            <Select value={st.mapId} onChange={(v) => void st.setMap(v)} options={st.maps.map((m) => ({ value: m.id, label: mapName(m) }))} />
-            <Menu align="left" width={210} trigger={(open) => <IconButton size="sm" label={t('neuro.map')} icon={<Pencil size={15} />} onClick={open} />} items={[
+            <Menu align="left" width={300} trigger={(open, shown) => (
+              <button type="button" className="nm-map-button" onClick={open} aria-haspopup="menu" aria-expanded={shown}
+                aria-label={`${t('neuro.map')}: ${currentMap ? mapName(currentMap) : ''}`}>
+                <NeuroIcon size={18} />
+                <span>{currentMap ? mapName(currentMap) : t('neuro.map')}</span>
+                <ChevronDown size={15} />
+              </button>
+            )} items={[
+              ...st.maps.map((m) => ({ label: mapName(m), checked: m.id === st.mapId, icon: <NeuroIcon size={16} />, onClick: () => { if (m.id !== st.mapId) void st.setMap(m.id); } })),
+              { divider: true, label: '' },
               { label: t('neuro.newMap'), icon: <Plus size={15} />, onClick: () => setPrompt({ title: t('neuro.newMap'), label: t('neuro.mapName'), submit: (v) => void st.createMap(v) }) },
               { label: t('neuro.renameMap'), icon: <Pencil size={15} />, onClick: () => setPrompt({ title: t('neuro.renameMap'), label: t('neuro.mapName'), initial: currentMap ? mapName(currentMap) : '', submit: (v) => void st.renameMap(v) }) },
               { divider: true, label: '' },

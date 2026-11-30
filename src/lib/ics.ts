@@ -36,6 +36,7 @@ export interface CalEvent {
   color?: string;
   /** id do evento no Google/Microsoft (eventos de calendários remotos) */
   remoteId?: string;
+  timeZone?: string;
   etag?: string;
 }
 
@@ -210,6 +211,32 @@ export function normalizeIcsUrl(url: string): string {
   const u = url.trim().replace(/^webcals?:\/\//i, 'https://');
   if (!/^https:\/\//i.test(u)) throw new Error('https');
   return u;
+}
+
+export function normalizeRecurrence(rule: string): string {
+  return ICAL.Recur.fromString(rule.trim().replace(/^RRULE:/i, '')).toString();
+}
+
+export function truncateRecurrence(event: CalEvent, from: string): string {
+  const rule = ICAL.Recur.fromString(event.rrule!.replace(/^RRULE:/i, ''));
+  rule.count = null;
+  const last = new Date(new Date(from).getTime() - (event.allDay ? 0 : 1000));
+  if (event.allDay) last.setDate(last.getDate() - 1);
+  rule.until = ICAL.Time.fromJSDate(last, !event.allDay);
+  if (event.allDay) rule.until.isDate = true;
+  return rule.toString();
+}
+
+export function recurrenceExceptionDates(lines: string[]): string[] {
+  return lines.filter((line) => /^EXDATE[;:]/i.test(line)).flatMap((line) => {
+    try {
+      return (ICAL.Property.fromString(line).getValues() as ICAL.Time[]).map((date) => toDate(date).toISOString());
+    } catch { return []; }
+  });
+}
+
+export function recurrenceExceptionLine(iso: string, allDay: boolean): string {
+  return allDay ? `EXDATE;VALUE=DATE:${icsDate(new Date(iso), true)}` : `EXDATE:${icsDate(new Date(iso), false)}`;
 }
 
 export function rruleFor(freq: 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly', interval = 1): string | undefined {

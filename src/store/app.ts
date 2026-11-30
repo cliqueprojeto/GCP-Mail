@@ -18,6 +18,7 @@ export interface Settings {
   syncIntervalMinutes: number;
   notifications: boolean;
   undoSendSeconds: number;
+  replySendDefault?: 'send' | 'archive';
   defaultAccountId?: string;
   showCategories: boolean;
   remoteImages: 'ask' | 'always' | 'never';

@@ -10,14 +10,14 @@ const cal: Calendar = { id: 'gc:a@x.com:primary', name: 'G', color: '#000', kind
 
 describe('Google Agenda ↔ evento local', () => {
   it('converte evento com hora, recorrência e lembretes', () => {
-    const e = googleToEvent({ id: 'abc', etag: '"1"', summary: 'Reunião', start: { dateTime: '2026-12-01T13:00:00Z' }, end: { dateTime: '2026-12-01T14:00:00Z' }, recurrence: ['RRULE:FREQ=WEEKLY;INTERVAL=1'], attendees: [{ email: 'b@y.com' }], reminders: { useDefault: false, overrides: [{ method: 'email', minutes: 60 }, { method: 'popup', minutes: 10 }] } }, cal);
+    const e = googleToEvent({ id: 'abc', etag: '"1"', summary: 'Reunião', start: { dateTime: '2026-12-01T13:00:00Z', timeZone: 'UTC' }, end: { dateTime: '2026-12-01T14:00:00Z' }, recurrence: ['RRULE:FREQ=WEEKLY;INTERVAL=1'], attendees: [{ email: 'b@y.com' }], reminders: { useDefault: false, overrides: [{ method: 'email', minutes: 60 }, { method: 'popup', minutes: 10 }] } }, cal);
     expect(e.id).toBe('g:gc:a@x.com:primary:abc');
     expect(e.remoteId).toBe('abc');
     expect(e.start).toBe('2026-12-01T13:00:00.000Z');
     expect(e.rrule).toBe('FREQ=WEEKLY;INTERVAL=1');
     expect(e.reminders).toEqual([{ minutes: 60, channel: 'email' }, { minutes: 10, channel: 'app' }]);
     const back = eventToGoogle(e);
-    expect(back.start).toEqual({ dateTime: '2026-12-01T13:00:00.000Z' });
+    expect(back.start).toEqual({ dateTime: '2026-12-01T13:00:00.000Z', timeZone: 'UTC' });
     expect(back.recurrence).toEqual(['RRULE:FREQ=WEEKLY;INTERVAL=1']);
     expect(back.reminders).toEqual({ useDefault: false, overrides: [{ method: 'email', minutes: 60 }, { method: 'popup', minutes: 10 }] });
     expect(back.attendees).toEqual([{ email: 'b@y.com' }]);
@@ -66,4 +66,17 @@ describe('Tarefas e contatos do Google', () => {
     expect(mergeRemoteContacts([changed[0], changed[1]], remote, 'google', 'me@gmail.com').changed).toHaveLength(0);
     expect(googlePersonOut(changed[0], 'e1')).toMatchObject({ etag: 'e1', emailAddresses: [{ value: 'ana@x.com' }] });
   });
+});
+
+it('round-trips Google recurrence exceptions and explicitly clears a removed rule', () => {
+  const calendar = { id: 'google-test', name: 'Google', kind: 'google', color: '#000', visible: true } as const;
+  const recurrence = ['RRULE:FREQ=WEEKLY', 'EXDATE:20261215T130000Z'];
+  const event = googleToEvent({
+    id: 'series', start: { dateTime: '2026-12-01T13:00:00Z', timeZone: 'America/Sao_Paulo' },
+    end: { dateTime: '2026-12-01T14:00:00Z' }, recurrence,
+  }, calendar);
+  expect(event.exdates).toEqual(['2026-12-15T13:00:00.000Z']);
+  expect(eventToGoogle(event).recurrence).toEqual(recurrence);
+  expect(eventToGoogle(event).start?.timeZone).toBe('America/Sao_Paulo');
+  expect(eventToGoogle({ ...event, rrule: undefined }).recurrence).toEqual([]);
 });

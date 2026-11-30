@@ -94,7 +94,7 @@ export default function CalendarView() {
   const newEventAt = (start: Date, end?: Date, allDay = false) => {
     openEditor({ start: start.toISOString(), end: (end ?? new Date(start.getTime() + (allDay ? DAY : 3600_000))).toISOString(), allDay });
   };
-  const openOcc = (o: Occurrence) => openEditor({ id: o.event.id });
+  const openOcc = (o: Occurrence) => openEditor({ id: o.event.id, occurrenceStart: o.start.toISOString() });
 
   const exportCal = async (c: Calendar) => {
     const r = await saveTextFile(`${c.name.replace(/[^\w-]+/g, '_')}.ics`, calendarIcs(c.id), 'text/calendar');

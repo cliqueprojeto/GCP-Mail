@@ -213,3 +213,9 @@
 .ev-inv-custom p { margin: 2px 0 0; font-size: 12.5px; color: var(--text); }
 .ev-designer-overlay { position: fixed; inset: 0; z-index: 400; background: var(--bg); display: flex; }
 .ev-designer-overlay > * { flex: 1; min-width: 0; }
+
+@media (max-width: 540px) {
+  .ev-editor-modal .modal-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 10px 12px; }
+  .ev-editor-modal .modal-foot .grow { display: none; }
+  .ev-editor-modal .modal-foot .btn { min-width: 0; min-height: 44px; width: 100%; padding-inline: 4px; white-space: normal; }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exportIcs, expandAll, freqOf, normalizeIcsUrl, occurrences, parseIcs, rruleFor, type CalEvent } from '../../src/lib/ics';
+import { exportIcs, expandAll, freqOf, normalizeIcsUrl, occurrences, parseIcs, rruleFor, truncateRecurrence, type CalEvent } from '../../src/lib/ics';
 
 const SAMPLE = `BEGIN:VCALENDAR
 VERSION:2.0
@@ -67,4 +67,14 @@ describe('ics', () => {
     expect(normalizeIcsUrl('webcal://p01-calendars.icloud.com/x.ics')).toBe('https://p01-calendars.icloud.com/x.ics');
     expect(() => normalizeIcsUrl('http://x.com/a.ics')).toThrow();
   });
+});
+
+it('trunca a série antes da ocorrência escolhida e preserva ocorrências anteriores', () => {
+  const event = parseIcs(SAMPLE, 'local', false)[0];
+  const before = new Date('2026-12-01T00:00:00Z');
+  const after = new Date('2027-01-10T00:00:00Z');
+  const original = occurrences(event, before, after);
+  const cutoff = original.at(-1)!.start.toISOString();
+  const truncated = { ...event, rrule: truncateRecurrence(event, cutoff) };
+  expect(occurrences(truncated, before, after).map((o) => o.key)).toEqual(original.slice(0, -1).map((o) => o.key));
 });

@@ -2,6 +2,9 @@ import { registerBundle } from './index';
 import { defineBundle } from './define';
 
 registerBundle(defineBundle({
+  'editor.sendArchive': ['Enviar e arquivar', 'Send and archive', 'Enviar y archivar'],
+  'editor.sendDefault': ['Padrão: enviar', 'Default: send', 'Predeterminado: enviar'],
+  'editor.archiveDefault': ['Padrão: enviar e arquivar', 'Default: send and archive', 'Predeterminado: enviar y archivar'],
   // Janela
   'editor.mode.new': ['Nova mensagem', 'New message', 'Nuevo mensaje'],
   'editor.mode.reply': ['Responder', 'Reply', 'Responder'],

@@ -32,7 +32,7 @@ export function UpcomingEvents({ limit = 5 }: { limit?: number }) {
         const color = o.event.color || calendars.find((c) => c.id === o.event.calendarId)?.color || '#5e3feb';
         const day = sameDay(o.start, today) ? t('common.today') : o.start.toLocaleDateString(locales[lang], { weekday: 'short', day: 'numeric', month: 'short' });
         return (
-          <button key={o.key} className="upcoming-item" style={{ ['--ev' as string]: color }} onClick={() => openEventEditor({ id: o.event.id })}>
+          <button key={o.key} className="upcoming-item" style={{ ['--ev' as string]: color }} onClick={() => openEventEditor({ id: o.event.id, occurrenceStart: o.start.toISOString() })}>
             <span className="agenda-bar" />
             <span className="upcoming-text">
               <strong className="ellipsis">{o.event.title}</strong>

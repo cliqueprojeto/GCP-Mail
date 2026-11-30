@@ -120,12 +120,12 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools'
       - name: NDK
-        run: sdkmanager "ndk;27.0.12077973" "platforms;android-34" "build-tools;34.0.0"
+        run: sdkmanager "ndk;27.0.12077973" "platforms;android-36" "build-tools;36.0.0" "platforms;android-37.0" "build-tools;37.0.0" "build-tools;34.0.0"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
@@ -136,6 +136,8 @@ jobs:
           ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          : "${ANDROID_KEYSTORE_B64:?Falta a chave de assinatura da release Android}"
+          : "${ANDROID_KEY_PASSWORD:?Falta a senha da chave de assinatura da release Android}"
           bash packaging/android/build.sh
           mv GCP-Mail.apk "GCP-Mail_${TAG#v}_android.apk"
       - name: Anexar à release

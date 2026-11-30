@@ -1,6 +1,6 @@
 // Conversões entre os formatos do Google/Microsoft e os documentos locais do GCP-Mail.
 // Funções puras (sem rede) para facilitar testes.
-import type { CalEvent, Calendar, EventReminder } from '../ics';
+import { recurrenceExceptionDates, recurrenceExceptionLine, type CalEvent, type Calendar, type EventReminder } from '../ics';
 import type { Contact } from '../types';
 
 export type Provider = 'google' | 'microsoft';
@@ -48,6 +48,8 @@ export function googleToEvent(g: GEvent, cal: Calendar): CalEvent {
     attendees: (g.attendees ?? []).map((a) => a.email).filter(Boolean),
     reminders: g.reminders?.useDefault && !reminders.length ? [{ minutes: 10, channel: 'app' }] : reminders,
     rrule,
+    exdates: recurrenceExceptionDates(g.recurrence ?? []),
+    timeZone: g.start?.timeZone,
     uid: g.id,
     remoteId: g.id,
     etag: g.etag,
@@ -65,7 +67,12 @@ export function eventToGoogle(e: CalEvent): Omit<GEvent, 'id'> {
     attendees: e.attendees.length ? e.attendees.map((email) => ({ email })) : undefined,
     reminders: { useDefault: false, overrides: e.reminders.slice(0, 5).map((r) => ({ method: r.channel === 'email' ? 'email' : 'popup', minutes: Math.max(0, Math.min(40320, r.minutes)) })) },
   };
-  if (e.rrule) body.recurrence = [`RRULE:${e.rrule}`];
+  body.recurrence = e.rrule ? [`RRULE:${e.rrule}`, ...(e.exdates ?? []).map((date) => recurrenceExceptionLine(date, e.allDay))] : [];
+  if (e.rrule && !e.allDay) {
+    const timeZone = e.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    Object.assign(body.start!, { timeZone });
+    Object.assign(body.end!, { timeZone });
+  }
   return body;
 }
 

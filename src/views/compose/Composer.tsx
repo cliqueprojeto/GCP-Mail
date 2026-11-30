@@ -10,7 +10,7 @@ import Highlight from '@tiptap/extension-highlight';
 import { Color, FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-style';
 import { Table, TableRow } from '@tiptap/extension-table';
 import {
-  AppWindow, PanelTop, CalendarClock, ChevronDown, ChevronUp, Clock, Eye, File as FileIcon, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Forward,
+  Archive, AppWindow, PanelTop, CalendarClock, ChevronDown, ChevronUp, Clock, Eye, File as FileIcon, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Forward,
   Mail, Maximize2, Minimize2, Minus, Monitor, Paperclip, PenLine, Reply, ReplyAll, Send, Smartphone, Bot, Trash2, TriangleExclamationPoint, Upload, X, Type, Link2,
 } from 'lucide-react';
 import { useApp, type ComposerInit } from '../../store/app';
@@ -19,6 +19,8 @@ import '../../i18n/editor';
 import { api } from '../../lib/api';
 import { aiRun, htmlToText, type AiAction } from '../../lib/ai';
 import { buildEmail, dec, enc, sanitize } from '../../lib/emailHtml';
+import { mailActions } from '../mail/actions';
+import { WritingSuggestions } from './writingSuggestions';
 import { scheduleMail } from '../../lib/scheduler';
 import type { Contact, Draft, EmailTemplate, MessageFull, OutgoingAttachment, OutgoingMail, Signature } from '../../lib/types';
 import { Button, IconButton, Menu, Modal, Segmented, Spinner, type MenuItem } from '../../ui';
@@ -92,7 +94,7 @@ async function rememberContacts(list: { name?: string; email: string }[]) {
 }
 
 /** Envio com janela de "Desfazer". Fica fora do componente porque o editor fecha antes. */
-function dispatchSend(mail: OutgoingMail, draftId: string, mode: ComposerInit['mode']) {
+function dispatchSend(mail: OutgoingMail, draftId: string, mode: ComposerInit['mode'], archiveSourceId?: string) {
   const st = useApp.getState();
   const secs = Math.max(0, st.settings.undoSendSeconds ?? 5);
   let canceled = false;
@@ -107,6 +109,20 @@ function dispatchSend(mail: OutgoingMail, draftId: string, mode: ComposerInit['m
         await api.remove('drafts', draftId).catch(() => {});
         void rememberContacts([...mail.to, ...(mail.cc ?? []), ...(mail.bcc ?? [])]);
         useApp.getState().refresh();
+        if (archiveSourceId) {
+          try {
+            const source = await api.message(archiveSourceId);
+            const [thread, folders] = await Promise.all([
+              api.query({ accountIds: [source.accountId], threadId: source.threadId }),
+              api.folders(source.accountId),
+            ]);
+            const inboxPaths = new Set(folders.filter((folder) => folder.role === 'inbox').map((folder) => folder.path));
+            const inbox = thread.filter((message) => !message.archived && inboxPaths.has(message.folder));
+            if (inbox.length) await mailActions.archive(inbox);
+          } catch (error) {
+            useApp.getState().toast(tNow('common.error', { e: String(error) }), 'error');
+          }
+        }
       } else {
         useApp.getState().toast(sendErrorText(res.errorCode, res.errorDetail), 'error');
         reopen();
@@ -191,11 +207,12 @@ type Dialog =
   | { kind: 'link' } | { kind: 'button' } | { kind: 'poll' } | { kind: 'meeting' } | { kind: 'emoji' } | { kind: 'template' }
   | { kind: 'iconBank' } | { kind: 'record'; media: 'audio' | 'video' } | { kind: 'youtube'; url?: string } | { kind: 'embed' } | { kind: 'chart'; data: TableData }
   | { kind: 'saveTemplate' } | { kind: 'imgAlt'; value: string } | { kind: 'imgLink'; value: string }
-  | { kind: 'aiWrite' } | { kind: 'aiTemplate' } | { kind: 'schedule' } | { kind: 'scheduled' } | { kind: 'close' } | { kind: 'noSubject'; schedule?: Date } | null;
+  | { kind: 'aiWrite' } | { kind: 'aiTemplate' } | { kind: 'schedule' } | { kind: 'scheduled' } | { kind: 'close' } | { kind: 'noSubject'; schedule?: Date; archive: boolean } | null;
 
 function ComposerInner({ init }: { init: ComposerInit }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
+  const archiveDefault = useApp((s) => s.settings.replySendDefault === 'archive');
   const accounts = useApp((s) => s.accounts);
   const settings = useApp((s) => s.settings);
   const close = useApp((s) => s.closeComposer);
@@ -257,12 +274,12 @@ function ComposerInner({ init }: { init: ComposerInit }) {
       TextStyle, Color, FontFamily, FontSize,
       Table.configure({ resizable: true, cellMinWidth: 48 }), TableRow, StyledHeader, StyledCell,
       Callout, Columns, Column, EmailButton, Poll, Meeting, RawHtml, SignatureBlock, SignatureNode, Quoted, MediaCard, YouTubeCard, EmbedCard,
-      SlashCommand, MentionCommand,
+      SlashCommand, MentionCommand, WritingSuggestions.configure({ language: () => useApp.getState().lang }),
     ],
     content: '',
     onUpdate: () => markDirty(),
     editorProps: {
-      attributes: { class: 'cmp-prose', spellcheck: 'true' },
+      attributes: { class: 'cmp-prose', spellcheck: 'true', autocorrect: 'on', autocapitalize: 'sentences' },
       handleDrop: (_view, event) => {
         const dt = (event as DragEvent).dataTransfer;
         const files = Array.from(dt?.files ?? []);
@@ -301,7 +318,7 @@ function ComposerInner({ init }: { init: ComposerInit }) {
       handleDOMEvents: {
         contextmenu: (view, event) => {
           const target = event.target as HTMLElement;
-          if (!target.closest('td, th')) return false;
+          if (event.shiftKey || !target.closest('td, th')) return false;
           const pos = view.posAtCoords({ left: event.clientX, top: event.clientY });
           const ed = editorRef.current;
           if (!ed) return false;
@@ -757,10 +774,11 @@ function ComposerInner({ init }: { init: ComposerInit }) {
     };
   };
 
-  const send = async (at?: Date, skipSubjectCheck = false) => {
+  const canArchive = mode === 'reply' || mode === 'replyAll';
+  const send = async (at?: Date, skipSubjectCheck = false, archive = canArchive && archiveDefault) => {
     if (!subject.trim() && !skipSubjectCheck) {
       const all = [...to, ...cc, ...bcc];
-      if (all.length && !all.some((r) => r.invalid)) { setDialog({ kind: 'noSubject', schedule: at }); return; }
+      if (all.length && !all.some((r) => r.invalid)) { setDialog({ kind: 'noSubject', schedule: at, archive }); return; }
     }
     const mail = buildMail();
     if (!mail) return;
@@ -776,7 +794,7 @@ function ComposerInner({ init }: { init: ComposerInit }) {
       return;
     }
     close();
-    dispatchSend(mail, draftId, mode);
+    dispatchSend(mail, draftId, mode, archive && canArchive ? refs.current.sourceId : undefined);
   };
 
   const presetDate = (kind: 'tomorrow8' | 'tomorrow13' | 'monday8') => {
@@ -812,7 +830,13 @@ function ComposerInner({ init }: { init: ComposerInit }) {
   const title = subject.trim() || t(`editor.mode.${mode}`);
 
   const accountItems: MenuItem[] = accounts.map((a) => ({ label: `${a.name ? `${a.name} · ` : ''}${a.email}`, icon: <ProviderIcon id={a.provider} size={18} />, checked: a.id === accountId, onClick: () => changeAccount(a.id) }));
+  const setSendDefault = (archive: boolean) => useApp.getState().patchSettings({ replySendDefault: archive ? 'archive' : 'send' });
   const scheduleItems: MenuItem[] = [
+    ...(canArchive ? [
+      { label: t('editor.sendDefault'), icon: <Send size={15} />, checked: !archiveDefault, onClick: () => setSendDefault(false) },
+      { label: t('editor.archiveDefault'), icon: <Archive size={15} />, checked: archiveDefault, onClick: () => setSendDefault(true) },
+      { divider: true, label: '' },
+    ] : []),
     { label: t('editor.tomorrow8'), icon: <Clock size={15} />, hint: presetDate('tomorrow8').toLocaleDateString(locales[lang], { day: '2-digit', month: 'short' }), onClick: () => void send(presetDate('tomorrow8')) },
     { label: t('editor.tomorrow13'), icon: <Clock size={15} />, hint: presetDate('tomorrow13').toLocaleDateString(locales[lang], { day: '2-digit', month: 'short' }), onClick: () => void send(presetDate('tomorrow13')) },
     { label: t('editor.monday8'), icon: <Clock size={15} />, hint: presetDate('monday8').toLocaleDateString(locales[lang], { day: '2-digit', month: 'short' }), onClick: () => void send(presetDate('monday8')) },
@@ -968,11 +992,18 @@ function ComposerInner({ init }: { init: ComposerInit }) {
 
         <footer className="cmp-foot">
           <div className="cmp-send">
-            <Button variant="primary" icon={<Send size={16} />} onClick={() => void send()} title={t('editor.sendHint')} disabled={!accounts.length}>{t('editor.send')}</Button>
+            <Button variant="primary" icon={canArchive && archiveDefault ? <Archive size={16} /> : <Send size={16} />}
+              onClick={() => void send()} title={t('editor.sendHint')} disabled={!accounts.length}>
+              {t(canArchive && archiveDefault ? 'editor.sendArchive' : 'editor.send')}
+            </Button>
             <Menu width={280} items={scheduleItems} trigger={(open) => (
               <button type="button" className="btn btn-primary btn-md cmp-send-more" aria-label={t('editor.scheduleMenu')} title={t('editor.scheduleMenu')} onClick={open} disabled={!accounts.length}><ChevronDown size={16} /></button>
             )} />
           </div>
+          {canArchive && <Button onClick={() => void send(undefined, false, !archiveDefault)}
+            icon={archiveDefault ? <Send size={16} /> : <Archive size={16} />} disabled={!accounts.length}>
+            {t(archiveDefault ? 'editor.send' : 'editor.sendArchive')}
+          </Button>}
           <Segmented size="sm" value={tab} onChange={setTab} options={[
             { value: 'edit', label: '', icon: <PenLine size={15} />, title: t('editor.edit') },
             { value: 'desktop', label: '', icon: <Monitor size={15} />, title: `${t('editor.preview')} · ${t('editor.desktop')}` },
@@ -1089,7 +1120,7 @@ function ComposerInner({ init }: { init: ComposerInit }) {
       {dialog?.kind === 'close' && renderCloseDialog()}
       {dialog?.kind === 'noSubject' && (
         <Modal open onClose={() => setDialog(null)} title={t('editor.emptySubject')} icon={<Mail size={20} />} width={420}
-          footer={<><Button onClick={() => setDialog(null)}>{t('common.cancel')}</Button><Button variant="primary" icon={<Send size={15} />} onClick={() => { const at = dialog.schedule; setDialog(null); void send(at, true); }}>{t('editor.sendAnyway')}</Button></>}>
+          footer={<><Button onClick={() => setDialog(null)}>{t('common.cancel')}</Button><Button variant="primary" icon={<Send size={15} />} onClick={() => { const at = dialog.schedule; setDialog(null); void send(at, true, dialog.archive); }}>{t('editor.sendAnyway')}</Button></>}>
           <span />
         </Modal>
       )}
