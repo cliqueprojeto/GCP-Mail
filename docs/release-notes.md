@@ -1,5 +1,18 @@
 # Notas de versão do GCP-Mail
 
+## 1.2.0 — Assistente em todo o app, Gmail sem senha de app e links que abrem
+
+### Assistente de IA
+- O assistente agora **acompanha a tela aberta**: e-mails, Tarefas, Calendário, Contatos, Neuro Mails, Mail marketing, Modelos e Configurações. Ele recebe o contexto da tela (tarefas pendentes e prazos, compromissos da agenda, contatos, nós do mapa, resultados das campanhas, ajustes atuais…) e prioriza esse contexto nas respostas.
+- **Sugestões próprias de cada tela** (ex.: “Monte meu plano de hoje”, “Quais horários livres tenho?”, “Analise os resultados das campanhas”).
+- Novas ações: **criar tarefas** e **criar eventos** na agenda direto pela conversa.
+
+### Gmail
+- **Contas Gmail que não permitem senha de app** agora entram com **Entrar com Google**, como já acontecia no Outlook: o app acessa o e-mail (IMAP/SMTP) pelo login do Google, sem senha. O acesso ao e-mail é pedido só ao adicionar a conta.
+
+### Links
+- **Corrigido (Linux):** links e botões dentro dos e-mails ficavam “travados” e não abriam. Agora abrem no navegador padrão do sistema; links de e-mail (mailto) abrem o editor do próprio GCP-Mail.
+
 ## 1.1.9 — Leitor sem piscar
 
 - **Corrigido:** em certas larguras de janela, o corpo do e-mail aberto ficava piscando — uma barra de rolagem aparecia e sumia sem parar, mudando a quebra do texto. O quadro do e-mail agora cresce até caber todo o conteúdo, sem rolagem interna, e ignora variações mínimas de altura.
