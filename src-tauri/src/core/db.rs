@@ -182,6 +182,16 @@ impl Db {
         let s: Option<String> = self.with(|c| c.query_row("SELECT json FROM accounts WHERE id=?", [id], |r| r.get(0)).optional())?;
         s.and_then(|s| serde_json::from_str(&s).ok()).ok_or_else(|| "Conta não encontrada".to_string())
     }
+    /// Ordem personalizada das contas (barra lateral, seletor e atalhos Alt+1…9).
+    pub fn reorder_accounts(&self, ids: &[String]) -> Result<(), String> {
+        self.with(|c| {
+            for (i, id) in ids.iter().enumerate() {
+                c.execute("UPDATE accounts SET sort=? WHERE id=?", params![i as i64 + 1, id])?;
+            }
+            Ok(())
+        })
+    }
+
     pub fn save_account(&self, a: &Account) -> Result<(), String> {
         let json = serde_json::to_string(a).map_err(|e| e.to_string())?;
         self.with(|c| {

@@ -1,5 +1,23 @@
 # Notas de versão do GCP-Mail
 
+## 1.2.2 — Contas organizadas, erros explicados e fonte padrão no editor
+
+### Contas
+- **Ordem personalizada:** em **Configurações → Contas**, arraste as contas (ou use as setas ↑↓ no celular). A ordem vale para a barra lateral, o seletor de contas e os atalhos Alt+1…9.
+- **Detalhes da conta:** pare o mouse sobre uma conta (computador) ou **segure o dedo** (Android) para ver e-mail, servidores IMAP/SMTP, tipo de acesso, última sincronização e o atalho.
+- **Atalhos das contas no painel:** os ícones abaixo do seletor agora aparecem **todos** (quebram linha em vez de sumir). Dá para **ocultar** ícones de contas específicas (olho em cada conta) ou desligar a faixa inteira.
+- **Erros de sincronização explicados no seu idioma:** em vez de “dns”, aparece um aviso com o motivo (ex.: “Sem conexão com o servidor”), o que fazer e o botão **Tentar de novo**, em telas grandes e pequenas.
+
+### Editor de e-mail
+- **Corrigido:** a fonte, o tamanho e a entrelinha padrão escolhidos em **Configurações → Aparência** agora valem no editor (fontes da web incluídas), e a barra mostra a fonte e o tamanho padrão. A escolha é salva automaticamente.
+
+### Android
+- **Marcar como lida / não lida no mesmo botão** da barra de seleção (e favoritar/desfavoritar também).
+- **Corrigido:** abrir um WebApp prendia a tela. No celular, os WebApps abrem no navegador do aparelho e o “voltar” retorna direto ao GCP-Mail.
+
+### Atualização
+- Atualiza por cima em todos os sistemas, sem desinstalar e sem perder contas e configurações (no Android, a partir da 1.2.1).
+
 ## 1.2.1 — Adiados como no Gmail, espelhamento quase em tempo real e Android mais caprichado
 
 ### Adiados

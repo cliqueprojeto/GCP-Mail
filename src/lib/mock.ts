@@ -198,6 +198,7 @@ export async function mockInvoke<T>(cmd: string, args: Record<string, any> = {})
       return r(undefined);
     }
     case 'accounts_list': return r([...accounts]);
+    case 'accounts_reorder': { const ids = args.ids as string[]; accounts.sort((x, y) => ids.indexOf(x.id) - ids.indexOf(y.id)); return r(undefined); }
     case 'sync_account': await delay(500); return r({ accountId: args.accountId, ok: true, newMessages: 0, folders: 6 });
     case 'folders_list': {
       const base: [string, string, any][] = [['INBOX', 'Caixa de entrada', 'inbox'], ['Sent', 'Enviados', 'sent'], ['Drafts', 'Rascunhos', 'drafts'], ['Archive', 'Arquivo', 'archive'], ['Spam', 'Spam', 'spam'], ['Trash', 'Lixeira', 'trash'], ['Projetos/2027', 'Projetos/2027', 'other']];

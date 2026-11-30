@@ -1,6 +1,7 @@
 // Estilo padrão de envio/resposta (fonte, tamanho, entrelinha, cor), salvo em settings/composer.
 import { api } from '../../lib/api';
-import { EMAIL_FONTS } from '../../lib/fonts';
+import { useEffect, useState } from 'react';
+import { EMAIL_FONTS, loadPreviewFonts } from '../../lib/fonts';
 
 export interface ComposerStyle {
   fontId: string; // id em EMAIL_FONTS ('' = padrão do app)
@@ -45,4 +46,12 @@ export function styleVars(s: ComposerStyle): React.CSSProperties {
     ['--cmp-size' as string]: `${s.fontSize}px`,
     ['--cmp-lh' as string]: String(s.lineHeight),
   };
+}
+
+/** Estilo padrão atual, atualizado quando muda nas Configurações. Carrega a fonte da web escolhida. */
+export function useComposerStyle(): ComposerStyle {
+  const [s, setS] = useState<ComposerStyle>(cachedComposerStyle());
+  useEffect(() => { void loadComposerStyle().then(setS); return onComposerStyle(setS); }, []);
+  useEffect(() => { if (s.fontId && EMAIL_FONTS.find((f) => f.id === s.fontId)?.google) loadPreviewFonts(); }, [s.fontId]);
+  return s;
 }

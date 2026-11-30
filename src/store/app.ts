@@ -27,6 +27,10 @@ export interface Settings {
   activeAccountId?: string | null;
   /** modo privacidade: oculta e-mails/nomes das contas na interface */
   hideAccountNames: boolean;
+  /** faixa de atalhos das contas no painel lateral */
+  showAccountStrip?: boolean;
+  /** contas ocultas na faixa de atalhos */
+  stripHidden?: string[];
   /** layout do leitor: à direita, abaixo ou sem painel (abre em tela cheia) */
   readingPane: 'right' | 'bottom' | 'off';
   listWidth: number;

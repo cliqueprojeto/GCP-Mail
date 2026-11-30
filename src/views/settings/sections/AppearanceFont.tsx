@@ -23,7 +23,7 @@ export function DefaultFontSection() {
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const host = useRef<HTMLDivElement>(null);
-  useEffect(() => { loadPreviewFonts(); void loadComposerStyle().then((s) => { setStyle(s); setSaved(s); }); }, []);
+  useEffect(() => { loadPreviewFonts(); void loadComposerStyle().then((s) => { setStyle(s); setSaved(s); loaded.current = true; }); }, []);
 
   const groups = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -45,6 +45,14 @@ export function DefaultFontSection() {
   }, [style, t]);
 
   const dirty = JSON.stringify(style) !== JSON.stringify(saved);
+  // salva sozinho a cada escolha: o editor de e-mail já abre com a nova fonte e o novo tamanho
+  const loaded = useRef(false);
+  useEffect(() => {
+    if (!loaded.current) { if (JSON.stringify(style) === JSON.stringify(saved)) return; }
+    if (!dirty) return;
+    const h = setTimeout(() => { void saveComposerStyle(style).then(() => setSaved(style)); }, 400);
+    return () => clearTimeout(h);
+  }, [style, saved, dirty]);
   const cur = EMAIL_FONTS.find((f) => f.id === style.fontId);
 
   return (

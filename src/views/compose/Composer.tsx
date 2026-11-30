@@ -32,7 +32,7 @@ import { ChartDialog, EmbedDialog, IconBankDialog, RecordDialog, SaveTemplateDia
 import { tableAtSelection, type TableData } from './chart';
 import { blobToBase64, fmtDuration, youtubeId, youtubePoster } from './mediaTools';
 import { loadRecipientIndex, type RecipientIndex } from './recipientIndex';
-import { cachedComposerStyle, fontStack, loadComposerStyle, onComposerStyle, styleVars, type ComposerStyle } from './composerStyle';
+import { fontStack, styleVars, useComposerStyle } from './composerStyle';
 import { useContextMenu } from '../../ui/ContextMenu';
 import { CellSelection } from '@tiptap/pm/tables';
 import { Input } from '../../ui';
@@ -320,8 +320,8 @@ function ComposerInner({ init }: { init: ComposerInit }) {
   const replaceImageInput = useRef<HTMLInputElement>(null);
   const tableMenuRef = useRef<(e: MouseEvent) => void>(() => {});
   const insertYouTubeRef = useRef<(y: { url: string; id: string; title: string; poster: string }, pasted?: boolean) => Promise<void>>(async () => {});
-  const [cstyle, setCstyle] = useState<ComposerStyle>(cachedComposerStyle());
-  useEffect(() => { void loadComposerStyle().then(setCstyle); return onComposerStyle(setCstyle); }, []);
+  // fonte, tamanho e entrelinha padrão das Configurações (a fonte da web é carregada aqui também)
+  const cstyle = useComposerStyle();
   const [rindex, setRindex] = useState<RecipientIndex | null>(null);
 
   // ---------- rascunho

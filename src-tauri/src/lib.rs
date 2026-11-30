@@ -192,6 +192,7 @@ pub fn run() {
             commands::message_move,
             commands::message_update_local,
             commands::cloud_sync,
+            commands::accounts_reorder,
             commands::cloud_state_items,
             commands::cloud_state_apply,
             commands::server_search,

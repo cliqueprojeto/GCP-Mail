@@ -43,6 +43,7 @@ export const api = {
   updateAccount: (account: Account, password?: string) => call<Account>('account_update', { account, password: password ?? null }),
   removeAccount: (id: string) => call<void>('account_remove', { id }),
   accounts: () => call<Account[]>('accounts_list'),
+  reorderAccounts: (ids: string[]) => call<void>('accounts_reorder', { ids }),
 
   // Sincronização e mensagens
   sync: (accountId: string, folder?: string, limit = 200) => call<SyncReport>('sync_account', { accountId, folder: folder ?? null, limit }),

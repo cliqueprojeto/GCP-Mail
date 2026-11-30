@@ -11,6 +11,7 @@ import { useApp, type Mailbox, type View } from '../store/app';
 import { useT } from '../i18n';
 import { api } from '../lib/api';
 import type { Folder, FolderRole, Space, Tag } from '../lib/types';
+import { AccountCardHost, accountHoverProps, syncErrorTitle } from './AccountInfo';
 import { ProviderIcon } from '../ui/ProviderIcon';
 import { LIcon } from '../ui/LIcon';
 import { NeuroIcon } from '../ui/NeuroIcon';
@@ -105,7 +106,7 @@ function AccountSwitcher({ collapsed, counts, onAdd }: { collapsed: boolean; cou
       <div className="acc-rail">
         <button className={`acc-rail-btn ${!active ? 'is-active' : ''}`} title={t('nav.unified')} onClick={() => pick(null)}><LayoutGrid size={16} /></button>
         {s.accounts.map((a) => (
-          <button key={a.id} className={`acc-rail-btn ${active === a.id ? 'is-active' : ''}`} title={label(a)} onClick={() => pick(a.id)}>
+          <button key={a.id} className={`acc-rail-btn ${active === a.id ? 'is-active' : ''}`} onClick={() => pick(a.id)} {...accountHoverProps(a.id)}>
             <ProviderIcon id={a.provider} size={20} />{!!counts[`acc:${a.id}`] && <i className="acc-dot" />}
           </button>
         ))}
@@ -123,11 +124,11 @@ function AccountSwitcher({ collapsed, counts, onAdd }: { collapsed: boolean; cou
         {!!(current ? counts[`acc:${current.id}`] : totalUnread) && <span className="sb-count">{current ? counts[`acc:${current.id}`] : totalUnread}</span>}
         <ChevronsUpDown size={15} className="acc-current-caret" />
       </button>
-      {s.accounts.length > 1 && (
+      {s.accounts.length > 1 && s.settings.showAccountStrip !== false && (
         <div className="acc-strip" role="tablist" aria-label={t('nav.accounts')}>
           <button role="tab" aria-selected={!active} className={`acc-strip-btn ${!active ? 'is-active' : ''}`} title={t('nav.unified')} onClick={() => pick(null)}><LayoutGrid size={15} /></button>
-          {s.accounts.map((a, i) => (
-            <button key={a.id} role="tab" aria-selected={active === a.id} className={`acc-strip-btn ${active === a.id ? 'is-active' : ''}`} title={`${label(a)}${i < 9 ? ` · Alt+${i + 1}` : ''}`} onClick={() => pick(a.id)} style={{ ['--acc' as string]: a.color ?? '#5e3feb' }}>
+          {s.accounts.map((a, i) => (s.settings.stripHidden ?? []).includes(a.id) ? null : (
+            <button key={a.id} role="tab" aria-selected={active === a.id} aria-label={`${label(a)}${i < 9 ? ` · Alt+${i + 1}` : ''}`} className={`acc-strip-btn ${active === a.id ? 'is-active' : ''}`} onClick={() => pick(a.id)} style={{ ['--acc' as string]: a.color ?? '#5e3feb' }} {...accountHoverProps(a.id)}>
               <ProviderIcon id={a.provider} size={18} />
               {!!counts[`acc:${a.id}`] && <i className="acc-dot" />}
             </button>
@@ -145,7 +146,7 @@ function AccountSwitcher({ collapsed, counts, onAdd }: { collapsed: boolean; cou
           </button>
           <div className="acc-pop-sep" />
           {filtered.map((a, i) => (
-            <button key={a.id} className={`acc-pop-item ${active === a.id ? 'is-active' : ''}`} onClick={() => pick(a.id)}>
+            <button key={a.id} className={`acc-pop-item ${active === a.id ? 'is-active' : ''}`} onClick={() => pick(a.id)} {...accountHoverProps(a.id)}>
               <span className="acc-pop-icon"><ProviderIcon id={a.provider} size={22} /></span>
               <span className="grow"><strong className="ellipsis">{a.name && !s.settings.hideAccountNames ? a.name : label(a).split('@')[0]}</strong><small className="ellipsis">{label(a)}</small></span>
               {!!counts[`acc:${a.id}`] && <span className="sb-count">{counts[`acc:${a.id}`]}</span>}
@@ -254,6 +255,7 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
 
   return (
     <aside className={`sidebar ${collapsed ? 'is-collapsed' : ''}`}>
+      <AccountCardHost />
       <div className="sb-brand">
         <Logo size={collapsed ? 34 : 38} />
         {!collapsed && (
@@ -298,10 +300,10 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
             <div key={a.id}>
               <div className={`sb-item sb-account ${isActive ? 'is-active' : ''}`}>
                 <button className="sb-caret" aria-label={t('nav.folders')} onClick={() => void toggleAccount(a.id)}>{openAcc[a.id] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</button>
-                <button className="sb-account-main" onClick={() => { s.patchSettings({ activeAccountId: a.id }); goMailbox({ scope: 'account', id: a.id, role: 'inbox' }); }} title={label(a)}>
+                <button className="sb-account-main" onClick={() => { s.patchSettings({ activeAccountId: a.id }); goMailbox({ scope: 'account', id: a.id, role: 'inbox' }); }} {...accountHoverProps(a.id)}>
                   <ProviderIcon id={a.provider} size={20} />
                   <span className="sb-label">{label(a)}</span>
-                  {a.status === 'error' ? <span className="sb-dot-error" title={a.lastError} /> : !!counts[`acc:${a.id}`] && <span className="sb-count">{counts[`acc:${a.id}`]}</span>}
+                  {a.status === 'error' ? <span className="sb-dot-error" aria-label={syncErrorTitle(t, a.lastError)} /> : !!counts[`acc:${a.id}`] && <span className="sb-count">{counts[`acc:${a.id}`]}</span>}
                 </button>
               </div>
               {openAcc[a.id] && (

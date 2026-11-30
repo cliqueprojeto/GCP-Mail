@@ -6,6 +6,7 @@ import { useEditorState } from '@tiptap/react';
 import { Check, ChevronDown, Globe, Search, Type } from 'lucide-react';
 import { useT } from '../../i18n';
 import { EMAIL_FONTS, loadPreviewFonts, type EmailFont } from '../../lib/fonts';
+import { useComposerStyle } from './composerStyle';
 
 const CATS: EmailFont['category'][] = ['sans', 'serif', 'display', 'handwriting', 'mono'];
 export const FONT_SIZES = [10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32, 36, 42, 48];
@@ -62,6 +63,9 @@ export function FontFamilyPicker({ editor, compact = false }: { editor: Editor; 
   useOutside(open, [anchor, pop], () => setOpen(false));
   const family = useEditorState({ editor, selector: ({ editor: e }) => (e.getAttributes('textStyle').fontFamily as string | undefined) });
   const cur = currentFont(family);
+  // sem fonte aplicada no trecho: vale a fonte padrão das Configurações
+  const defId = useComposerStyle().fontId;
+  const defFont = EMAIL_FONTS.find((f) => f.id === defId);
   useEffect(() => { if (open) { loadPreviewFonts(); setQ(''); } }, [open]);
 
   const groups = useMemo(() => {
@@ -80,7 +84,7 @@ export function FontFamilyPicker({ editor, compact = false }: { editor: Editor; 
       <button ref={anchor} type="button" className={`tb-select ${compact ? 'is-compact' : ''}`} title={t('editor.font.family')} aria-label={t('editor.font.family')} aria-expanded={open}
         onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(!open)}>
         <Type size={15} />
-        <span className="tb-select-text ellipsis" style={cur ? { fontFamily: cur.stack } : undefined}>{cur?.name ?? t('editor.font.default')}</span>
+        <span className="tb-select-text ellipsis" style={(cur ?? defFont) ? { fontFamily: (cur ?? defFont)!.stack } : undefined}>{cur?.name ?? defFont?.name ?? t('editor.font.default')}</span>
         <ChevronDown size={13} />
       </button>
       {open && createPortal(
@@ -93,7 +97,7 @@ export function FontFamilyPicker({ editor, compact = false }: { editor: Editor; 
           <div className="font-pop-list">
             {!q && (
               <button type="button" className={`font-item ${!cur ? 'is-active' : ''}`} onClick={() => pick(null)}>
-                <span className="font-item-name">{t('editor.font.default')}</span>{!cur && <Check size={15} />}
+                <span className="font-item-name" style={defFont ? { fontFamily: defFont.stack } : undefined}>{t('editor.font.default')}{defFont ? ` · ${defFont.name}` : ''}</span>{!cur && <Check size={15} />}
               </button>
             )}
             {groups.map((g) => (
@@ -127,6 +131,7 @@ export function FontSizePicker({ editor }: { editor: Editor }) {
   useOutside(open, [anchor, pop], () => setOpen(false));
   const size = useEditorState({ editor, selector: ({ editor: e }) => (e.getAttributes('textStyle').fontSize as string | undefined) });
   const cur = size ? parseInt(size, 10) : undefined;
+  const defSize = useComposerStyle().fontSize;
   const pick = (n: number | null) => {
     if (n) editor.chain().focus().setFontSize(`${n}px`).run();
     else editor.chain().focus().unsetFontSize().run();
@@ -136,13 +141,13 @@ export function FontSizePicker({ editor }: { editor: Editor }) {
     <>
       <button ref={anchor} type="button" className="tb-select tb-size" title={t('editor.font.size')} aria-label={t('editor.font.size')} aria-expanded={open}
         onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(!open)}>
-        <span className="tb-select-text">{cur ?? '15'}</span>
+        <span className="tb-select-text">{cur ?? defSize}</span>
         <ChevronDown size={13} />
       </button>
       {open && createPortal(
         <div ref={pop} className="font-pop font-pop-size" role="listbox" style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, maxHeight: pos?.maxHeight }} onMouseDown={(e) => e.preventDefault()}>
           <div className="font-pop-list">
-            <button type="button" className={`font-item ${!cur ? 'is-active' : ''}`} onClick={() => pick(null)}><span className="font-item-name">{t('editor.font.default')}</span></button>
+            <button type="button" className={`font-item ${!cur ? 'is-active' : ''}`} onClick={() => pick(null)}><span className="font-item-name">{t('editor.font.default')} · {defSize}px</span></button>
             {FONT_SIZES.map((n) => (
               <button key={n} type="button" className={`font-item ${cur === n ? 'is-active' : ''}`} onClick={() => pick(n)}>
                 <span className="font-item-name">{n}px</span>{cur === n && <Check size={14} />}

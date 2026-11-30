@@ -87,3 +87,44 @@
 .edge-swipe::before { content: ''; width: 12px; height: 12px; border-left: 3px solid currentColor; border-bottom: 3px solid currentColor; transform: translateX(2px) rotate(45deg); }
 .edge-swipe.is-right::before { transform: translateX(-2px) rotate(-135deg); }
 .edge-swipe.is-ready { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+
+/* Aviso de erro de sincronização */
+.sync-err { display: flex; align-items: flex-start; gap: 10px; margin-top: 6px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--danger, #dc2626) 9%, var(--surface)); border: 1px solid color-mix(in srgb, var(--danger, #dc2626) 28%, transparent); color: var(--text); font-size: 13px; line-height: 1.4; }
+.sync-err-icon { color: var(--danger, #dc2626); flex: none; margin-top: 1px; }
+.sync-err-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.sync-err-text strong { font-size: 13.5px; }
+.sync-err-text span { color: var(--muted); }
+.sync-err-text small { color: var(--muted); font-size: 11.5px; }
+.sync-err-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 600; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.sync-err-btn:hover { border-color: var(--accent); color: var(--accent-text); }
+.sync-err.is-compact { padding: 8px 10px; font-size: 12.5px; }
+@media (max-width: 640px) { .sync-err { flex-wrap: wrap; } .sync-err-text { flex: 1 1 calc(100% - 30px); } .sync-err-btn { margin-left: 26px; } }
+
+/* Ordem das contas */
+.acc-order-hint { font-size: 12.5px; margin: 0 0 10px; }
+.acc-order-item.is-dragging { opacity: .55; box-shadow: var(--shadow); }
+.acc-order-ctl { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; }
+.acc-order-grip { color: var(--muted); cursor: grab; touch-action: none; padding: 2px; display: grid; place-items: center; }
+.acc-order-btn { width: 26px; height: 22px; display: grid; place-items: center; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; }
+.acc-order-btn:disabled { opacity: .35; cursor: default; }
+.acc-order-btn:not(:disabled):hover { color: var(--accent-text); border-color: var(--accent); }
+body.is-reordering, body.is-reordering * { cursor: grabbing !important; user-select: none; }
+
+/* Cartão de detalhes da conta */
+.acc-card { position: fixed; z-index: 10001; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-lg, var(--shadow)); padding: 14px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; animation: acc-card-in .14s ease-out; }
+@keyframes acc-card-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.acc-card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.acc-card-title { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.acc-card-title strong { font-size: 14.5px; }
+.acc-card-title span { color: var(--muted); font-size: 12.5px; }
+.acc-card-ok { display: flex; align-items: center; gap: 6px; color: var(--success, #16a34a); font-size: 12.5px; font-weight: 600; }
+.acc-card-grid { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; }
+.acc-card-grid dt { color: var(--muted); display: flex; align-items: center; gap: 5px; font-size: 12px; white-space: nowrap; }
+.acc-card-grid dd { margin: 0; min-width: 0; font-size: 12.5px; }
+.acc-card-backdrop { position: fixed; inset: 0; z-index: 10000; background: rgba(15, 12, 30, .38); display: flex; align-items: flex-end; justify-content: center; }
+.acc-card.is-sheet { position: relative; width: 100%; max-width: 520px; border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); animation: acc-sheet-in .18s ease-out; }
+@keyframes acc-sheet-in { from { transform: translateY(30px); opacity: .4; } to { transform: none; opacity: 1; } }
+
+.acc-order-item { flex-wrap: wrap; }
+.acc-err-row { flex: 1 1 100%; min-width: 0; }
+.acc-err-row .sync-err { margin-top: 2px; }

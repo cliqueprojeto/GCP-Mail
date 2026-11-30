@@ -339,8 +339,15 @@ export function MailView() {
             <div className="bulk-actions">
               <IconButton size="sm" label={t('mail.archive')} icon={<Archive size={16} />} onClick={() => { void mailActions.archive(checkedMsgs); setChecked(new Set()); }} />
               <IconButton size="sm" label={t('mail.delete')} icon={<Trash2 size={16} />} onClick={() => { void mailActions.trash(checkedMsgs); setChecked(new Set()); }} />
-              <IconButton size="sm" label={t('mail.markRead')} icon={<MailOpen size={16} />} onClick={() => void mailActions.read(checkedMsgs, true)} />
-              <IconButton size="sm" label={t('mail.star')} icon={<Star size={16} />} onClick={() => void mailActions.star(checkedMsgs, true)} />
+              {/* Um botão só: se todas as selecionadas já estão lidas, marca como não lidas (e vice-versa) */}
+              {(() => {
+                const allRead = checkedMsgs.length > 0 && checkedMsgs.every((m) => m.seen);
+                return <IconButton size="sm" label={allRead ? t('mail.markUnread') : t('mail.markRead')} icon={allRead ? <Mail size={16} /> : <MailOpen size={16} />} onClick={() => void mailActions.read(checkedMsgs, !allRead)} />;
+              })()}
+              {(() => {
+                const allStar = checkedMsgs.length > 0 && checkedMsgs.every((m) => m.flagged);
+                return <IconButton size="sm" label={allStar ? t('mail.unstar') : t('mail.star')} icon={<Star size={16} fill={allStar ? 'currentColor' : 'none'} />} onClick={() => void mailActions.star(checkedMsgs, !allStar)} />;
+              })()}
               <SnoozeButton msgs={checkedMsgs} size="sm" />
               <TagButton msgs={checkedMsgs} size="sm" />
               <IconButton size="sm" label={t('mail.toNeuro')} icon={<NeuroIcon size={16} />} onClick={() => mailActions.neuro(checkedMsgs)} />

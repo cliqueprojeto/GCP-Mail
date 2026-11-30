@@ -34,11 +34,16 @@ interface State {
   save: (p: Partial<WebAppsConfig>) => Promise<void>;
 }
 
+/** Android: não há janelas nem painéis nativos; o site abre no navegador do celular e o "voltar" retorna ao app. */
+const isAndroid = typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
+
 export const useWebApps = create<State>((set, get) => ({
   loaded: false,
   cfg: defaults,
   panel: null,
   setPanel: (panel) => {
+    // Android: painel integrado não existe; abre no navegador do celular
+    if (panel && isAndroid) { const a = appById(get().cfg, panel); if (a) void openWebApp(a); return; }
     set((s) => ({ panel, running: panel && !s.running.includes(panel) ? [...s.running, panel] : s.running }));
     // lembra o estado entre aberturas
     if (get().loaded && get().cfg.lastPanel !== panel) void get().save({ lastPanel: panel });
@@ -51,7 +56,7 @@ export const useWebApps = create<State>((set, get) => ({
     const cfg = { ...defaults, ...(doc ?? {}) };
     set({ cfg, loaded: true });
     // reabre o WebApp que estava expandido quando o app foi fechado
-    if (cfg.lastPanel && (cfg.openMode ?? 'panel') === 'panel' && get().panel === null) set({ panel: cfg.lastPanel, running: [cfg.lastPanel] });
+    if (!isAndroid && cfg.lastPanel && (cfg.openMode ?? 'panel') === 'panel' && get().panel === null) set({ panel: cfg.lastPanel, running: [cfg.lastPanel] });
   },
   save: async (p) => {
     const cfg = { ...get().cfg, ...p };
@@ -77,6 +82,7 @@ const CHROME_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, li
  */
 export async function openWebApp(app: WebApp): Promise<void> {
   if (!isTauri) { window.open(app.url, '_blank', 'noopener'); return; }
+  if (isAndroid) { await openInBrowser(app); return; }
   const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
   const label = `webapp-${app.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const existing = await WebviewWindow.getByLabel(label);
@@ -111,7 +117,7 @@ export function openInBrowser(app: WebApp) {
 /** Clique na barra: abre no painel integrado (padrão) ou em janela separada. */
 export function activateWebApp(app: WebApp) {
   const st = useWebApps.getState();
-  if ((st.cfg.openMode ?? 'panel') === 'window') return openWebApp(app);
+  if (isAndroid || (st.cfg.openMode ?? 'panel') === 'window') return openWebApp(app);
   st.setPanel(st.panel === app.id ? null : app.id);
   return Promise.resolve();
 }

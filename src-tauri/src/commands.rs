@@ -690,3 +690,9 @@ pub async fn cloud_state_apply(state: State<'_, AppState>, items: Vec<crate::cor
     let db = state.core.db.clone();
     tauri::async_runtime::spawn_blocking(move || crate::core::cloud::apply(&db, &items)).await.map_err(|e| e.to_string())
 }
+
+/// Nova ordem das contas.
+#[tauri::command]
+pub async fn accounts_reorder(state: State<'_, AppState>, ids: Vec<String>) -> R<()> {
+    state.core.db.reorder_accounts(&ids)
+}
