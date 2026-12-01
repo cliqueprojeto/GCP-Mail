@@ -1,7 +1,7 @@
 {
   "name": "gcp-mail",
   "private": true,
-  "version": "1.2.6",
+  "version": "1.2.7",
   "type": "module",
   "description": "GCP-Mail — cliente de e-mail premium da Gestão Cultural Pro",
   "author": "Bruno Albertini | Gestão Cultural Pro",

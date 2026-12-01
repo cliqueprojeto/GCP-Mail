@@ -123,6 +123,8 @@ export interface MessageFull extends MessageSummary {
   html?: string;
   text?: string;
   attachments: Attachment[];
+  bcc?: Address[];
+  replyTo?: Address[];
   headers?: Record<string, string>;
 }
 
@@ -280,7 +282,7 @@ export interface Rule extends Doc {
   enabled: boolean;
   conditions: { field: 'from' | 'domain' | 'subject' | 'to' | 'body'; op: 'contains' | 'equals' | 'startsWith'; value: string }[];
   matchAll: boolean;
-  actions: { type: 'category' | 'tag' | 'star' | 'read' | 'archive'; value?: string }[];
+  actions: { type: 'category' | 'tag' | 'star' | 'read' | 'archive' | 'folder'; value?: string; accountId?: string }[];
 }
 
 export interface Space extends Doc {

@@ -25,6 +25,8 @@ import { mailKind } from '../../lib/mailIcons';
 import { accountLabel } from '../../lib/accountLabel';
 import { FilePreview, canPreview } from '../../ui/FilePreview';
 import { ContactQuick } from '../contacts/ContactQuick';
+import { AttachmentZipButton } from './AttachmentZipButton';
+import { MessageAddresses } from './MessageAddresses';
 import { ListPlus } from 'lucide-react';
 
 function TagChips({ ids }: { ids: string[] }) {
@@ -84,6 +86,7 @@ function AttachmentList({ msg }: { msg: MessageFull }) {
         <Paperclip size={15} /> {t('mail.attachments', { n: files.length })}
         {listOpen ? <ChevronUp size={15} className="attachments-chev" /> : <ChevronDown size={15} className="attachments-chev" />}
       </button>
+      {listOpen && <div className="attachments-zip"><AttachmentZipButton ids={[msg.id]} /></div>}
       <div className="attachments-grid">
         {files.map((a, k) => (
           <button key={a.index} className={`attachment ${k >= 2 ? 'att-extra' : ''}`} draggable={isTauri} onPointerEnter={() => prepare(a.index, a.filename)} onDragStart={(e) => dragStart(e, a)}
@@ -172,6 +175,7 @@ function AiBox({ msg, onClose }: { msg: MessageFull; onClose: () => void }) {
 function ThreadItem({ m, expanded, onToggle, age, total }: { m: MessageSummary; expanded: boolean; onToggle: () => void; age: number; total: number }) {
   const t = useT();
   const [quick, setQuick] = useState(false);
+  const [addresses, setAddresses] = useState(false);
   const lang = useApp((s) => s.lang);
   const accounts = useApp((s) => s.accounts);
   const [full, setFull] = useState<MessageFull | null>(null);
@@ -202,16 +206,17 @@ function ThreadItem({ m, expanded, onToggle, age, total }: { m: MessageSummary; 
   return (
     <article className={`thread-item ${expanded ? 'is-open' : ''} ${age === 0 ? 'is-newest' : ''}`} style={{ ['--age' as string]: `${strength}%` }}>
       {quick && <ContactQuick name={m.from.name} email={m.from.email} onClose={() => setQuick(false)} />}
-      <header className="thread-item-head" onClick={onToggle} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onToggle()}>
+      {addresses && <MessageAddresses message={m} full={full} onClose={() => setAddresses(false)} />}
+      <header className="thread-item-head" onClick={onToggle} role="button" tabIndex={0} onKeyDown={(e) => e.target === e.currentTarget && e.key === 'Enter' && onToggle()}>
         <Avatar name={m.from.name} email={m.from.email} size={38} />
         <div className="grow thread-item-meta">
           <div className="row">
             <strong className="ellipsis">{isMe ? `${m.from.name ?? m.from.email} (${t('mail.me')})` : m.from.name || m.from.email}</strong>
             {!isMe && <button className="contact-quick-btn" title={t('mail.saveContact')} aria-label={t('mail.saveContact')} onClick={(e) => { e.stopPropagation(); setQuick(true); }}><UserPlus size={14} /></button>}
-            <span className="muted addr ellipsis">&lt;{m.from.email}&gt;</span>
+            <button type="button" className="muted addr ellipsis thread-address-trigger" aria-label={t('mail.addressDetails')} onClick={(e) => { e.stopPropagation(); setAddresses(true); }}>&lt;{m.from.email}&gt;</button>
           </div>
           {expanded
-            ? <div className="muted small ellipsis">{t('mail.to')} {m.to.map((a) => a.name || a.email).join(', ')}{m.cc?.length ? ` · ${t('mail.cc')} ${m.cc.map((a) => a.name || a.email).join(', ')}` : ''}</div>
+            ? <button type="button" className="muted small thread-address-trigger thread-recipients" onClick={(e) => { e.stopPropagation(); setAddresses(true); }} aria-label={t('mail.addressDetails')}><span className="ellipsis">{t('mail.to')} {m.to.map((a) => a.name || a.email).join(', ')}{m.cc?.length ? ` · ${t('mail.cc')} ${m.cc.map((a) => a.name || a.email).join(', ')}` : ''}</span><ChevronDown size={14} /></button>
             : <div className="muted small ellipsis">{m.snippet}</div>}
         </div>
         <div className="thread-item-side">

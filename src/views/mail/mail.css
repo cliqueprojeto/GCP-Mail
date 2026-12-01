@@ -301,7 +301,7 @@ button.attachments-head:hover { color: var(--text); }
 /* Barra de selecionados: contador compacto e ações numa faixa (rola para o lado em telas estreitas) */
 .bulk-count { flex: none; display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
 .bulk-count b { display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 7px; border-radius: 99px; background: var(--accent); color: var(--accent-fg); font-size: 12.5px; }
-.bulk-actions { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.bulk-actions { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-start; justify-content: safe flex-end; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .bulk-actions::-webkit-scrollbar { display: none; }
 .bulk-actions > * { flex: none; }
 @media (max-width: 640px) {
@@ -313,3 +313,13 @@ button.attachments-head:hover { color: var(--text); }
 /* Puxar para atualizar */
 .ptr { display: flex; align-items: center; justify-content: center; gap: 8px; overflow: hidden; color: var(--muted); font-size: 13px; font-weight: 600; transition: height .18s ease; }
 .ptr.is-ready, .ptr.is-busy { color: var(--accent-text); }
+
+.attachments-zip { margin: 4px 0 10px; }
+.thread-address-trigger { min-width: 0; max-width: 100%; padding: 0; border: 0; background: none; text-align: start; cursor: pointer; }
+.thread-address-trigger:hover { color: var(--accent-text); text-decoration: underline; }
+.thread-recipients { display: flex; align-items: center; gap: 5px; }
+.thread-recipients svg { flex: none; }
+.message-addresses { display: grid; gap: 14px; max-height: min(58dvh, 480px); overflow: auto; }
+.message-address-row { display: flex; align-items: center; gap: 4px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+.message-address-row > button:first-child { flex: 1; min-width: 0; display: grid; padding: 5px 4px; border: 0; text-align: start; background: transparent; cursor: pointer; overflow-wrap: anywhere; color: var(--text); }
+.message-address-row > button:first-child:hover { color: var(--accent-text); }

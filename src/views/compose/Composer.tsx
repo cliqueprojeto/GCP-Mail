@@ -1,3 +1,4 @@
+import { AiWorkDialog } from './AiWorkDialog';
 import type { EmailDesign } from '../../lib/blocks/model';
 import type { Range } from '@tiptap/core';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -45,7 +46,7 @@ import { MentionMenu, SlashMenu } from './SuggestionMenu';
 import { RecipientField, tokenize, type Recipient } from './RecipientField';
 import { SelectionBubble, Toolbar, AI_ACTIONS, aiActionLabelKey, type ToolAction } from './Toolbar';
 import {
-  AiPromptDialog, AiResultDialog, ButtonDialog, EmojiDialog, LinkDialog, MeetingDialog, PollDialog, ScheduleDialog, ScheduledListDialog, TemplateDialog,
+   AiResultDialog, ButtonDialog, EmojiDialog, LinkDialog, MeetingDialog, PollDialog, ScheduleDialog, ScheduledListDialog, TemplateDialog,
   type AiResultState,
 } from './dialogs';
 import { applySignature, fileToBase64, imageForEmail, loadSignatures, signatureFor } from './signature';
@@ -202,7 +203,7 @@ type Dialog =
   | { kind: 'iconBank' } | { kind: 'record'; media: 'audio' | 'video' } | { kind: 'youtube'; url?: string } | { kind: 'embed' } | { kind: 'chart'; data: TableData }
   | { kind: 'templateDesign'; design: EmailDesign; name: string; getPos: () => number | undefined }
   | { kind: 'saveTemplate' } | { kind: 'imgAlt'; value: string } | { kind: 'imgLink'; value: string }
-  | { kind: 'aiWrite' } | { kind: 'aiTemplate' } | { kind: 'schedule' } | { kind: 'scheduled' } | { kind: 'close' } | { kind: 'noSubject'; schedule?: Date; archive: boolean } | null;
+  | { kind: 'aiWrite' } | { kind: 'aiTemplate' } | { kind: 'schedule'; initial?: Date } | { kind: 'scheduled' } | { kind: 'close' } | { kind: 'noSubject'; schedule?: Date; archive: boolean } | null;
 
 function ComposerInner({ init }: { init: ComposerInit }) {
   const t = useT();
@@ -225,7 +226,7 @@ function ComposerInner({ init }: { init: ComposerInit }) {
   const [win, setWin] = useState<'normal' | 'min' | 'max'>('normal');
   const [tab, setTab] = useState<'edit' | 'desktop' | 'mobile' | 'text'>('edit');
   const [sigs, setSigs] = useState<Signature[]>([]);
-  const [dialog, setDialog] = useState<Dialog>(null);
+  const [dialog, setDialog] = useState<Dialog>(init.scheduleAt ? { kind: 'schedule', initial: new Date(init.scheduleAt) } : null);
   const [ai, setAi] = useState<(AiResultState & { scope: 'selection' | 'doc'; from: number; to: number }) | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [suggestions, setSuggestions] = useState<Recipient[]>([]);
@@ -438,7 +439,7 @@ function ComposerInner({ init }: { init: ComposerInit }) {
         let rCc: Recipient[] = init.cc ? tokenize(init.cc) : [];
         const rBcc: Recipient[] = init.bcc ? tokenize(init.bcc) : [];
         let subj = init.subject ?? '';
-        if (init.html && /<html|<body|<table/i.test(init.html)) {
+        if (init.html && !init.editableHtml && /<html|<body|<table/i.test(init.html)) {
           // modelo completo (ex.: campanha): preservado como bloco HTML, com opção de editar como texto
           editor.commands.setContent('<p></p>');
           editor.commands.insertContentAt(0, { type: 'rawHtml', attrs: { html: init.html } });
@@ -609,6 +610,7 @@ function ComposerInner({ init }: { init: ComposerInit }) {
 
   const aiOnSelection = (action: string) => {
     if (!editor) return;
+    if (action === 'workspace') { setDialog({ kind: 'aiWrite' }); return; }
     const { from, to: end, empty } = editor.state.selection;
     if (empty) {
       const r = userRange(editor);
@@ -621,6 +623,18 @@ function ComposerInner({ init }: { init: ComposerInit }) {
     if (!text) { toast(t('dlg.ai.selectFirst')); return; }
     runAdjust(action, 'selection', { from, to: end }, text);
   };
+
+  useEffect(() => {
+    if (!editor) return;
+    const insert = (event: Event) => {
+      const html = (event as CustomEvent<string>).detail;
+      editor.chain().focus().setTextSelection(editor.state.selection.to).insertContent(html).run();
+      setWin('normal');
+      setTab('edit');
+    };
+    window.addEventListener('gcp:assistant-insert', insert);
+    return () => window.removeEventListener('gcp:assistant-insert', insert);
+  }, [editor]);
 
   const applyAi = (how: 'replace' | 'insert') => {
     if (!editor || !ai?.result) return;
@@ -1148,16 +1162,21 @@ function ComposerInner({ init }: { init: ComposerInit }) {
         </div>, document.body,
       )}
       {dialog?.kind === 'template' && editor && <TemplateDialog onClose={() => setDialog(null)} onPick={(tpl) => { insertTemplate(editor, tpl); setDialog(null); }} />}
-      {dialog?.kind === 'aiWrite' && (
-        <AiPromptDialog title={t('dlg.aiWrite.title')} placeholder={t('dlg.aiWrite.ph')} onClose={() => setDialog(null)} onSubmit={(p) => {
-          setDialog(null);
-          void aiInsert(() => aiRun('custom', p, { prompt: 'Escreva o corpo de um e-mail conforme o pedido a seguir, com parágrafos curtos e sem assunto.' }));
-        }} />
+      {(dialog?.kind === 'aiWrite' || dialog?.kind === 'aiTemplate') && editor && (
+        <AiWorkDialog draft={editor.getText({ blockSeparator: '\n', textSerializers: { rawHtml: ({ node }) => htmlToText(String(node.attrs.html ?? '')) } })} selected={editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, '\n')}
+          source={init.source} onClose={() => setDialog(null)}
+          onApply={(html, replace) => {
+            const chain = editor.chain().focus();
+            if (!replace) chain.setTextSelection(editor.state.selection.to);
+            chain.insertContent(html).run();
+            setDialog(null);
+          }}
+          onSchedule={(html, initial) => {
+            if (html) editor.chain().focus().setTextSelection(editor.state.selection.to).insertContent(html).run();
+            setDialog({ kind: 'schedule', initial });
+          }} />
       )}
-      {dialog?.kind === 'aiTemplate' && (
-        <AiPromptDialog title={t('dlg.aiTemplate.title')} placeholder={t('dlg.aiTemplate.ph')} onClose={() => setDialog(null)} onSubmit={(p) => { setDialog(null); void aiInsert(() => aiRun('template', p)); }} />
-      )}
-      {dialog?.kind === 'schedule' && <ScheduleDialog onClose={() => setDialog(null)} onSubmit={(d) => { setDialog(null); void send(d); }} />}
+      {dialog?.kind === 'schedule' && <ScheduleDialog initial={dialog.initial} onClose={() => setDialog(null)} onSubmit={(d) => { setDialog(null); void send(d); }} />}
       {dialog?.kind === 'scheduled' && <ScheduledListDialog onClose={() => setDialog(null)} />}
       {dialog?.kind === 'close' && renderCloseDialog()}
       {dialog?.kind === 'noSubject' && (

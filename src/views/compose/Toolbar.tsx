@@ -6,6 +6,7 @@ import {
   ListOrdered, Paperclip, Palette, Quote, Redo2, RemoveFormatting, Signature, Slash, Bot, Strikethrough, Underline as UnderlineIcon, Undo2, Mic, Video, SquarePlay, Plug, ChartColumn, BookmarkPlus, Shapes,
 } from 'lucide-react';
 import { useT } from '../../i18n';
+import '../../i18n/assistant';
 import { Menu, type MenuItem } from '../../ui';
 import { FaceSlightlySmiling } from 'lucide-react';
 import { FontFamilyPicker, FontSizePicker } from './FontPicker';
@@ -63,7 +64,11 @@ export function Toolbar({ editor, onTool, onAi, variant = 'full' }: { editor: Ed
     }),
   });
   const c = () => editor.chain().focus();
-  const aiItems: MenuItem[] = AI_ACTIONS.map((a) => ({ label: t(aiActionLabelKey(a)), icon: <Bot size={15} />, onClick: () => onAi?.(a) }));
+  const aiItems: MenuItem[] = [
+    { label: t('ax.workspace'), icon: <Bot size={15} />, onClick: () => onAi?.('workspace') },
+    { label: '', divider: true },
+    ...AI_ACTIONS.map((a) => ({ label: t(aiActionLabelKey(a)), icon: <Bot size={15} />, onClick: () => onAi?.(a) })),
+  ];
   const moreItems: MenuItem[] = [
     { label: t('editor.tb.strike'), icon: <Strikethrough size={15} />, onClick: () => c().toggleStrike().run() },
     { label: t('editor.tb.quote'), icon: <Quote size={15} />, onClick: () => c().toggleBlockquote().run() },
@@ -163,7 +168,11 @@ export function SelectionBubble({ editor, onTool, onAi }: { editor: Editor; onTo
       <Btn label={t('editor.tb.highlight')} active={st.highlight} onClick={() => c().toggleHighlight({ color: '#fff1a8' }).run()}><Highlighter size={15} /></Btn>
       <ColorMenu editor={editor} kind="color" />
       <span className="tb-sep" />
-      <Menu width={230} items={AI_ACTIONS.map((a) => ({ label: t(aiActionLabelKey(a)), icon: <Bot size={15} />, onClick: () => onAi(a) }))} trigger={(open) => (
+      <Menu width={230} items={[
+        { label: t('ax.workspace'), icon: <Bot size={15} />, onClick: () => onAi?.('workspace') },
+        { label: '', divider: true },
+        ...AI_ACTIONS.map((a) => ({ label: t(aiActionLabelKey(a)), icon: <Bot size={15} />, onClick: () => onAi(a) })),
+      ]} trigger={(open) => (
         <button type="button" className="tb-ai" onMouseDown={(e) => e.preventDefault()} onClick={open}><Bot size={14} /><span>{t('editor.adjustAi')}</span></button>
       )} />
     </BubbleMenu>

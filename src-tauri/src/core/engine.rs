@@ -256,7 +256,7 @@ impl Core {
 
     /// Converte bytes parciais/completos em resumo e grava. Retorna (novo?, ações de servidor das regras).
     #[allow(clippy::too_many_arguments)]
-    fn store_parsed(&self, acc: &Account, folder: &str, uid: u32, raw: &[u8], flags: (bool, bool, bool), size: Option<u32>, internal_date: Option<String>, bs_attachment: Option<bool>, ctx: &(Vec<Value>, Vec<Value>), pop_uidl: Option<&str>) -> Result<(bool, bool, bool), String> {
+    fn store_parsed(&self, acc: &Account, folder: &str, uid: u32, raw: &[u8], flags: (bool, bool, bool), size: Option<u32>, internal_date: Option<String>, bs_attachment: Option<bool>, ctx: &(Vec<Value>, Vec<Value>), pop_uidl: Option<&str>) -> Result<(bool, bool, bool, Option<String>), String> {
         let p = parse::parse_message(raw, false);
         let thread = parse::thread_id(&p, &acc.id);
         let to_text = p.to.iter().map(|a| a.email.clone()).collect::<Vec<_>>().join(" ");
@@ -297,7 +297,10 @@ impl Core {
         if new {
             let _ = self.db.set_attachment_names(&m.id, &m.attachment_names);
         }
-        Ok((new, new && outcome.star && !flags.1, new && outcome.read && !flags.0))
+        let destination = if new {
+            outcome.folders.into_iter().rev().find(|(account, _)| account == &acc.id).map(|(_, path)| path)
+        } else { None };
+        Ok((new, new && outcome.star && !flags.1, new && outcome.read && !flags.0, destination))
     }
 
     pub async fn sync_account(&self, account_id: &str, folder: Option<String>, limit: u32) -> SyncReport {
@@ -339,14 +342,14 @@ impl Core {
     async fn sync_imap(&self, acc: &Account, only: Option<String>, limit: u32) -> MResult<(u32, u32, u32)> {
         self.emit("sync-progress", json!({"accountId": acc.id, "stage": "connect", "done": 0, "total": 1}));
         let mut g = self.session(acc).await?;
-        let r = self.sync_imap_inner(acc, g.as_mut().unwrap(), only, limit).await;
+        let r = self.sync_imap_inner(acc, g.as_mut().unwrap(), only, limit, true).await;
         if r.is_err() {
             *g = None;
         }
         r
     }
 
-    async fn sync_imap_inner(&self, acc: &Account, s: &mut Session, only: Option<String>, limit: u32) -> MResult<(u32, u32, u32)> {
+    async fn sync_imap_inner(&self, acc: &Account, s: &mut Session, only: Option<String>, limit: u32, route: bool) -> MResult<(u32, u32, u32)> {
         let folders = imap::list_folders(s, &acc.id).await?;
         for f in &folders {
             let _ = self.db.save_folder(f);
@@ -378,6 +381,7 @@ impl Core {
         }
         let total = targets.len() as u32;
         let mut new_total = 0;
+        let mut routed = std::collections::BTreeMap::<String, u32>::new();
         let mut inbox_new = 0;
         for (i, (f, lim)) in targets.iter().enumerate() {
             self.emit("sync-progress", json!({"accountId": acc.id, "stage": f.role, "done": i, "total": total}));
@@ -416,8 +420,9 @@ impl Core {
             let fetched = imap::fetch_new(s, &state, max_uid, *lim).await?;
             let mut star_uids = vec![];
             let mut read_uids = vec![];
+            let mut moves = std::collections::BTreeMap::<String, Vec<u32>>::new();
             for fx in &fetched {
-                let (new, star, read) = self
+                let (new, star, read, destination) = self
                     .store_parsed(acc, &f.path, fx.uid, &fx.partial, (fx.seen, fx.flagged, fx.answered), fx.size, fx.internal_date.clone(), fx.bs_attachment, &ctx, None)
                     .map_err(|e| MailError::new("unknown", e))?;
                 let _ = self.db.set_attachment_names(&format!("{}:{}:{}", acc.id, f.path, fx.uid), &fx.attachment_names);
@@ -425,6 +430,12 @@ impl Core {
                     new_total += 1;
                     if f.role == "inbox" && max_uid > 0 && !fx.seen {
                         inbox_new += 1;
+                    }
+                }
+                if route && f.role == "inbox" {
+                    if let Some(dest) = destination.filter(|path| folders.iter().any(|folder|
+                        folder.path == *path && matches!(folder.role.as_str(), "other" | "archive"))) {
+                        moves.entry(dest).or_default().push(fx.uid);
                     }
                 }
                 if star {
@@ -441,6 +452,14 @@ impl Core {
             if !read_uids.is_empty() {
                 let _ = imap::store_flags(s, &f.path, &read_uids, Some(true), None).await;
             }
+            for (dest, uids) in moves {
+                // Em caso de recusa do servidor, mantém a mensagem original disponível.
+                if imap::move_uids(s, &f.path, &uids, &dest).await.is_ok() {
+                    let ids = uids.iter().map(|uid| format!("{}:{}:{uid}", acc.id, f.path)).collect::<Vec<_>>();
+                    self.db.delete_messages(&ids).map_err(|e| MailError::new("unknown", e))?;
+                    *routed.entry(dest).or_default() += uids.len() as u32;
+                }
+            }
             let mut ff = f.clone();
             ff.total = state.exists;
             let _ = self.db.save_folder(&ff);
@@ -456,7 +475,7 @@ impl Core {
                     for chunk in missing.chunks(50) {
                         let Ok(fetched) = imap::fetch_uids(s, chunk).await else { break };
                         for fx in &fetched {
-                            if let Ok((new, _, _)) = self.store_parsed(acc, &all.path, fx.uid, &fx.partial, (fx.seen, fx.flagged, fx.answered), fx.size, fx.internal_date.clone(), fx.bs_attachment, &ctx, None) {
+                            if let Ok((new, _, _, _)) = self.store_parsed(acc, &all.path, fx.uid, &fx.partial, (fx.seen, fx.flagged, fx.answered), fx.size, fx.internal_date.clone(), fx.bs_attachment, &ctx, None) {
                                 let _ = self.db.set_attachment_names(&format!("{}:{}:{}", acc.id, all.path, fx.uid), &fx.attachment_names);
                                 if new {
                                     new_total += 1;
@@ -479,7 +498,7 @@ impl Core {
                     for chunk in missing.chunks(50) {
                         let Ok(fetched) = imap::fetch_uids(s, chunk).await else { break };
                         for fx in &fetched {
-                            if let Ok((new, _, _)) = self.store_parsed(acc, &all.path, fx.uid, &fx.partial, (fx.seen, fx.flagged, fx.answered), fx.size, fx.internal_date.clone(), fx.bs_attachment, &ctx, None) {
+                            if let Ok((new, _, _, _)) = self.store_parsed(acc, &all.path, fx.uid, &fx.partial, (fx.seen, fx.flagged, fx.answered), fx.size, fx.internal_date.clone(), fx.bs_attachment, &ctx, None) {
                                 let _ = self.db.set_attachment_names(&format!("{}:{}:{}", acc.id, all.path, fx.uid), &fx.attachment_names);
                                 if new {
                                     new_total += 1;
@@ -489,6 +508,10 @@ impl Core {
                     }
                 }
             }
+        }
+        for (dest, count) in routed {
+            // O destino tem novos UIDs atribuídos pelo servidor.
+            let _ = Box::pin(self.sync_imap_inner(acc, s, Some(dest), count + 50, false)).await;
         }
         Ok((new_total, folders.len() as u32, inbox_new))
     }
@@ -512,7 +535,7 @@ impl Core {
             let raw = p.top(*n, 40).await?;
             // UID local estável derivado do número de mensagem visto pela primeira vez.
             let uid = self.db.max_uid(&acc.id, "INBOX").max(self.db.max_uid(&acc.id, "local/Arquivo")).max(self.db.max_uid(&acc.id, "local/Lixeira")) + 1;
-            let (new, _, _) = self.store_parsed(acc, "INBOX", uid, &raw, (false, false, false), None, None, None, &ctx, Some(uidl)).map_err(|e| MailError::new("unknown", e))?;
+            let (new, _, _, _) = self.store_parsed(acc, "INBOX", uid, &raw, (false, false, false), None, None, None, &ctx, Some(uidl)).map_err(|e| MailError::new("unknown", e))?;
             if new {
                 new_total += 1;
             }
@@ -559,7 +582,7 @@ impl Core {
         let p = parse::parse_message(&raw, true);
         let keep = ["Reply-To", "List-Unsubscribe", "List-Id", "Return-Path", "Authentication-Results", "X-Mailer", "Delivered-To", "Message-ID", "Date"];
         let headers: HashMap<String, String> = p.headers.iter().filter(|(k, _)| keep.iter().any(|x| x.eq_ignore_ascii_case(k))).map(|(k, v)| (k.clone(), v.clone())).collect();
-        Ok(MessageFull { summary, html: p.html, text: p.text, attachments: p.attachments, headers: Some(headers) })
+        Ok(MessageFull { summary, html: p.html, text: p.text, attachments: p.attachments, headers: Some(headers), bcc: p.bcc, reply_to: p.reply_to })
     }
 
     /// Mensagem original (RFC 822) — usada em "Baixar mensagem (.eml)".
@@ -774,7 +797,7 @@ impl Core {
         for chunk in sorted.chunks(50) {
             let fetched = imap::fetch_uids(s, chunk).await.map_err(|e| e.detail)?;
             for fx in fetched {
-                if let Ok((new, _, _)) = self.store_parsed(&acc, &path, fx.uid, &fx.partial, (fx.seen, fx.flagged, fx.answered), fx.size, fx.internal_date.clone(), fx.bs_attachment, &ctx, None) {
+                if let Ok((new, _, _, _)) = self.store_parsed(&acc, &path, fx.uid, &fx.partial, (fx.seen, fx.flagged, fx.answered), fx.size, fx.internal_date.clone(), fx.bs_attachment, &ctx, None) {
                     let _ = self.db.set_attachment_names(&format!("{}:{}:{}", acc.id, path, fx.uid), &fx.attachment_names);
                     if new {
                         new_total += 1;
@@ -815,7 +838,7 @@ impl Core {
                 IncomingProtocol::Pop3 => {
                     let uid = self.db.max_uid(&acc.id, "local/Enviados") + 1;
                     let ctx = (vec![], vec![]);
-                    if let Ok((true, _, _)) = self.store_parsed(&acc, "local/Enviados", uid, &raw, (true, false, false), Some(raw.len() as u32), None, None, &ctx, Some(&format!("sent-{mid}"))) {
+                    if let Ok((true, _, _, _)) = self.store_parsed(&acc, "local/Enviados", uid, &raw, (true, false, false), Some(raw.len() as u32), None, None, &ctx, Some(&format!("sent-{mid}"))) {
                         let _ = self.db.save_body(&format!("{}:local/Enviados:{}", acc.id, uid), &raw, &mail.text);
                     }
                 }

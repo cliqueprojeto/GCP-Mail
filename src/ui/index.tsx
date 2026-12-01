@@ -1,6 +1,6 @@
 // Componentes de interface compartilhados. Estilos em src/styles/app.css.
 import { X, Loader2, ChevronDown, Check } from 'lucide-react';
-import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { forwardRef, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
 import { bestText, ensureContrast } from '../theme/color';
 import { useApp } from '../store/app';
@@ -114,6 +114,7 @@ export function Segmented<T extends string>({ value, onChange, options, size = '
 }
 
 export function Modal({ open, onClose, title, subtitle, icon, children, footer, width = 560, className = '' }: { open: boolean; onClose: () => void; title?: ReactNode; subtitle?: ReactNode; icon?: ReactNode; children: ReactNode; footer?: ReactNode; width?: number; className?: string }) {
+  const titleId = useId();
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -123,12 +124,12 @@ export function Modal({ open, onClose, title, subtitle, icon, children, footer, 
   if (!open) return null;
   return createPortal(
     <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`modal ${className}`} style={{ maxWidth: width }} role="dialog" aria-modal="true">
+      <div className={`modal ${className}`} style={{ maxWidth: width }} role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined}>
         {(title || icon) && (
           <div className="modal-head">
             {icon && <span className="modal-icon">{icon}</span>}
             <div className="modal-titles">
-              {title && <h2 className="modal-title">{title}</h2>}
+              {title && <h2 id={titleId} className="modal-title">{title}</h2>}
               {subtitle && <p className="modal-subtitle">{subtitle}</p>}
             </div>
             <IconButton label="Fechar" icon={<X size={18} />} onClick={onClose} />

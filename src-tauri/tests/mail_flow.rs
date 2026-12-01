@@ -148,6 +148,23 @@ async fn full_mail_flow() {
     assert_eq!(core2.db.query(&MessageQuery::default()).unwrap().len() as u32, older + 1);
     assert_eq!(core2.fetch_older(&acc2.id, None, Some("inbox".into()), 200).await.unwrap(), 0, "nada mais antigo");
 
+    // Regra com destino vinculado a uma conta, aplicada a novas mensagens da entrada.
+    let routing = Core::new(Db::memory(), Secrets::memory(), Arc::new(|_: &str, _v| {}));
+    let route_acc = routing.add_account(cfg(&f, IncomingProtocol::Imap), "senha-certa").unwrap();
+    routing.db.doc_put("rules", &serde_json::json!({
+        "id": "route", "name": "Reuniões", "enabled": true, "matchAll": true,
+        "conditions": [{"field": "subject", "op": "contains", "value": "Reunião do projeto"}],
+        "actions": [{"type": "folder", "accountId": route_acc.id, "value": "Archive"}, {"type": "tag", "value": "meeting"}]
+    })).unwrap();
+    assert!(routing.sync_account(&route_acc.id, Some("INBOX".into()), 200).await.ok);
+    let routed = routing.db.query(&MessageQuery { folder: Some("Archive".into()), ..Default::default() }).unwrap();
+    let meeting = routed.iter().find(|m| m.subject == "Reunião do projeto").expect("mensagem movida e sincronizada no destino");
+    assert!(meeting.tags.contains(&"meeting".to_string()));
+    assert!(!routing.db.query(&MessageQuery::default()).unwrap().iter().any(|m| m.subject == "Reunião do projeto"));
+    // Restaura a mensagem para o restante do fluxo do servidor de teste.
+    routing.db.doc_delete("rules", "route").unwrap();
+    routing.move_messages(std::slice::from_ref(&meeting.id), "inbox").await.unwrap();
+
     // Envio com imagem inline + anexo + resposta
     let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
     let out = OutgoingMail {

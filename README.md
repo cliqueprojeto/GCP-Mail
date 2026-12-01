@@ -38,6 +38,7 @@ As mensagens ficam **no seu computador** (SQLite embutido), as senhas no **chave
 
 | Versão | Destaques |
 |---|---|
+| **1.2.7** | ZIP de anexos, endereços com acesso aos contatos e Assistente com arquivos, HTML, agendamento e regras de e-mail |
 | **1.2.6** | WebApps sob demanda, encerramento do contexto dos painéis no Linux e menos atualizações redundantes na sincronização |
 | **1.2.5** | Modelos pelo comando /, backups restauráveis com credenciais e cópias no Drive, conversas sem cópias repetidas e arquivamento ao responder adiados |
 | **1.2.4** | Assunto com dica e destaque no editor e título da conversa em uma linha própria no leitor |

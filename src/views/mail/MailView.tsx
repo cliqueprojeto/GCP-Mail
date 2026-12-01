@@ -21,6 +21,7 @@ import { AttachmentFilters, extsFor } from './AttachmentFilters';
 import { forWhiteText } from '../../theme/color';
 import { MessageList, groupThreads, type ListItem } from './MessageList';
 import { Reader } from './Reader';
+import { AttachmentZipButton } from './AttachmentZipButton';
 import { mailActions } from './actions';
 import { CategoryMenuItems, SnoozeButton, TagButton, categoryLabel } from './menus';
 import './mail.css';
@@ -107,6 +108,12 @@ export function MailView() {
 
   // Debounce da busca
   useEffect(() => { const h = setTimeout(() => useApp.setState({ search: searchText }), 220); return () => clearTimeout(h); }, [searchText]);
+
+  useEffect(() => {
+    const syncSearch = () => setSearchText(useApp.getState().search);
+    window.addEventListener('gcp:assistant-search', syncSearch);
+    return () => window.removeEventListener('gcp:assistant-search', syncSearch);
+  }, []);
 
   const isDrafts = mb.role === 'drafts' && !mb.folder;
   const showCats = s.settings.showCategories && mb.role === 'inbox' && !mb.folder && !mb.special && !mb.tag && !s.search && !criteriaActive(adv);
@@ -336,6 +343,7 @@ export function MailView() {
           <div className="bulk-bar">
             <button className="bulk-clear" onClick={() => setChecked(new Set())} aria-label={t('mail.clearSelection')} title={t('mail.clearSelection')}><X size={16} /></button>
             <span className="bulk-count" title={t('mail.selected', { n: checked.size })}><b>{checked.size}</b><span className="bulk-count-label">{t('mail.selectedShort')}</span></span>
+            {checkedMsgs.some((m) => m.hasAttachments) && <AttachmentZipButton compact ids={checkedMsgs.filter((m) => m.hasAttachments).map((m) => m.id)} />}
             <div className="bulk-actions">
               <IconButton size="sm" label={t('mail.archive')} icon={<Archive size={16} />} onClick={() => { void mailActions.archive(checkedMsgs); setChecked(new Set()); }} />
               <IconButton size="sm" label={t('mail.delete')} icon={<Trash2 size={16} />} onClick={() => { void mailActions.trash(checkedMsgs); setChecked(new Set()); }} />

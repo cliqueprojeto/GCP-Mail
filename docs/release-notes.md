@@ -1,5 +1,14 @@
 # Notas de versão do GCP-Mail
 
+## 1.2.7 — Anexos em ZIP, detalhes dos contatos e Assistente contextual
+
+- **Anexos em ZIP:** na caixa de e-mails ou em **Anexos**, selecione uma ou mais mensagens e baixe os arquivos juntos. No leitor, baixe os anexos da mensagem aberta. Arquivos com o mesmo nome são numerados.
+- **Endereços:** clique no remetente ou na linha de destinatários para ver os endereços completos, incluindo Cc, Cco e Responder para quando presentes. Copie um endereço ou salve e edite o contato.
+- **Assistente:** combine e-mail, caixa ou tela aberta com arquivos de texto, PDF pesquisável e DOCX. As respostas em HTML podem ir para o editor ou ser usadas como resposta ao e-mail de origem. Veja também a lista de e-mails importantes do dia.
+- **Editor:** a prévia contextual combina a seleção, o rascunho, o e-mail e os arquivos escolhidos. Revise o resultado antes de inserir ou substituir texto.
+- **Agendamentos e regras:** revise os destinatários e horários antes de agendar. Confirme regras com categorias, marcadores, favoritos, leitura, arquivamento ou pasta IMAP. O destino IMAP é associado à conta e vale para novas mensagens da Caixa de entrada.
+- **Android:** o APK da release é assinado com a chave existente para atualizar por cima e manter os dados do app.
+
 ## 1.2.6 — WebApps sob demanda e sincronização mais leve
 
 - **WebApps:** WhatsApp Web e os demais painéis abrem sob demanda. Essa mudança também se aplica a configurações antigas que guardavam o último painel aberto.

@@ -207,11 +207,12 @@ export function AiResultDialog({ state, actions, onAction, onClose, onReplace, o
   );
 }
 
-export function ScheduleDialog({ onClose, onSubmit }: { onClose: () => void; onSubmit: (d: Date) => void }) {
+export function ScheduleDialog({ onClose, onSubmit, initial }: { onClose: () => void; onSubmit: (d: Date) => void; initial?: Date }) {
   const t = useT();
   const d = new Date(Date.now() + 3600000);
   d.setMinutes(0, 0, 0);
-  const [value, setValue] = useState(`${localDate(d)}T${pad(d.getHours())}:00`);
+  const atInit = initial ?? d;
+  const [value, setValue] = useState(`${localDate(atInit)}T${pad(atInit.getHours())}:${pad(atInit.getMinutes())}`);
   const at = new Date(value);
   const valid = !Number.isNaN(at.getTime()) && at.getTime() > Date.now();
   return (

@@ -2,6 +2,16 @@ import { defineBundle } from './define';
 import { registerBundle } from './index';
 
 registerBundle(defineBundle({
+  'mail.zip': ['Baixar anexos em ZIP', 'Download attachments as ZIP', 'Descargar adjuntos en ZIP'],
+  'mail.zipSaved': ['ZIP salvo com {n} anexo(s).', 'ZIP saved with {n} attachment(s).', 'ZIP guardado con {n} adjunto(s).'],
+  'mail.zipEmpty': ['Nenhum anexo para incluir.', 'No attachments to include.', 'No hay archivos adjuntos para incluir.'],
+  'mail.addressDetails': ['Detalhes dos endereços', 'Address details', 'Detalles de las direcciones'],
+  'mail.addressLoadError': ['Não foi possível carregar os endereços adicionais.', 'Could not load additional addresses.', 'No se pudieron cargar las direcciones adicionales.'],
+  'mail.fromLabel': ['De', 'From', 'De'],
+  'mail.bccLabel': ['Cco', 'Bcc', 'Cco'],
+  'mail.replyToLabel': ['Responder para', 'Reply-To', 'Responder a'],
+  'mail.copyAddress': ['Copiar endereço', 'Copy address', 'Copiar dirección'],
+  'mail.editAddress': ['Salvar ou editar contato', 'Save or edit contact', 'Guardar o editar contacto'],
   'mail.grouped': ['Conversas agrupadas', 'Grouped conversations', 'Conversaciones agrupadas'],
   'mail.ungrouped': ['Mensagens separadas', 'Separate messages', 'Mensajes separados'],
   'mail.groupHint': ['Clique para agrupar as mensagens por conversa', 'Click to group messages by conversation', 'Haz clic para agrupar por conversación'],

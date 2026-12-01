@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bot, Eraser, Mail, Send, BrainCircuit, X, Wand2 } from 'lucide-react';
+import { Bot, Eraser, Mail, Send, BrainCircuit, X, Wand2, PenLine, Reply, ListChecks } from 'lucide-react';
 import { defineBundle } from '../i18n/define';
 import { registerBundle, useT } from '../i18n';
 import { useApp, type View } from '../store/app';
@@ -7,10 +7,17 @@ import { api } from '../lib/api';
 import { defaultProfile } from '../lib/ai';
 import { reloadTags } from '../lib/bootstrap';
 import { THEMES } from '../theme/themes';
-import { assistantContextMeta, buildAssistantContext } from '../lib/assistantContext';
-import type { ChatMessage } from '../lib/types';
+import { assistantContextMeta, buildAssistantContext, importantToday } from '../lib/assistantContext';
+import type { ChatMessage, MessageSummary, Rule } from '../lib/types';
 import { Button, IconButton, Spinner } from '../ui';
-import { Markdown } from '../ui/Markdown';
+import { ASSISTANT_FORMAT, assistantHtml, futureDate, splitAssistantReply } from '../lib/assistantContent';
+import { contextFilesText, type ContextFile } from '../lib/assistantFiles';
+import { assistantRule, ruleDestinations } from '../lib/assistantRules';
+import { AssistantFiles } from '../ui/AssistantFiles';
+import '../i18n/assistant';
+import { lazy, Suspense } from 'react';
+
+const RuleDialog = lazy(() => import('../views/settings/sections/Organize').then((m) => ({ default: m.RuleDialog })));
 import './assistant.css';
 
 registerBundle(defineBundle({
@@ -73,9 +80,10 @@ const ACTION_DOC = `Você pode executar ações no aplicativo GCP-Mail. Para iss
 {"type": "...", ...}
 \`\`\`
 Tipos: search {"text"} (sintaxe: from:, subject:, tag:, has:attachment, is:unread); compose {"to","subject","body"}; createTag {"name","color"}; setTheme {"id"} (ids: ${THEMES.map((t) => t.id).join(', ')}, system); setLang {"lang": "pt"|"en"|"es"}; open {"view": "mail"|"neuro"|"calendar"|"tasks"|"contacts"|"campaigns"|"templates"|"webapps"|"settings"|"support"}; createTask {"title","due" (ISO 8601 com fuso, opcional),"notes" (opcional),"listId" (opcional)}; createEvent {"title","start","end" (ISO 8601 com fuso),"location" (opcional),"description" (opcional)}.
-Use no máximo uma ação por resposta e apenas quando o usuário pedir algo no app.`;
+Também aceita schedule {"to","subject","body","sendAt"} (sendAt ISO 8601 com fuso, futuro; só propõe, nunca envia); createRule {"name","matchAll","conditions":[{"field":"from|domain|subject|to|body","op":"contains|equals|startsWith","value":"..."}],"actions":[{"type":"tag|category|star|read|archive|folder","value":"id ou caminho","accountId":"obrigatório para folder"}]}. Para marcadores, categorias e pastas apenas use os identificadores fornecidos.
+Ações são propostas, executadas só após revisão do usuário. Use no máximo uma ação, apenas se o usuário a pedir.`;
 
-interface Msg { role: 'user' | 'assistant'; content: string }
+interface Msg { role: 'user' | 'assistant'; content: string; sourceId?: string; files?: string[]; warning?: boolean }
 
 export default function AssistantPanel() {
   const t = useT();
@@ -84,60 +92,126 @@ export default function AssistantPanel() {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [useCtx, setUseCtx] = useState(true);
+  const [files, setFiles] = useState<ContextFile[]>([]);
+  const [reading, setReading] = useState(false);
+  const [proposal, setProposal] = useState<{ action: Record<string, unknown>; index: number } | null>(null);
+  const [rule, setRule] = useState<Rule | null>(null);
+  const [daily, setDaily] = useState<MessageSummary[] | null>(null);
+  const pending = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);
   const meta = assistantContextMeta(s.view, !!s.selectedId);
   useEffect(() => { try { sessionStorage.setItem('gcp-assistant', JSON.stringify(msgs.slice(-40))); } catch { /* ignora */ } scroller.current?.scrollTo({ top: 1e9, behavior: 'smooth' }); }, [msgs]);
 
-  const runAction = (raw: string) => {
+  const useResult = async (content: string, sourceId?: string) => {
     try {
-      const a = JSON.parse(raw);
-      const st = useApp.getState();
-      switch (a.type) {
-        case 'search': st.setMailbox({ scope: 'all', role: 'inbox' }, true); useApp.setState({ search: a.text ?? '' }); setTimeout(() => { const el = document.getElementById('global-search') as HTMLInputElement | null; if (el) { el.value = a.text ?? ''; el.dispatchEvent(new Event('input', { bubbles: true })); } }, 50); break;
-        case 'compose': st.openComposer({ mode: 'new', to: a.to, subject: a.subject, html: String(a.body ?? '').split('\n').map((l: string) => `<p>${l}</p>`).join('') }); break;
-        case 'createTag': void api.put('tags', { id: `tag-${Date.now().toString(36)}`, name: a.name, color: a.color ?? '#5e3feb', icon: 'tag' }).then(reloadTags); break;
-        case 'setTheme': st.patchSettings({ theme: a.id }); break;
-        case 'setLang': st.setLang(a.lang); break;
-        case 'open': st.go(a.view as View); break;
-        case 'createTask': void import('../views/tasks/store').then(async ({ useTasks }) => { await useTasks.getState().load(); await useTasks.getState().add({ title: String(a.title ?? '').slice(0, 300), due: a.due ? new Date(a.due).toISOString() : null, notes: a.notes, listId: a.listId, status: 'todo' }); }); break;
-        case 'createEvent': void import('../views/calendar/calStore').then(async ({ useCal }) => {
-          await useCal.getState().load();
-          const start = new Date(a.start); const end = a.end ? new Date(a.end) : new Date(start.getTime() + 3600_000);
-          if (Number.isNaN(start.getTime())) return;
-          const id = `ev-${Date.now().toString(36)}`;
-          await useCal.getState().saveEvent({ id, uid: `${id}@gcp-mail`, calendarId: useCal.getState().calendars[0]?.id ?? 'local', title: String(a.title ?? '').slice(0, 300), start: start.toISOString(), end: end.toISOString(), allDay: false, location: a.location, description: a.description, attendees: [], reminders: [] } as Parameters<ReturnType<typeof useCal.getState>['saveEvent']>[0]);
-        }); break;
-        default: return;
+      const html = assistantHtml(content);
+      if (!sourceId && useApp.getState().composer) {
+        window.dispatchEvent(new CustomEvent('gcp:assistant-insert', { detail: html }));
+      } else {
+        const source = sourceId ? await api.message(sourceId) : undefined;
+        if (useApp.getState().composer) throw new Error(t('ax.newDraft'));
+        useApp.getState().openComposer(source ? { mode: 'reply', source, html, editableHtml: true } : { mode: 'new', html, editableHtml: true });
       }
-      st.toast(t('as.done', { a: a.type }), 'success');
-    } catch { /* ação inválida */ }
+    } catch (e) { s.toast(String(e), 'error'); }
+  };
+
+  const runAction = async (a: Record<string, unknown>) => {
+    const st = useApp.getState();
+    const str = (k: string) => typeof a[k] === 'string' ? String(a[k]).slice(0, k === 'body' ? 30000 : 1000) : '';
+    const fail = () => { throw new Error(t('ax.invalid')); };
+    try {
+      switch (a.type) {
+        case 'search':
+          if (!str('text').trim()) return fail();
+          st.setMailbox({ scope: 'all', role: 'inbox' }, true);
+          useApp.setState({ search: str('text') });
+          window.dispatchEvent(new Event('gcp:assistant-search'));
+          break;
+        case 'schedule':
+        case 'compose': {
+          if (st.composer) throw new Error(t('ax.newDraft'));
+          const date = a.type === 'schedule' ? futureDate(a.sendAt) : undefined;
+          if (a.type === 'schedule' && (!date || !str('to').trim())) return fail();
+          st.openComposer({ mode: 'new', to: str('to'), subject: str('subject'), html: assistantHtml(str('body')), editableHtml: true, scheduleAt: date?.toISOString() });
+          break;
+        }
+        case 'createRule': {
+          const result = await assistantRule(a);
+          if (!result) return fail();
+          setRule(result);
+          setProposal(null);
+          return;
+        }
+        case 'createTag':
+          if (!str('name').trim()) return fail();
+          await api.put('tags', { id: `tag-${crypto.randomUUID()}`, name: str('name').trim().slice(0, 80), color: /^#[0-9a-f]{6}$/i.test(str('color')) ? str('color') : '#5e3feb', icon: 'tag' });
+          await reloadTags();
+          break;
+        case 'setTheme':
+          if (str('id') !== 'system' && !THEMES.some((x) => x.id === a.id)) return fail();
+          st.patchSettings({ theme: str('id') });
+          break;
+        case 'setLang':
+          if (a.lang !== 'pt' && a.lang !== 'en' && a.lang !== 'es') return fail();
+          st.setLang(a.lang);
+          break;
+        case 'open':
+          if (!['mail','neuro','calendar','tasks','contacts','campaigns','templates','webapps','settings','support'].includes(str('view'))) return fail();
+          st.go(str('view') as View);
+          break;
+        case 'createTask': {
+          const due = str('due') ? new Date(str('due')) : null;
+          if (!str('title').trim() || (due && !Number.isFinite(due.getTime()))) return fail();
+          const { useTasks } = await import('../views/tasks/store');
+          await useTasks.getState().load();
+          const listId = useTasks.getState().lists.find((l) => l.id === a.listId)?.id;
+          await useTasks.getState().add({ title: str('title').slice(0, 300), due: due?.toISOString() ?? null, notes: str('notes'), listId, status: 'todo' });
+          break;
+        }
+        case 'createEvent': {
+          const start = new Date(str('start'));
+          const end = str('end') ? new Date(str('end')) : new Date(start.getTime() + 3600_000);
+          if (!str('title').trim() || !Number.isFinite(start.getTime()) || !(end > start)) return fail();
+          const { useCal } = await import('../views/calendar/calStore');
+          await useCal.getState().load();
+          const id = `ev-${crypto.randomUUID()}`;
+          await useCal.getState().saveEvent({ id, uid: `${id}@gcp-mail`, calendarId: useCal.getState().calendars[0]?.id ?? 'local', title: str('title').slice(0, 300), start: start.toISOString(), end: end.toISOString(), allDay: false, location: str('location'), description: str('description'), attendees: [], reminders: [] } as Parameters<ReturnType<typeof useCal.getState>['saveEvent']>[0]);
+          break;
+        }
+        default: return fail();
+      }
+      setProposal(null);
+      if (a.type !== 'schedule' && a.type !== 'compose') st.toast(t('as.done', { a: str('type') }), 'success');
+    } catch (e) { st.toast(e instanceof Error ? e.message : String(e), 'error'); }
   };
 
   const send = async (prompt: string) => {
-    if (!prompt.trim() || busy) return;
-    const next = [...msgs, { role: 'user' as const, content: prompt.trim() }];
-    setMsgs(next); setText(''); setBusy(true);
+    if (!prompt.trim() || pending.current || reading) return;
+    pending.current = true;
+    const next: Msg[] = [...msgs, { role: 'user', content: prompt.trim(), files: files.map((f) => f.name) }];
+    setMsgs(next); setText(''); setBusy(true); setProposal(null);
     try {
       const profile = await defaultProfile();
       if (!profile) throw new Error(t('ai.noProfile'));
-      // contexto da tela aberta (e-mail, tarefas, agenda, contatos, Neuro, campanhas, modelos, configurações…)
-      let ctx = '';
-      if (useCtx) {
-        const c = await buildAssistantContext(s.view);
-        ctx = `\n\nContexto da tela em uso (priorize-o nas respostas):\n${c.text.slice(0, 14000)}`;
-      }
+      const context = useCtx ? (await buildAssistantContext(s.view)).text.slice(0, 14000) : '';
+      const destinations = /regr|automa|filter|rule|regla|filtro|direcion|rote|pasta|folder/i.test(prompt) ? JSON.stringify(await ruleDestinations()).slice(0, 12000) : '';
       const lang = { pt: 'português do Brasil', en: 'English', es: 'español' }[s.lang];
       const chat: ChatMessage[] = [
-        { role: 'system', content: `Você é o assistente do GCP-Mail, cliente de e-mail da Gestão Cultural Pro (e-mail, tarefas, agenda, contatos, Neuro Mails, mail marketing e modelos). Responda em ${lang}, de forma objetiva e cordial, em Markdown simples. Data e hora atuais: ${new Date().toString()}.\n${ACTION_DOC}${ctx}` },
-        ...next.slice(-12).map((m) => ({ role: m.role, content: m.content })),
+        { role: 'system', content: `Você é o assistente do GCP-Mail. Responda em ${lang}. ${ASSISTANT_FORMAT} Agora: ${new Date().toString()}.\n${ACTION_DOC}` },
+        ...msgs.slice(-11).map((m) => ({ role: m.role, content: m.content })),
+        { role: 'user', content: `Pedido: ${prompt.trim()}\nDados da tela: ${JSON.stringify(context)}\nArquivos disponíveis: ${contextFilesText(files)}\nDestinos válidos para regras: ${destinations}` },
       ];
-      const reply = await api.aiChat(profile, chat);
-      const action = reply.match(/```action\s*([\s\S]*?)```/);
-      setMsgs([...next, { role: 'assistant', content: reply.replace(/```action[\s\S]*?```/, '').trim() || '✓' }]);
-      if (action) runAction(action[1]);
+      const result = splitAssistantReply(await api.aiChat(profile, chat));
+      setMsgs([...next, { role: 'assistant', content: result.content, sourceId: useCtx ? s.selectedId ?? undefined : undefined }]);
+      if (result.action) setProposal({ action: result.action, index: next.length });
     } catch (e) {
-      setMsgs([...next, { role: 'assistant', content: `⚠️ ${e instanceof Error ? e.message : String(e)}` }]);
-    } finally { setBusy(false); }
+      setMsgs([...next, { role: 'assistant', content: e instanceof Error ? e.message : String(e), warning: true }]);
+    } finally { pending.current = false; setBusy(false); }
+  };
+
+  const showToday = async () => {
+    try { setDaily(await importantToday()); }
+    catch (e) { s.toast(String(e), 'error'); }
   };
 
   return (
@@ -145,7 +219,7 @@ export default function AssistantPanel() {
       <header className="as-head">
         <span className="as-icon"><Bot size={18} /></span>
         <strong className="grow">{t('as.title')}</strong>
-        <IconButton size="sm" label={t('as.clear')} icon={<Eraser size={16} />} onClick={() => setMsgs([])} />
+        <IconButton size="sm" label={t('as.clear')} icon={<Eraser size={16} />} disabled={busy} onClick={() => { setMsgs([]); setDaily(null); setProposal(null); setFiles([]); }} />
         <IconButton size="sm" label={t('common.close')} icon={<X size={16} />} onClick={() => s.patchSettings({ aiPanel: false })} />
       </header>
       <div className="as-scroll" ref={scroller}>
@@ -156,18 +230,48 @@ export default function AssistantPanel() {
             {meta.suggestions.map((k) => <button key={k} className="as-suggestion" onClick={() => void send(t(k))}><Wand2 size={14} /> {t(k)}</button>)}
           </div>
         )}
+        {daily && <section className="ax-review" aria-label={t('ax.day')}>
+          <strong>{t('ax.day')}</strong>
+          {!daily.length && <span>{t('mail.empty.title')}</span>}
+          {daily.map((m) => <button key={m.id} className="as-suggestion" onClick={() => {
+            s.setMailbox({ scope: 'account', id: m.accountId, role: 'inbox' }, true);
+            useApp.getState().select(m.id);
+            if (window.innerWidth <= 900) s.patchSettings({ aiPanel: false });
+          }}>{m.flagged ? '★ ' : ''}{m.subject || t('editor.noSubject')} · {m.from.name ?? m.from.email}</button>)}
+        </section>}
         {msgs.map((m, i) => (
           <div key={i} className={`as-msg ${m.role}`}>
-            {m.role === 'assistant' ? <Markdown text={m.content} /> : m.content}
+            {m.role === 'user' ? <>{m.content}{!!m.files?.length && <small className="ax-file-list">{m.files.join(' · ')}</small>}</>
+              : m.warning ? <span role="alert">{m.content}</span> : <>
+                {m.content && <div className="ax-response" dangerouslySetInnerHTML={{ __html: assistantHtml(m.content) }} />}
+                {m.content && <div className="ax-actions">
+                  <Button size="sm" icon={<PenLine size={14} />} onClick={() => void useResult(m.content)}>{t('ax.insert')}</Button>
+                  {m.sourceId && <Button size="sm" icon={<Reply size={14} />} onClick={() => void useResult(m.content, m.sourceId)}>{t('ax.reply')}</Button>}
+                </div>}
+                {proposal?.index === i && <section className="ax-review">
+                  <strong>{t('ax.review')}</strong>
+                  <dl>{Object.entries(proposal.action).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{(typeof v === 'string' ? v : JSON.stringify(v))?.slice(0, 2500)}</dd></div>)}</dl>
+                  <div className="row wrap"><Button size="sm" onClick={() => setProposal(null)}>{t('common.cancel')}</Button>
+                    <Button size="sm" variant="primary" loading={busy} onClick={async () => { if (pending.current) return; pending.current = true; setBusy(true); try { await runAction(proposal.action); } finally { pending.current = false; setBusy(false); } }}>{t(proposal.action.type === 'schedule' ? 'ax.schedule' : proposal.action.type === 'createRule' ? 'ax.rule' : 'ax.apply')}</Button></div>
+                </section>}
+              </>}
           </div>
         ))}
         {busy && <div className="as-msg assistant"><Spinner size={16} /></div>}
       </div>
+      {rule && <Suspense fallback={<Spinner />}><RuleDialog rule={rule} onClose={() => setRule(null)} onSave={async (value) => {
+        try { await api.put('rules', value); setRule(null); s.toast(t('ax.ruleSaved'), 'success'); }
+        catch (e) { s.toast(String(e), 'error'); }
+      }} /></Suspense>}
       <form className="as-input" onSubmit={(e) => { e.preventDefault(); void send(text); }}>
         <label className="as-ctx"><input type="checkbox" checked={useCtx} onChange={(e) => setUseCtx(e.target.checked)} /> <Mail size={13} /> {t(meta.labelKey)}</label>
+        <div className="ax-actions">
+          <AssistantFiles files={files} onChange={setFiles} onLoading={setReading} disabled={busy || reading} />
+          <Button size="sm" type="button" variant="ghost" icon={<ListChecks size={15} />} onClick={() => void showToday()}>{t('ax.day')}</Button>
+        </div>
         <div className="as-row">
           <textarea className="input" rows={2} placeholder={t('as.placeholder')} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(text); } }} />
-          <Button variant="primary" type="submit" icon={<Send size={16} />} disabled={!text.trim() || busy} aria-label="Enviar" />
+          <Button variant="primary" type="submit" icon={<Send size={16} />} disabled={!text.trim() || busy || reading} aria-label="Enviar" />
         </div>
       </form>
     </aside>

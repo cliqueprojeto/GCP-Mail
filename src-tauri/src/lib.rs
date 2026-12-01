@@ -201,6 +201,7 @@ pub fn run() {
             commands::server_search,
             commands::send_mail,
             commands::attachment_save,
+            commands::attachments_zip,
             commands::attachment_data,
             commands::store_list,
             commands::store_get,

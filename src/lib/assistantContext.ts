@@ -2,7 +2,7 @@
 // que o assistente pode executar ali. O e-mail aberto continua sendo usado na caixa de entrada.
 import { api } from './api';
 import { useApp, type View } from '../store/app';
-import type { Contact } from './types';
+import type { Contact, MessageQuery } from './types';
 
 export interface AssistantContext {
   /** chave i18n do rótulo "Usar … como contexto" */
@@ -16,14 +16,44 @@ export interface AssistantContext {
 const fmt = (iso?: string | null) => { if (!iso) return ''; try { return new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); } catch { return iso; } };
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
 
+function mailScope(): MessageQuery {
+  const s = useApp.getState();
+  const mb = s.mailbox;
+  const accounts = mb.scope === 'space' ? s.spaces.find((space) => space.id === mb.id)?.accountIds : undefined;
+  const scope: MessageQuery = {
+    accountIds: mb.scope === 'account' && mb.id ? [mb.id] : mb.scope === 'provider' ? s.accounts.filter((a) => a.provider === mb.id).map((a) => a.id) : accounts,
+    folder: mb.folder, folderRole: mb.role, category: mb.category, tag: mb.tag,
+    text: s.search || undefined,
+  };
+  if (mb.special === 'archived') { scope.folderRole = 'archive'; scope.archived = true; }
+  if (mb.special === 'starred') scope.folderRole = 'flagged';
+  if (mb.special === 'snoozed') { scope.folderRole = 'all'; scope.snoozed = true; }
+  if (mb.special === 'attachments') { scope.folderRole = 'all'; scope.hasAttachments = true; }
+  return scope;
+}
+
+export async function importantToday() {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  const scope = mailScope();
+  const query: MessageQuery = { accountIds: scope.accountIds, folderRole: 'inbox', after: start.toISOString(), before: end.toISOString(), limit: 60 };
+  const [recent, starred] = await Promise.all([api.query(query), api.query({ ...query, starred: true })]);
+  const mails = [...new Map([...starred, ...recent].map((m) => [m.id, m])).values()];
+  const score = (m: typeof mails[number]) => Number(m.flagged) * 4 + Number(!m.seen) * 2 + Number(m.category === 'principal');
+  return mails.sort((a, b) => score(b) - score(a) || b.date.localeCompare(a.date)).slice(0, 12);
+}
+
 async function mailContext(): Promise<AssistantContext> {
   const s = useApp.getState();
   let text = `Tela: Caixa de e-mails (pasta: ${s.mailbox.special ?? s.mailbox.folder ?? s.mailbox.role}${s.search ? `, busca: "${s.search}"` : ''}).`;
   if (s.selectedId) {
     const m = await api.message(s.selectedId).catch(() => null);
     if (m) text += `\n\nE-mail aberto:\nDe: ${m.from.name ?? ''} <${m.from.email}>\nPara: ${m.to.map((a) => a.email).join(', ')}\nAssunto: ${m.subject}\nData: ${m.date}\nAnexos: ${(m.attachments ?? []).map((a) => a.filename).join(', ') || 'nenhum'}\n\n${clip(m.text || m.snippet || '', 8000)}`;
-  } else {
-    const list = await api.query({ ...(s.mailbox.role ? { folderRole: s.mailbox.role } : {}), limit: 25 }).catch(() => []);
+  }
+  {
+    const list = await api.query({ ...mailScope(), limit: 20 }).catch(() => []);
     if (list.length) text += `\n\nE-mails mais recentes da lista:\n${list.map((m) => `- ${fmt(m.date)} · ${m.from.name || m.from.email}: ${m.subject}${m.seen ? '' : ' (não lido)'}`).join('\n')}`;
   }
   return { labelKey: 'as.ctx.mail', text, suggestions: s.selectedId ? ['as.q1', 'as.q2', 'as.qMailTask', 'as.qMailEvent'] : ['as.qMailUnread', 'as.q3', 'as.qMailPriority', 'as.q4'] };

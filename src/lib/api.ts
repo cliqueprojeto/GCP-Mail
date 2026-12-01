@@ -59,6 +59,7 @@ export const api = {
   serverSearch: (accountId: string, text: string) => call<number>('server_search', { accountId, text }),
   fetchOlder: (accountId: string, folder: string | null, role: string | null, count = 200) => call<number>('messages_fetch_older', { accountId, folder, role, count }),
   send: (mail: OutgoingMail) => call<SendResult>('send_mail', { mail }),
+  attachmentsZip: (ids: string[], path: string) => call<number>('attachments_zip', { ids, path }),
   saveAttachment: (messageId: string, index: number, path: string) => call<void>('attachment_save', { messageId, index, path }),
   attachmentData: (messageId: string, index: number) => call<string>('attachment_data', { messageId, index }),
 

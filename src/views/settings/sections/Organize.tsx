@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Filter, Inbox, Pencil, Play, Plus, Tags, Trash2, X } from 'lucide-react';
 import { useT } from '../../../i18n';
 import { useApp } from '../../../store/app';
+import { ruleDestinations } from '../../../lib/assistantRules';
 import { api } from '../../../lib/api';
 import { reloadCategories } from '../../../lib/bootstrap';
 import type { Category, Rule, Tag } from '../../../lib/types';
@@ -90,7 +91,7 @@ export function RulesSection() {
     catch (e) { s.toast(String(e), 'error'); }
     finally { setApplying(false); }
   };
-  const describe = (r: Rule) => `${r.conditions.map((c) => `${t(`set.field.${c.field}`)} “${c.value}”`).join(r.matchAll ? ' + ' : ' / ')} → ${r.actions.map((a) => t(`set.act.${a.type}`) + (a.value ? `: ${a.type === 'tag' ? s.tags.find((x) => x.id === a.value)?.name ?? a.value : categoryLabel(a.value, s.categories.find((x) => x.id === a.value)?.name ?? a.value, true, s.lang)}` : '')).join(', ')}`;
+  const describe = (r: Rule) => `${r.conditions.map((c) => `${t(`set.field.${c.field}`)} “${c.value}”`).join(r.matchAll ? ' + ' : ' / ')} → ${r.actions.map((a) => t(`set.act.${a.type}`) + (a.value ? `: ${a.type === 'folder' ? a.value : a.type === 'tag' ? s.tags.find((x) => x.id === a.value)?.name ?? a.value : categoryLabel(a.value, s.categories.find((x) => x.id === a.value)?.name ?? a.value, true, s.lang)}` : '')).join(', ')}`;
   return (
     <Card icon={<Filter size={20} />} title={t('set.rules')} subtitle={t('set.rules.sub')}
       actions={<Button variant="primary" icon={<Plus size={16} />} onClick={() => setEdit({ id: `rule-${Date.now().toString(36)}`, name: '', enabled: true, matchAll: true, conditions: [{ field: 'from', op: 'contains', value: '' }], actions: [{ type: 'category', value: 'principal' }] })}>{t('set.rule.new')}</Button>}>
@@ -118,16 +119,21 @@ export function RulesSection() {
   );
 }
 
-function RuleDialog({ rule, onClose, onSave }: { rule: Rule; onClose: () => void; onSave: (r: Rule) => void }) {
+export function RuleDialog({ rule, onClose, onSave }: { rule: Rule; onClose: () => void; onSave: (r: Rule) => void }) {
   const t = useT();
   const s = useApp();
   const [r, setR] = useState<Rule>(rule);
+  const [folders, setFolders] = useState<Awaited<ReturnType<typeof ruleDestinations>>['folders']>([]);
+  useEffect(() => { void ruleDestinations().then((data) => setFolders(data.folders)); }, []);
+  const validFolders = r.actions.filter((a) => a.type === 'folder').every((a) => folders.some((f) => f.accountId === a.accountId && f.path === a.value));
+  const folderKey = (a: { accountId?: string; path?: string }) => JSON.stringify([a.accountId, a.path]);
+
   const fields: Rule['conditions'][number]['field'][] = ['from', 'domain', 'subject', 'to', 'body'];
   const ops: Rule['conditions'][number]['op'][] = ['contains', 'equals', 'startsWith'];
-  const types: Rule['actions'][number]['type'][] = ['category', 'tag', 'star', 'read', 'archive'];
+  const types: Rule['actions'][number]['type'][] = ['category', 'tag', 'star', 'read', 'archive', 'folder'];
   return (
     <Modal open onClose={onClose} width={700} icon={<Filter size={20} />} title={r.name || t('set.rule.new')}
-      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={() => onSave({ ...r, conditions: r.conditions.filter((c) => c.value.trim()) })} disabled={!r.conditions.some((c) => c.value.trim()) || !r.actions.length}>{t('common.save')}</Button></>}>
+      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={() => onSave({ ...r, conditions: r.conditions.filter((c) => c.value.trim()) })} disabled={!r.conditions.some((c) => c.value.trim()) || !r.actions.length || !validFolders || r.actions.filter((a) => a.type === 'folder').length > 1}>{t('common.save')}</Button></>}>
       <div className="col" style={{ gap: 14 }}>
         <Input label={t('common.name')} value={r.name} onChange={(e) => setR({ ...r, name: e.target.value })} placeholder="Notas fiscais → Financeiro" />
         <Segmented value={r.matchAll ? 'all' : 'any'} onChange={(v) => setR({ ...r, matchAll: v === 'all' })} options={[{ value: 'all', label: t('set.rule.all') }, { value: 'any', label: t('set.rule.any') }]} />
@@ -146,11 +152,16 @@ function RuleDialog({ rule, onClose, onSave }: { rule: Rule; onClose: () => void
             <Select value={a.type} onChange={(v) => setR({ ...r, actions: r.actions.map((x, k) => (k === i ? { type: v, value: v === 'category' ? 'principal' : v === 'tag' ? s.tags[0]?.id : undefined } : x)) })} options={types.map((x) => ({ value: x, label: t(`set.act.${x}`) }))} />
             {a.type === 'category' ? <Select value={a.value ?? 'principal'} onChange={(v) => setR({ ...r, actions: r.actions.map((x, k) => (k === i ? { ...x, value: v } : x)) })} options={s.categories.map((c) => ({ value: c.id, label: categoryLabel(c.id, c.name, c.builtin, s.lang) }))} />
               : a.type === 'tag' ? <Select value={a.value ?? ''} onChange={(v) => setR({ ...r, actions: r.actions.map((x, k) => (k === i ? { ...x, value: v } : x)) })} options={s.tags.map((x) => ({ value: x.id, label: x.name }))} />
+              : a.type === 'folder' ? <Select value={folderKey({ accountId: a.accountId, path: a.value })} onChange={(v) => {
+                const folder = folders.find((f) => folderKey(f) === v);
+                if (folder) setR({ ...r, actions: r.actions.map((x, k) => k === i ? { type: 'folder', accountId: folder.accountId, value: folder.path } : x) });
+              }} options={[{ value: '', label: t('set.rule.folderChoice') }, ...folders.map((f) => ({ value: folderKey(f), label: `${f.email} · ${f.name}` }))]} />
               : <span />}
             <IconButton label={t('common.delete')} icon={<X size={16} />} onClick={() => setR({ ...r, actions: r.actions.filter((_, k) => k !== i) })} />
           </div>
         ))}
         <Button size="sm" variant="ghost" icon={<Plus size={15} />} onClick={() => setR({ ...r, actions: [...r.actions, { type: 'star' }] })}>{t('set.addAction')}</Button>
+        {r.actions.some((a) => a.type === 'folder') && <small className="muted">{t('set.rule.folderHint')}</small>}
         <Toggle checked={r.enabled} onChange={(v) => setR({ ...r, enabled: v })} label={r.enabled ? '✓' : '—'} />
       </div>
     </Modal>

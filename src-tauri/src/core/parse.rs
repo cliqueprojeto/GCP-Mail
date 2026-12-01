@@ -2,6 +2,7 @@
 use base64::Engine;
 use mail_parser::{HeaderValue, MessageParser, MimeHeaders, PartType};
 use sha2::{Digest, Sha256};
+use std::io::Write;
 
 use super::types::{Address, Attachment};
 
@@ -12,6 +13,8 @@ pub struct Parsed {
     pub from: Address,
     pub to: Vec<Address>,
     pub cc: Vec<Address>,
+    pub bcc: Vec<Address>,
+    pub reply_to: Vec<Address>,
     pub date: Option<String>,
     pub message_id: Option<String>,
     pub in_reply_to: Option<String>,
@@ -113,6 +116,10 @@ pub fn parse_message(raw: &[u8], full: bool) -> Parsed {
     p.from = conv_addr(msg.from()).into_iter().next().unwrap_or_default();
     p.to = conv_addr(msg.to());
     p.cc = conv_addr(msg.cc());
+    if full {
+        p.bcc = conv_addr(msg.bcc());
+        p.reply_to = conv_addr(msg.reply_to());
+    }
     p.date = msg.date().and_then(|d| chrono::DateTime::from_timestamp(d.to_timestamp(), 0)).map(|d| d.to_rfc3339());
     p.message_id = msg.message_id().map(clean_id);
     p.in_reply_to = text_list(msg.in_reply_to()).first().map(|s| clean_id(s));
@@ -131,22 +138,7 @@ pub fn parse_message(raw: &[u8], full: bool) -> Parsed {
     };
     p.snippet = make_snippet(&base_text, 220);
 
-    let mut atts = vec![];
-    for (i, part) in msg.attachments().enumerate() {
-        let ct = part.content_type();
-        let mime = ct.map(|c| format!("{}/{}", c.ctype(), c.subtype().unwrap_or("octet-stream"))).unwrap_or_else(|| "application/octet-stream".into());
-        let disposition_inline = part.content_disposition().map(|d| d.ctype().eq_ignore_ascii_case("inline")).unwrap_or(false);
-        let cid = part.content_id().map(clean_id);
-        let inline = cid.is_some() && (disposition_inline || part.content_disposition().is_none());
-        let filename = part.attachment_name().map(|s| s.to_string()).unwrap_or_else(|| {
-            if let PartType::Message(m) = &part.body {
-                format!("{}.eml", m.subject().unwrap_or("mensagem"))
-            } else {
-                format!("anexo-{}", i + 1)
-            }
-        });
-        atts.push(Attachment { index: i as u32, filename, mime, size: part.contents().len() as u32, content_id: cid, inline });
-    }
+    let atts: Vec<_> = msg.attachments().enumerate().map(|(i, part)| attachment_info(i, part)).collect();
     p.has_attachments = atts.iter().any(|a| !a.inline);
     if full {
         // Reescreve imagens cid: para data: URLs.
@@ -167,6 +159,49 @@ pub fn parse_message(raw: &[u8], full: bool) -> Parsed {
         p.attachments = atts;
     }
     p
+}
+
+fn attachment_info(i: usize, part: &mail_parser::MessagePart<'_>) -> Attachment {
+    let mime = part.content_type().map(|c| format!("{}/{}", c.ctype(), c.subtype().unwrap_or("octet-stream")))
+        .unwrap_or_else(|| "application/octet-stream".into());
+    let disposition_inline = part.content_disposition().is_some_and(|d| d.ctype().eq_ignore_ascii_case("inline"));
+    let cid = part.content_id().map(clean_id);
+    let inline = cid.is_some() && (disposition_inline || part.content_disposition().is_none());
+    let filename = part.attachment_name().map(str::to_owned).unwrap_or_else(|| match &part.body {
+        PartType::Message(m) => format!("{}.eml", m.subject().unwrap_or("mensagem")),
+        _ => format!("anexo-{}", i + 1),
+    });
+    Attachment { index: i as u32, filename, mime, size: part.contents().len() as u32, content_id: cid, inline }
+}
+
+pub fn append_attachments<W: std::io::Write + std::io::Seek>(
+    writer: &mut zip::ZipWriter<W>, raw: &[u8], used: &mut std::collections::HashSet<String>,
+) -> Result<usize, String> {
+    let msg = MessageParser::default().parse(raw).ok_or("Mensagem inválida")?;
+    let mut count = 0;
+    for (i, part) in msg.attachments().enumerate() {
+        let a = attachment_info(i, part);
+        if a.inline { continue; }
+        let name: String = a.filename.chars().map(|c| {
+            if c.is_control() || "/\\:*?\"<>|".contains(c) { '_' } else { c }
+        }).take(180).collect();
+        let safe = name.trim_matches([' ', '.']);
+        let safe = if safe.is_empty() { "anexo" } else { safe };
+        let (stem, ext) = safe.rsplit_once('.').map_or((safe, ""), |(s, _)| (s, &safe[s.len()..]));
+        let mut candidate = safe.to_string();
+        let mut n = 2;
+        while !used.insert(candidate.to_lowercase()) {
+            candidate = format!("{stem} ({n}){ext}");
+            n += 1;
+        }
+        writer.start_file(candidate, zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated).compression_level(Some(3)).large_file(true))
+            .map_err(|e| e.to_string())?;
+        let bytes = match &part.body { PartType::Message(m) => m.raw_message(), _ => part.contents() };
+        writer.write_all(bytes).map_err(|e| e.to_string())?;
+        count += 1;
+    }
+    Ok(count)
 }
 
 /// Conteúdo binário do anexo `index`.
@@ -290,6 +325,7 @@ pub struct RuleOutcome {
     pub star: bool,
     pub read: bool,
     pub archive: bool,
+    pub folders: Vec<(String, String)>,
 }
 
 /// Aplica documentos `categories` (com `match`) e `rules`.
@@ -354,6 +390,13 @@ pub fn apply_user_rules(c: &ClassifyInput, categories: &[serde_json::Value], rul
                 "star" => out.star = true,
                 "read" => out.read = true,
                 "archive" => out.archive = true,
+                "folder" => {
+                    if let (Some(account), Some(path)) = (a.get("accountId").and_then(|v| v.as_str()), val) {
+                        if !account.is_empty() && !path.trim().is_empty() {
+                            out.folders.push((account.to_owned(), path));
+                        }
+                    }
+                }
                 _ => {}
             }
         }
@@ -364,6 +407,28 @@ pub fn apply_user_rules(c: &ClassifyInput, categories: &[serde_json::Value], rul
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn zip_keeps_duplicate_attachments_and_decodes_recipients() {
+        let raw = b"From: Alice <a@example.test>\r\nTo: b@example.test\r\nCc: c@example.test\r\nBcc: d@example.test\r\nReply-To: e@example.test\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=part\r\n\r\n--part\r\nContent-Type: text/plain\r\n\r\nBody\r\n--part\r\nContent-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=report.txt\r\n\r\nreport\r\n--part--\r\n";
+        let parsed = parse_message(raw, true);
+        assert_eq!(parsed.bcc[0].email, "d@example.test");
+        assert_eq!(parsed.reply_to[0].email, "e@example.test");
+        assert!(parse_message(b"To: b@example.test\r\n\r\nbody", true).bcc.is_empty());
+        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let mut used = std::collections::HashSet::new();
+        assert_eq!(append_attachments(&mut writer, raw, &mut used).unwrap(), 1);
+        assert_eq!(append_attachments(&mut writer, raw, &mut used).unwrap(), 1);
+        let mut zip = zip::ZipArchive::new(writer.finish().unwrap()).unwrap();
+        assert_eq!(zip.len(), 2);
+        for name in ["report.txt", "report (2).txt"] {
+            let mut entry = zip.by_name(name).unwrap();
+            assert_eq!(entry.compression(), zip::CompressionMethod::Deflated);
+            let mut contents = String::new();
+            std::io::Read::read_to_string(&mut entry, &mut contents).unwrap();
+            assert_eq!(contents.trim(), "report");
+        }
+    }
 
     #[test]
     fn threads_follow_references() {

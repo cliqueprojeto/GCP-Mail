@@ -19,3 +19,23 @@
 .as-row textarea { height: auto; min-height: 44px; max-height: 140px; padding: 10px 12px; resize: none; }
 .as-row .btn { width: 44px; height: 44px; padding: 0; }
 @media (max-width: 900px) { .assistant { position: fixed; inset: 0; width: auto; z-index: 70; } }
+
+.ax-files { display: grid; justify-items: start; gap: 5px; }
+.ax-file-list { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; width: 100%; }
+.ax-file { max-width: 100%; display: flex; align-items: center; gap: 4px; border: 1px solid var(--border); border-radius: 10px; padding-inline-start: 7px; font-size: 12px; overflow-wrap: anywhere; }
+.ax-response { line-height: 1.55; overflow-wrap: anywhere; width: 100%; overflow-x: auto; }
+.ax-response h1, .ax-response h2, .ax-response h3 { line-height: 1.25; margin: .7em 0 .35em; }
+.ax-response h1 { font-size: 1.3em; }
+.ax-response h2 { font-size: 1.16em; }
+.ax-response h3 { font-size: 1.05em; }
+.ax-response p { margin: .5em 0; }
+.ax-response blockquote { margin: .6em 0; padding: .4em .65em; border-left: 3px solid var(--accent); background: var(--sidebar); }
+.ax-response table { border-collapse: collapse; width: 100%; margin: .6em 0; }
+.ax-response th, .ax-response td { border: 1px solid var(--border); padding: .4em; text-align: start; }
+.ax-response th { background: var(--sidebar); }
+.ax-response pre { white-space: pre-wrap; }
+.ax-actions { display: flex; flex-wrap: wrap; gap: 5px; padding-block-start: 8px; }
+.ax-review { border: 1px solid var(--border); border-radius: 12px; padding: 10px; display: grid; gap: 8px; }
+.ax-review dl { margin: 0; overflow-wrap: anywhere; }
+.ax-review dd { margin: 0 0 6px; white-space: pre-wrap; }
+.ax-preview { max-height: 32dvh; overflow: auto; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }

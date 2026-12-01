@@ -89,6 +89,8 @@ export interface ComposerInit {
   source?: MessageFull; // mensagem respondida/encaminhada
   draftId?: string;
   templateId?: string;
+  scheduleAt?: string;
+  editableHtml?: boolean;
 }
 
 export interface Toast {

@@ -175,6 +175,41 @@ pub async fn attachment_save(state: State<'_, AppState>, message_id: String, ind
     std::fs::write(&path, data).map_err(|e| format!("Não foi possível salvar: {e}"))
 }
 
+#[tauri::command]
+pub async fn attachments_zip(app: AppHandle, state: State<'_, AppState>, ids: Vec<String>, path: FilePath) -> R<usize> {
+    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let temp = dir.join(format!("attachments-{}.zip", uuid::Uuid::new_v4()));
+    struct Cleanup(std::path::PathBuf);
+    impl Drop for Cleanup {
+        fn drop(&mut self) { let _ = std::fs::remove_file(&self.0); }
+    }
+    let cleanup = Cleanup(temp.clone());
+    let file = std::fs::File::create(&temp).map_err(|e| e.to_string())?;
+    let mut writer = zip::ZipWriter::new(file);
+    let mut used = std::collections::HashSet::new();
+    let mut visited = std::collections::HashSet::new();
+    let mut count = 0usize;
+    for id in ids.into_iter().filter(|id| visited.insert(id.clone())) {
+        let raw = state.core.raw_message(&id).await?;
+        (writer, used, count) = blocking(move || {
+            let n = crate::core::parse::append_attachments(&mut writer, &raw, &mut used)?;
+            Ok((writer, used, count + n))
+        }).await?;
+    }
+    if count == 0 { return Ok(0); }
+    blocking(move || {
+        let _cleanup = cleanup;
+        drop(writer.finish().map_err(|e| e.to_string())?);
+        let mut source = std::fs::File::open(temp).map_err(|e| e.to_string())?;
+        let mut opts = OpenOptions::new();
+        opts.write(true).create(true).truncate(true);
+        let mut destination = app.fs().open(path, opts).map_err(|e| e.to_string())?;
+        std::io::copy(&mut source, &mut destination).map_err(|e| e.to_string())?;
+        Ok(count)
+    }).await
+}
+
 /// Grava o anexo numa pasta temporária e devolve o caminho: permite arrastar o anexo do e-mail como
 /// arquivo de verdade para os WebApps (WhatsApp, Drive…), o gerenciador de arquivos ou outros apps.
 #[tauri::command]
