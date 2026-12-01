@@ -340,10 +340,12 @@ impl Db {
 
     pub fn set_flags_by_uid(&self, account_id: &str, folder: &str, uid: u32, seen: bool, flagged: bool, answered: bool) -> Result<(), String> {
         self.with(|c| {
-            c.execute(
-                "UPDATE messages SET seen=?, flagged=?, answered=? WHERE account_id=? AND folder=? AND uid=?",
-                params![seen, flagged, answered, account_id, folder, uid],
-            )
+            c.prepare_cached(
+                "UPDATE messages SET seen=?1, flagged=?2, answered=?3
+                 WHERE account_id=?4 AND folder=?5 AND uid=?6
+                   AND (seen<>?1 OR flagged<>?2 OR answered<>?3)",
+            )?
+            .execute(params![seen, flagged, answered, account_id, folder, uid])
             .map(|_| ())
         })
     }

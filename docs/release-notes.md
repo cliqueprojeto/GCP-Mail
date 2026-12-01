@@ -1,5 +1,11 @@
 # Notas de versão do GCP-Mail
 
+## 1.2.6 — WebApps sob demanda e sincronização mais leve
+
+- **WebApps:** WhatsApp Web e os demais painéis abrem sob demanda. Essa mudança também se aplica a configurações antigas que guardavam o último painel aberto.
+- **Linux:** **Fechar e descarregar** interrompe o carregamento do site. Ao fechar o último painel, o WebKit pode encerrar o processo de rede dedicado aos WebApps. Os dados persistentes dos sites continuam no perfil local.
+- **Desempenho:** o monitoramento de layout roda enquanto há um painel aberto. Na sincronização IMAP, mensagens com o mesmo estado de leitura, favorito e resposta pulam a atualização no banco local.
+
 ## 1.2.5 — Modelos no editor, backups e respostas organizadas
 
 - **Modelos no editor:** salve um e-mail com nome, ícone e assunto. Use `/` seguido do nome em uma mensagem ou resposta. Modelos com layout estruturado podem ser editados e aplicados ao e-mail pelo próprio editor.

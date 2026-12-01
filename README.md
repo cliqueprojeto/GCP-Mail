@@ -38,6 +38,7 @@ As mensagens ficam **no seu computador** (SQLite embutido), as senhas no **chave
 
 | Versão | Destaques |
 |---|---|
+| **1.2.6** | WebApps sob demanda, encerramento do contexto dos painéis no Linux e menos atualizações redundantes na sincronização |
 | **1.2.5** | Modelos pelo comando /, backups restauráveis com credenciais e cópias no Drive, conversas sem cópias repetidas e arquivamento ao responder adiados |
 | **1.2.4** | Assunto com dica e destaque no editor e título da conversa em uma linha própria no leitor |
 | **1.2.3** | Seletor de mapas responsivo no Neuro Mails, sugestões de escrita com Tab, envio com opção de arquivar a conversa e edição e exclusão por escopo no calendário |

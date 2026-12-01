@@ -358,7 +358,14 @@ setTimeout(function(){{var e3=at();fire(e3,'dragover');fire(e3,'drop');}},160);}
                 let mut vs = vs.borrow_mut();
                 if action == "close" {
                     if let Some(v) = vs.remove(&label) {
+                        v.stop_loading();
                         if let Some(o) = OVERLAY.with(|o| o.borrow().clone()) { o.remove(&v); }
+                        RECTS.with(|r| r.borrow_mut().remove(&label));
+                        // O perfil fica no disco. Sem painéis, o contexto exclusivo
+                        // dos WebApps pode liberar seus processos sem afetar o e-mail.
+                        if vs.is_empty() {
+                            CTX.with(|c| c.borrow_mut().take());
+                        }
                     }
                     return;
                 }

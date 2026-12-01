@@ -100,7 +100,7 @@ export function WebAppPanel() {
 
   // Webviews nativas ficam por cima da interface: esconde enquanto houver modal/menu aberto
   useEffect(() => {
-    if (!isTauri) return;
+    if (!isTauri || !panel) return;
     // Só esconde quando algo realmente fica por cima do painel (o editor ao lado não esconde o WhatsApp)
     const check = () => {
       if (document.querySelector('.modal-backdrop, .ctx-menu')) { setCovered(true); return; }
@@ -119,7 +119,7 @@ export function WebAppPanel() {
     window.addEventListener('resize', schedule);
     check();
     return () => { mo.disconnect(); cancelAnimationFrame(raf); window.removeEventListener('resize', schedule); };
-  }, []);
+  }, [panel]);
 
   // Mantém a webview nativa sincronizada com o retângulo do corpo do painel
   useLayoutEffect(() => {
@@ -129,10 +129,19 @@ export function WebAppPanel() {
     const sync = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
+        if (useWebApps.getState().panel !== app.id) return;
         const r = el.getBoundingClientRect();
         const args = { id: app.id, url: app.url, x: r.left, y: r.top, w: r.width, h: r.height };
         if (covered) { void invoke('webapp_panel_action', { id: app.id, action: 'hide' }).catch(() => {}); return; }
-        if (!opened.current.has(app.id)) { opened.current.add(app.id); void invoke('webapp_panel_open', args).catch(() => { opened.current.delete(app.id); void openWebApp(app); setPanel(null); }); }
+        if (!opened.current.has(app.id)) {
+          opened.current.add(app.id);
+          void invoke('webapp_panel_open', args).catch(() => {
+            opened.current.delete(app.id);
+            if (useWebApps.getState().panel !== app.id) return;
+            void openWebApp(app);
+            setPanel(null);
+          });
+        }
         else void invoke('webapp_panel_open', args).catch(() => {});
       });
     };
