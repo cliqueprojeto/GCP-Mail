@@ -27,6 +27,14 @@ registerBundle(defineBundle({
   'set.appearance': ['Aparência', 'Appearance', 'Apariencia'],
   'set.accounts': ['Contas', 'Accounts', 'Cuentas'],
   'set.signatures': ['Assinaturas', 'Signatures', 'Firmas'],
+  'sf.title': ['Pastas na barra lateral', 'Folders in the sidebar', 'Carpetas en la barra lateral'],
+  'sf.sub': ['Escolha quais pastas do servidor e do sistema aparecem em cada conta. As ocultas continuam no servidor e na busca.', 'Choose which server and system folders appear for each account. Hidden ones stay on the server and in search.', 'Elige qué carpetas del servidor y del sistema aparecen en cada cuenta. Las ocultas siguen en el servidor y en la búsqueda.'],
+  'sf.noAccounts': ['Adicione uma conta para escolher as pastas.', 'Add an account to choose folders.', 'Añade una cuenta para elegir carpetas.'],
+  'sf.count': ['{v} de {n} visíveis', '{v} of {n} visible', '{v} de {n} visibles'],
+  'sf.showAll': ['Mostrar todas', 'Show all', 'Mostrar todas'],
+  'sf.hideSystem': ['Ocultar as do sistema', 'Hide system folders', 'Ocultar las del sistema'],
+  'sf.hideAll': ['Ocultar todas', 'Hide all', 'Ocultar todas'],
+  'sf.system': ['sistema', 'system', 'sistema'],
   'set.boxes': ['Caixas e categorias', 'Boxes & categories', 'Bandejas y categorías'],
   'set.rules': ['Regras e filtros', 'Rules & filters', 'Reglas y filtros'],
   'set.tags': ['Marcadores', 'Labels', 'Etiquetas'],
@@ -67,7 +75,7 @@ registerBundle(defineBundle({
   'set.field.header': ['Cabeçalho contém', 'Header contains', 'Encabezado contiene'],
   'set.field.body': ['Texto contém', 'Body contains', 'Texto contiene'],
   'set.addCondition': ['Adicionar condição', 'Add condition', 'Añadir condición'],
-  'set.rules.sub': ['Filtros aplicados a cada e-mail novo: categorizar, marcar, favoritar, arquivar.', 'Filters applied to each new email: categorize, label, star, archive.', 'Filtros aplicados a cada correo nuevo: categorizar, etiquetar, destacar, archivar.'],
+  'set.rules.sub': ['Filtros aplicados a cada e-mail novo: categorizar, marcar, favoritar, arquivar e mover para pasta. Marcadores, pastas, favoritos, lidos e arquivamento também valem no servidor de origem (Gmail, webmail), e as regras ficam iguais em todos os seus aparelhos.', 'Filters applied to each new email: categorize, label, star, archive and move to folder. Labels, folders, stars, read state and archiving also apply on the origin server (Gmail, webmail), and rules stay the same on all your devices.', 'Filtros aplicados a cada correo nuevo: categorizar, etiquetar, destacar, archivar y mover a carpeta. Etiquetas, carpetas, destacados, leídos y archivado también se aplican en el servidor de origen (Gmail, webmail), y las reglas son las mismas en todos tus dispositivos.'],
   'set.rule.new': ['Nova regra', 'New rule', 'Nueva regla'],
   'set.rule.all': ['Todas as condições', 'All conditions', 'Todas las condiciones'],
   'set.rule.any': ['Qualquer condição', 'Any condition', 'Cualquier condición'],
@@ -215,6 +223,6 @@ registerBundle(defineBundle({ 'set.connections': ['Google e Microsoft', 'Google 
 
 registerBundle(defineBundle({
   'set.rule.applyExisting': ['Aplicar regras aos e-mails existentes', 'Apply rules to existing emails', 'Aplicar reglas a correos existentes'],
-  'set.rule.applyHint': ['Novas mensagens já recebem as regras automaticamente.', 'New messages get the rules automatically.', 'Los mensajes nuevos reciben las reglas automáticamente.'],
+  'set.rule.applyHint': ['Novas mensagens já recebem as regras automaticamente. Aplicar aos existentes também leva o resultado ao servidor de origem.', 'New messages get the rules automatically. Applying to existing ones also takes the result to the origin server.', 'Los mensajes nuevos reciben las reglas automáticamente. Aplicar a los existentes también lleva el resultado al servidor de origen.'],
   'set.rule.applied': ['Regras aplicadas: {n} e-mail(s) atualizado(s)', 'Rules applied: {n} email(s) updated', 'Reglas aplicadas: {n} correo(s) actualizado(s)'],
 }));

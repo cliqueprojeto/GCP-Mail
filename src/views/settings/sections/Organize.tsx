@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, Filter, Inbox, Pencil, Play, Plus, Tags, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Filter, Folder as FolderIcon, FolderTree, Inbox, Pencil, Play, Plus, Tags, Trash2, X } from 'lucide-react';
 import { useT } from '../../../i18n';
 import { useApp } from '../../../store/app';
 import { ruleDestinations } from '../../../lib/assistantRules';
 import { api } from '../../../lib/api';
 import { reloadCategories } from '../../../lib/bootstrap';
-import type { Category, Rule, Tag } from '../../../lib/types';
+import type { Category, Folder, Rule, Tag } from '../../../lib/types';
+import { folderLabel, isSystemFolder } from '../../mail/folderNames';
 import { Button, Card, Empty, IconButton, Input, Modal, Segmented, Select, Toggle } from '../../../ui';
 import { LIcon } from '../../../ui/LIcon';
 import { IconColorPicker, TagDialog } from '../../../shell/dialogs';
@@ -135,7 +136,7 @@ export function RuleDialog({ rule, onClose, onSave }: { rule: Rule; onClose: () 
     <Modal open onClose={onClose} width={700} icon={<Filter size={20} />} title={r.name || t('set.rule.new')}
       footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={() => onSave({ ...r, conditions: r.conditions.filter((c) => c.value.trim()) })} disabled={!r.conditions.some((c) => c.value.trim()) || !r.actions.length || !validFolders || r.actions.filter((a) => a.type === 'folder').length > 1}>{t('common.save')}</Button></>}>
       <div className="col" style={{ gap: 14 }}>
-        <Input label={t('common.name')} value={r.name} onChange={(e) => setR({ ...r, name: e.target.value })} placeholder="Notas fiscais → Financeiro" />
+        <Input label={t('common.name')} value={r.name} onChange={(e) => setR({ ...r, name: e.target.value })} placeholder={t('ph.rule')} />
         <Segmented value={r.matchAll ? 'all' : 'any'} onChange={(v) => setR({ ...r, matchAll: v === 'all' })} options={[{ value: 'all', label: t('set.rule.all') }, { value: 'any', label: t('set.rule.any') }]} />
         {r.conditions.map((c, i) => (
           <div key={i} className="cond-row cond-row-4">
@@ -186,6 +187,58 @@ export function TagsSection() {
         ))}
       </div>
       {edit !== undefined && <TagDialog tag={edit} onClose={() => setEdit(undefined)} />}
+    </Card>
+  );
+}
+
+/** Pastas do servidor que aparecem na barra lateral (por conta). As ocultas continuam no servidor e na busca. */
+export function SidebarFoldersSection() {
+  const t = useT();
+  const s = useApp();
+  const [folders, setFolders] = useState<Record<string, Folder[]>>({});
+  useEffect(() => {
+    let alive = true;
+    void Promise.all(s.accounts.map(async (a) => [a.id, await api.folders(a.id).catch(() => [])] as const)).then((pairs) => { if (alive) setFolders(Object.fromEntries(pairs)); });
+    return () => { alive = false; };
+  }, [s.accounts]);
+  const hidden = new Set(s.settings.hiddenFolders ?? []);
+  const toggle = (key: string, show: boolean) => {
+    const next = new Set(hidden);
+    if (show) next.delete(key); else next.add(key);
+    s.patchSettings({ hiddenFolders: [...next] });
+  };
+  const setAll = (accId: string, list: Folder[], show: boolean) => {
+    const next = new Set(hidden);
+    for (const f of list) { const k = `${accId}:${f.path}`; if (show) next.delete(k); else next.add(k); }
+    s.patchSettings({ hiddenFolders: [...next] });
+  };
+  return (
+    <Card icon={<FolderTree size={20} />} title={t('sf.title')} subtitle={t('sf.sub')}>
+      {!s.accounts.length && <p className="muted">{t('sf.noAccounts')}</p>}
+      {s.accounts.map((a) => {
+        const list = (folders[a.id] ?? []).filter((f) => f.role !== 'inbox' && !/^\[(gmail|google mail)\]$/i.test(f.path));
+        if (!list.length) return null;
+        return (
+          <details key={a.id} className="sf-acc" open={s.accounts.length === 1}>
+            <summary><strong className="ellipsis">{a.email}</strong><small className="muted">{t('sf.count', { v: list.filter((f) => !hidden.has(`${a.id}:${f.path}`)).length, n: list.length })}</small></summary>
+            <div className="sf-bulk">
+              <Button size="sm" variant="ghost" onClick={() => setAll(a.id, list, true)}>{t('sf.showAll')}</Button>
+              <Button size="sm" variant="ghost" onClick={() => setAll(a.id, list.filter(isSystemFolder), false)}>{t('sf.hideSystem')}</Button>
+              <Button size="sm" variant="ghost" onClick={() => setAll(a.id, list, false)}>{t('sf.hideAll')}</Button>
+            </div>
+            <div className="sf-list">
+              {list.map((f) => {
+                const key = `${a.id}:${f.path}`;
+                return (
+                  <Toggle key={key} checked={!hidden.has(key)} onChange={(v) => toggle(key, v)}
+                    label={<span className="row" style={{ gap: 6 }}><FolderIcon size={14} />{folderLabel(f, s.lang)}{isSystemFolder(f) && <small className="muted">· {t('sf.system')}</small>}</span>}
+                    description={f.path !== f.name ? f.path : undefined} />
+                );
+              })}
+            </div>
+          </details>
+        );
+      })}
     </Card>
   );
 }

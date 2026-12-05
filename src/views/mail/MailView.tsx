@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePullToRefresh } from '../../lib/pullRefresh';
 import { NeuroIcon } from '../../ui/NeuroIcon';
 import {
-  RefreshCw,
+  RefreshCw, FolderInput,
   Archive, CheckSquare, SlidersHorizontal, MailCheck, ArrowDownUp, PanelBottom, PanelRight, Square, Columns2, Clock, FileText, Inbox, Layers, MailOpen, MailPlus, Paperclip, Search, Server, Star, Trash2, X, Mail, FileDown, FileType2, Printer,
 } from 'lucide-react';
 import { syncAccounts } from '../../lib/bootstrap';
+import { MoveFolderHost, openMoveDialog } from './MoveFolder';
 import '../../i18n/mail';
 import { useT } from '../../i18n';
 import { useApp, type Mailbox } from '../../store/app';
@@ -209,6 +210,7 @@ export function MailView() {
       else if (e.key === 'k' || e.key === 'ArrowUp') { const n = items[Math.max(0, idx - 1)]; if (n) { s.select(n.head.id); e.preventDefault(); } }
       else if (!cur) return;
       else if (e.key === 'e') void mailActions.archive(cur.members);
+      else if (e.key === 'v') openMoveDialog(cur.members);
       else if (e.key === '#' || e.key === 'Delete') void mailActions.trash(cur.members);
       else if (e.key === 's') void mailActions.star([cur.head], !cur.flagged);
       else if (e.key === 'u') { void mailActions.read(cur.members, false); s.select(null); }
@@ -356,6 +358,7 @@ export function MailView() {
                 const allStar = checkedMsgs.length > 0 && checkedMsgs.every((m) => m.flagged);
                 return <IconButton size="sm" label={allStar ? t('mail.unstar') : t('mail.star')} icon={<Star size={16} fill={allStar ? 'currentColor' : 'none'} />} onClick={() => void mailActions.star(checkedMsgs, !allStar)} />;
               })()}
+              <IconButton size="sm" label={t('move.action')} icon={<FolderInput size={16} />} onClick={() => openMoveDialog(checkedMsgs)} />
               <SnoozeButton msgs={checkedMsgs} size="sm" />
               <TagButton msgs={checkedMsgs} size="sm" />
               <IconButton size="sm" label={t('mail.toNeuro')} icon={<NeuroIcon size={16} />} onClick={() => mailActions.neuro(checkedMsgs)} />
@@ -444,6 +447,7 @@ export function MailView() {
             el.addEventListener('pointerup', up);
           }} />
       )}
+      <MoveFolderHost />
       <section className="mail-reader-pane">
         <Reader key={readerKey} onBack={() => s.select(null)} />
       </section>

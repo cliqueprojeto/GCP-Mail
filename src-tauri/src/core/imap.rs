@@ -218,6 +218,8 @@ pub struct Fetched {
     pub partial: Vec<u8>,
     pub bs_attachment: Option<bool>,
     pub attachment_names: Vec<String>,
+    /// palavras-chave IMAP do usuário (marcadores de outros clientes, como o Thunderbird)
+    pub keywords: Vec<String>,
 }
 
 fn to_fetched(f: &Fetch) -> Option<Fetched> {
@@ -225,11 +227,14 @@ fn to_fetched(f: &Fetch) -> Option<Fetched> {
     let mut seen = false;
     let mut flagged = false;
     let mut answered = false;
+    let mut keywords = vec![];
     for fl in f.flags() {
         match fl {
             Flag::Seen => seen = true,
             Flag::Flagged => flagged = true,
             Flag::Answered => answered = true,
+            // palavras-chave de sistema começam com $ (ex.: $NotJunk); as do usuário são marcadores
+            Flag::Custom(c) if !c.starts_with('$') && !c.starts_with('\\') => keywords.push(c.to_string()),
             _ => {}
         }
     }
@@ -243,7 +248,63 @@ fn to_fetched(f: &Fetch) -> Option<Fetched> {
         partial: f.body().map(|b| b.to_vec()).unwrap_or_default(),
         bs_attachment: f.bodystructure().map(bs_has_attachment),
         attachment_names: f.bodystructure().map(|b| { let mut v = vec![]; bs_names(b, &mut v); v }).unwrap_or_default(),
+        keywords,
     })
+}
+
+/// Nome de marcador como palavra-chave IMAP (átomo: sem espaços, parênteses, aspas…).
+pub fn keyword_for(name: &str) -> String {
+    let fold = |c: char| match c {
+        'á' | 'à' | 'â' | 'ã' | 'ä' => 'a',
+        'é' | 'è' | 'ê' | 'ë' => 'e',
+        'í' | 'ì' | 'î' | 'ï' => 'i',
+        'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
+        'ú' | 'ù' | 'û' | 'ü' => 'u',
+        'ç' => 'c',
+        'ñ' => 'n',
+        c => c,
+    };
+    let k: String = name.trim().to_lowercase().chars().map(fold).map(|c| if c.is_ascii_alphanumeric() || "_-.".contains(c) { c } else { '_' }).collect();
+    let k = k.trim_matches('_').to_string();
+    let k: String = k.chars().take(60).collect();
+    if k.is_empty() || k.starts_with('$') { format!("gcp_{k}") } else { k }
+}
+
+fn quote(s: &str) -> String {
+    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+/// Aplica/retira marcadores no servidor: no Gmail como marcadores do Gmail (X-GM-LABELS); nos demais como
+/// palavras-chave IMAP. Falhas individuais (servidor sem suporte a palavras-chave) são ignoradas.
+pub async fn store_labels(s: &mut Session, folder: &str, uids: &[u32], add: &[String], remove: &[String], gmail: bool) -> MResult<()> {
+    if uids.is_empty() || (add.is_empty() && remove.is_empty()) {
+        return Ok(());
+    }
+    with_timeout("select", s.select(folder)).await?.map_err(|e| imap_err(e, "select"))?;
+    let set = uids.iter().map(|u| u.to_string()).collect::<Vec<_>>().join(",");
+    for (sign, names) in [("+", add), ("-", remove)] {
+        if names.is_empty() {
+            continue;
+        }
+        let q = if gmail {
+            format!("{sign}X-GM-LABELS ({})", names.iter().map(|n| quote(n)).collect::<Vec<_>>().join(" "))
+        } else {
+            format!("{sign}FLAGS.SILENT ({})", names.iter().map(|n| keyword_for(n)).collect::<Vec<_>>().join(" "))
+        };
+        let _ = with_timeout("store", async { s.uid_store(&set, &q).await?.try_collect::<Vec<_>>().await }).await;
+    }
+    Ok(())
+}
+
+/// Gmail: UIDs (em "Todos os e-mails") com o marcador do Gmail de mesmo nome.
+pub async fn gmail_label_uids(s: &mut Session, all_mail: &str, label: &str) -> MResult<Vec<u32>> {
+    examine(s, all_mail).await?;
+    // sintaxe de busca do Gmail: espaços viram hífen
+    let l = label.trim().replace(' ', "-").replace('"', "");
+    let found = with_timeout("search", s.uid_search(format!("X-GM-RAW {}", quote(&format!("label:{l}"))))).await?.map_err(|e| imap_err(e, "search"))?;
+    let mut v: Vec<u32> = found.into_iter().collect();
+    v.sort_unstable();
+    Ok(v)
 }
 
 const FETCH_ITEMS: &str = "(UID FLAGS INTERNALDATE RFC822.SIZE BODYSTRUCTURE BODY.PEEK[]<0.16384>)";
@@ -307,12 +368,17 @@ pub async fn fetch_structure(s: &mut Session, uids: &[u32]) -> MResult<Vec<(u32,
 
 /// Flags atuais de um conjunto de UIDs. UIDs ausentes foram removidos do servidor.
 pub async fn fetch_flags(s: &mut Session, uids: &[u32]) -> MResult<Vec<(u32, bool, bool, bool)>> {
+    Ok(fetch_flags_kw(s, uids).await?.into_iter().map(|(u, a, b, c, _)| (u, a, b, c)).collect())
+}
+
+/// Flags e palavras-chave (marcadores) de um conjunto de UIDs.
+pub async fn fetch_flags_kw(s: &mut Session, uids: &[u32]) -> MResult<Vec<(u32, bool, bool, bool, Vec<String>)>> {
     if uids.is_empty() {
         return Ok(vec![]);
     }
     let set = uids.iter().map(|u| u.to_string()).collect::<Vec<_>>().join(",");
     let fetches: Vec<Fetch> = with_timeout("flags", async { s.uid_fetch(set, "(UID FLAGS)").await?.try_collect::<Vec<_>>().await }).await?.map_err(|e| imap_err(e, "flags"))?;
-    Ok(fetches.iter().filter_map(to_fetched).map(|f| (f.uid, f.seen, f.flagged, f.answered)).collect())
+    Ok(fetches.iter().filter_map(to_fetched).map(|f| (f.uid, f.seen, f.flagged, f.answered, f.keywords)).collect())
 }
 
 pub async fn fetch_full(s: &mut Session, folder: &str, uid: u32) -> MResult<Vec<u8>> {
@@ -411,4 +477,17 @@ pub async fn uids_below(s: &mut Session, folder: &str, below: u32) -> MResult<Ve
 
 pub async fn noop(s: &mut Session) -> bool {
     matches!(tokio::time::timeout(std::time::Duration::from_secs(10), s.noop()).await, Ok(Ok(())))
+}
+
+#[cfg(test)]
+mod label_tests {
+    use super::*;
+    #[test]
+    fn keywords_are_imap_atoms() {
+        assert_eq!(keyword_for("Promoções"), "promocoes");
+        assert_eq!(keyword_for("Nota Fiscal (NF-e)"), "nota_fiscal__nf-e");
+        assert_eq!(keyword_for("$x"), "x");
+        assert_eq!(keyword_for("✓"), "gcp_");
+        assert!(keyword_for("Conferido ✓").chars().all(|c| c.is_ascii()));
+    }
 }

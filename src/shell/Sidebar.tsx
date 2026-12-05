@@ -11,6 +11,7 @@ import { useApp, type Mailbox, type View } from '../store/app';
 import { useT } from '../i18n';
 import { api } from '../lib/api';
 import type { Folder, FolderRole, Space, Tag } from '../lib/types';
+import { folderLabel, isSystemFolder } from '../views/mail/folderNames';
 import { AccountCardHost, accountHoverProps, syncErrorTitle } from './AccountInfo';
 import { ProviderIcon } from '../ui/ProviderIcon';
 import { LIcon } from '../ui/LIcon';
@@ -190,7 +191,8 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.accounts.length, s.refreshTick]);
-  const remoteFolders = scopeAccs.flatMap((acc) => (remote[acc.id] ?? []).filter((f) => f.role === 'other' && !/^\[(gmail|google mail)\]$/i.test(f.path) && !/^(notes|notas|outbox|caixa de saída|conversation history|histórico de conversa)$/i.test(f.name)).map((f) => ({ acc, f })));
+  const hidden = new Set(s.settings.hiddenFolders ?? []);
+  const remoteFolders = scopeAccs.flatMap((acc) => (remote[acc.id] ?? []).filter((f) => !hidden.has(`${acc.id}:${f.path}`) && f.role === 'other' && !isSystemFolder(f) && !/^\[(gmail|google mail)\]$/i.test(f.path) && !/^(notes|notas|outbox|caixa de saída|conversation history|histórico de conversa)$/i.test(f.name)).map((f) => ({ acc, f })));
 
   // Atalhos Alt+1..9 para alternar entre contas
   useEffect(() => {
@@ -281,6 +283,12 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
           {boxes.map((b) => item(b.label, isBox(b.role, b.special), b.icon, b.label, () => goMailbox({ role: b.role, special: b.special }), b.count, undefined, '', !!b.total))}
         </div>
 
+        {/* Neuro Mails, Calendário, Tarefas, Mail marketing, Modelos e WebApps logo abaixo das caixas */}
+        <div className="sb-divider" />
+        <div className="sb-group">
+          {tools.map((x) => item(x.view, s.view === x.view, x.icon, x.label, () => goView(x.view)))}
+        </div>
+
         {!collapsed && (
           <div className="sb-section">
             <span>{t('nav.accounts')}</span>
@@ -308,10 +316,10 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
               </div>
               {openAcc[a.id] && (
                 <div className="sb-folders">
-                  {(folders[a.id] ?? []).map((f) => (
+                  {(folders[a.id] ?? []).filter((f) => !hidden.has(`${a.id}:${f.path}`)).map((f) => (
                     <button key={f.path} className={`sb-item sb-folder ${inMail && mb.id === a.id && mb.folder === f.path ? 'is-active' : ''}`} onClick={() => goMailbox({ scope: 'account', id: a.id, role: f.role, folder: f.path })}>
                       <span className="sb-icon"><FolderIcon size={15} /></span>
-                      <span className="sb-label">{f.name}</span>
+                      <span className="sb-label">{folderLabel(f, s.lang)}</span>
                       {!!f.unread && <span className="sb-count">{f.unread}</span>}
                     </button>
                   ))}
@@ -335,7 +343,7 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
                 <div className="sb-section"><span>{t('nav.serverFolders')}</span></div>
                 {remoteFolders.map(({ acc, f }) => item(`${acc.id}:${f.path}`, inMail && mb.id === acc.id && mb.folder === f.path,
                   <span className="sb-folder-tag" style={{ ['--fc' as string]: folderColor(`${acc.id}:${f.path}`) }}><FolderOpen size={15} /></span>,
-                  f.name.split(/[/.]/).pop() || f.name, () => goMailbox({ scope: 'account', id: acc.id, role: f.role, folder: f.path }), f.unread || undefined))}
+                  `${folderLabel({ ...f, name: f.path.replace(/^INBOX[./]/i, '').split(/[/.]/).join(' / ') }, s.lang)}${scopeAccs.length > 1 ? ` · ${label(acc).split('@')[0]}` : ''}`, () => goMailbox({ scope: 'account', id: acc.id, role: f.role, folder: f.path }), f.unread || undefined))}
               </>
             )}
 
@@ -348,8 +356,6 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
           </>
         )}
 
-        <div className="sb-divider" />
-        {tools.map((x) => item(x.view, s.view === x.view, x.icon, x.label, () => goView(x.view)))}
         <div className="sb-divider" />
         {item('settings', s.view === 'settings', <SettingsIcon size={18} />, t('nav.settings'), () => goView('settings'))}
         {item('support', s.view === 'support', <Heart size={18} />, t('nav.support'), () => goView('support'), undefined, undefined, 'sb-support')}

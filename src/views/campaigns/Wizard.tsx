@@ -152,7 +152,7 @@ export function Wizard({ initial, onClose }: { initial: Campaign; onClose: () =>
             })}
             <input className="input mk-tag-input" value={tagInput} placeholder={t('mk.addTagPh')} onChange={(e) => setTagInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && tagInput.trim()) { patch({ tagFilters: [...new Set([...c.tagFilters, tagInput.trim().toLowerCase()])] }); setTagInput(''); } }} />
           </div>
-          <Textarea label={t('mk.extraEmails')} hint={t('mk.extraEmailsHint')} value={c.extraEmails ?? ''} onChange={(e) => patch({ extraEmails: e.target.value })} rows={3} placeholder="Ana Lima <ana@exemplo.com>, joao@exemplo.com" />
+          <Textarea label={t('mk.extraEmails')} hint={t('mk.extraEmailsHint')} value={c.extraEmails ?? ''} onChange={(e) => patch({ extraEmails: e.target.value })} rows={3} placeholder={t('ph.recipients')} />
         </div>
       );
       case 'sender': return (

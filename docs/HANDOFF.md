@@ -1,11 +1,11 @@
 # GCP-Mail — Handoff para continuar o desenvolvimento
 
 Documento para outro agente/desenvolvedor assumir o projeto. Não contém senhas, chaves nem segredos: só onde ficam.
-Atualizado na versão **1.2.8**.
+Atualizado na versão **1.2.9**.
 
 ## 1. Regras do dono do projeto (obrigatórias)
 
-- **Autoria no Git:** todo commit sai como `Bruno Albertini | Gestão Cultural` (e-mail do dono no GitHub). **Não** mencionar IA (Claude etc.) em commits, PRs, código ou notas — sem `Co-Authored-By` de IA.
+- **Autoria no Git:** todo commit sai como `Bruno Albertini | Gestão Cultural Pro` (e-mail do dono no GitHub). **Não** mencionar IA (Claude etc.) em commits, PRs, código ou notas — sem `Co-Authored-By` de IA.
 - **Nunca** salvar chaves, senhas, client secret ou o keystore do Android no Git.
 - **Não mexer no projeto/infra de produção do Gestão Cultural Pro** (tem clientes). O GCP-Mail usa só o projeto Google Cloud **`gcp-mail-app`**.
 - Comunicação com o dono em **português**; interface sempre em PT/EN/ES.
@@ -15,7 +15,7 @@ Atualizado na versão **1.2.8**.
 ## 2. Repositório e versões
 
 - GitHub: `cliqueprojeto/GCP-Mail` (branch principal `main`).
-- Versão atual: 1.2.8. A versão fica em 5 lugares: `package.json`, `package-lock.json` (via `npm install --package-lock-only`), `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` (entrada `gcp-mail`), `src-tauri/tauri.conf.json`, `packaging/arch/PKGBUILD` (`pkgver`).
+- Versão atual: 1.2.9. A versão fica em 5 lugares: `package.json`, `package-lock.json` (via `npm install --package-lock-only`), `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` (entrada `gcp-mail`), `src-tauri/tauri.conf.json`, `packaging/arch/PKGBUILD` (`pkgver`).
 
 ## 3. Arquitetura
 
@@ -35,6 +35,10 @@ Atualizado na versão **1.2.8**.
   - Salvar arquivos escolhidos no diálogo do sistema: `src/lib/saveAs.ts` (no Android o diálogo devolve `content://`, gravado pelo plugin fs).
   - Atualização no Android: `src-tauri/src/updater.rs` baixa o APK (devolve `android-ready:<caminho>`), e a interface chama a ponte nativa `window.GcpAndroid.installApk` criada em `packaging/android/prepare.sh` (FileProvider `${applicationId}.gcpupdates` + permissão `REQUEST_INSTALL_PACKAGES`).
   - WebApps no Linux: `src-tauri/src/webpanel.rs` (limite de memória do WebKit, cache de documento); descarregar parados em `src/views/webapps/store.ts`.
+  - Marcadores no servidor: `imap::store_labels` (Gmail: `X-GM-LABELS`; outros: palavras-chave IMAP via `keyword_for`), chamados por `Core::update_local_tag_diff` + `push_labels_server` (marcação manual), pelo laço de sincronização (regras em e-mails novos) e por `reapply_rules_mirrored`. Volta do servidor: palavras-chave em `fetch_flags_kw` e marcadores do Gmail via busca `label:` (`gmail_label_uids`).
+  - Mover para pasta: `src/views/mail/MoveFolder.tsx` (usa `message_move` com o caminho da pasta). Nomes de pastas traduzidos: `src/views/mail/folderNames.ts`.
+  - Regras entre aparelhos: `src/lib/cloudSync.ts` (`toPortable`/`fromPortable` trocam o id da conta pelo e-mail) e campo `rules` em `tracking/src/sync.js`.
+  - Pastas ocultas na barra lateral: `settings.hiddenFolders` ("contaId:caminho"), tela em `SidebarFoldersSection` (`Organize.tsx`).
   - Contas (ordem, detalhes, erros traduzidos): `src/shell/AccountInfo.tsx`, `src/views/settings/sections/Accounts.tsx`.
 
 ## 4. Google Cloud (`gcp-mail-app`)

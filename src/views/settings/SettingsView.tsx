@@ -8,7 +8,7 @@ import { Card, Spinner } from '../../ui';
 import { ThemePicker } from './ThemePicker';
 import { GeneralSection } from './sections/General';
 import { AccountsSection } from './sections/Accounts';
-import { CategoriesSection, RulesSection, TagsSection } from './sections/Organize';
+import { CategoriesSection, RulesSection, SidebarFoldersSection, TagsSection } from './sections/Organize';
 import { AiSection } from './sections/Ai';
 import { BackupSection, CloudSyncSection, DriveBackupSection, SecuritySection, UpdatesSection } from './sections/System';
 import { ConnectionsSection } from './sections/Connections';
@@ -62,7 +62,7 @@ export default function SettingsView() {
         {section === 'signatures' && (
           <Suspense fallback={<Spinner />}><SignaturesPanel /></Suspense>
         )}
-        {section === 'boxes' && <CategoriesSection />}
+        {section === 'boxes' && <><CategoriesSection /><SidebarFoldersSection /></>}
         {section === 'rules' && <RulesSection />}
         {section === 'tags' && <TagsSection />}
         {section === 'ai' && <AiSection />}

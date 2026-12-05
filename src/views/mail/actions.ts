@@ -10,6 +10,8 @@ function patchList(msgs: MessageSummary[], patch: Partial<MessageSummary>) {
   window.dispatchEvent(new CustomEvent('gcp-msg-patch', { detail: { ids: msgs.map((m) => m.id), patch } }));
 }
 const done = () => { const s = useApp.getState(); s.refresh(); };
+/** Recarrega listas e contadores depois de uma ação. */
+export const refreshMail = done;
 
 async function guard(fn: () => Promise<void>) {
   try { await fn(); } catch (e) { useApp.getState().toast(t('common.error', { e: String(e) }), 'error'); }

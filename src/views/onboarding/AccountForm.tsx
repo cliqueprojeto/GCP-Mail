@@ -255,7 +255,7 @@ export function AccountForm({ preset, initialEmail, onBack, onDone }: { preset: 
       {!oauth && (
         <>
           <div className="grid-2">
-            <Input label={t('acc.name')} icon={<User size={16} />} value={cfg.name} placeholder="Ana Ribeiro" onChange={(e) => set({ name: e.target.value })} autoComplete="name" />
+            <Input label={t('acc.name')} icon={<User size={16} />} value={cfg.name} placeholder={t('ph.name')} onChange={(e) => set({ name: e.target.value })} autoComplete="name" />
             <Input label={t('acc.email')} icon={<AtSign size={16} />} type="email" value={cfg.email} placeholder="voce@exemplo.com" onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
           </div>
           <Input
@@ -265,7 +265,7 @@ export function AccountForm({ preset, initialEmail, onBack, onDone }: { preset: 
             placeholder={appPw ? 'abcd efgh ijkl mnop' : '••••••••'}
             onChange={(e) => { setPassword(e.target.value); setReport(null); setFormError(''); }}
             autoComplete="current-password"
-            right={<button type="button" className="icon-btn icon-btn-sm" aria-label="Mostrar senha" onClick={() => setShowPw(!showPw)}>{showPw ? <EyeOff size={16} /> : <Eye size={16} />}</button>}
+            right={<button type="button" className="icon-btn icon-btn-sm" aria-label={t('ph.showPassword')} onClick={() => setShowPw(!showPw)}>{showPw ? <EyeOff size={16} /> : <Eye size={16} />}</button>}
           />
 
           <button type="button" className="acc-advanced-toggle" onClick={() => setAdvanced(!advanced)} aria-expanded={advanced}>

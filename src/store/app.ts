@@ -30,6 +30,8 @@ export interface Settings {
   hideAccountNames: boolean;
   /** faixa de atalhos das contas no painel lateral */
   showAccountStrip?: boolean;
+  /** pastas do servidor ocultas na barra lateral ("contaId:caminho") */
+  hiddenFolders?: string[];
   /** contas ocultas na faixa de atalhos */
   stripHidden?: string[];
   /** layout do leitor: à direita, abaixo ou sem painel (abre em tela cheia) */

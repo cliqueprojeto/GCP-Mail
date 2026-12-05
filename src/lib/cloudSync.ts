@@ -4,10 +4,10 @@
 // Message-ID) e as definições de marcadores/categorias — nunca o conteúdo dos e-mails.
 import { api, isTauri, type CloudItem } from './api';
 import { useApp } from '../store/app';
-import type { Category, Tag } from './types';
+import type { Category, Rule, Tag } from './types';
 
 interface CloudSettings { id: 'cloudSync'; enabled?: boolean; since?: number; docsAt?: number; docsHash?: string; lastAt?: number; lastError?: string; email?: string }
-interface CloudDocs { tags: Tag[]; categories: Category[]; at: number }
+interface CloudDocs { tags: Tag[]; categories: Category[]; rules?: PortableRule[]; at: number }
 interface SyncResponse { now: number; more?: boolean; items: CloudItem[]; docs: CloudDocs | null }
 
 const pending = new Set<string>();
@@ -33,9 +33,27 @@ export async function cloudIdentity(): Promise<string | null> {
 
 const stable = (v: unknown) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x));
 const byId = <T extends { id: string }>(l: T[]) => [...l].sort((a, b) => a.id.localeCompare(b.id));
+// Regras viajam sem o id interno da conta (diferente em cada aparelho): a ação "mover para pasta" leva o
+// e-mail da conta, e cada aparelho converte para a sua conta local.
+type PortableAction = { type: string; value?: string; accountEmail?: string };
+type PortableRule = Omit<Rule, 'actions'> & { id: string; actions: PortableAction[] };
+const emailOf = (id?: string) => useApp.getState().accounts.find((a) => a.id === id)?.email.toLowerCase();
+const idOf = (email?: string) => useApp.getState().accounts.find((a) => a.email.toLowerCase() === email?.toLowerCase())?.id;
+const toPortable = (r: Rule): PortableRule => ({
+  ...r,
+  actions: r.actions.map((a) => (a.type === 'folder' ? { type: a.type, value: a.value, accountEmail: emailOf(a.accountId) } : { type: a.type, value: a.value })),
+});
+function fromPortable(r: PortableRule): Rule {
+  const actions = r.actions
+    .map((a) => (a.type === 'folder' ? { type: a.type, value: a.value, accountId: idOf(a.accountEmail) } : { type: a.type, value: a.value }))
+    // pasta de uma conta que não existe neste aparelho: a ação fica de fora aqui
+    .filter((a) => a.type !== 'folder' || !!(a as { accountId?: string }).accountId);
+  return { ...r, actions } as unknown as Rule;
+}
+
 async function localDocs() {
-  const [tags, categories] = await Promise.all([api.list<Tag>('tags'), api.list<Category>('categories')]);
-  const docs = { tags: byId(tags), categories: byId(categories) };
+  const [tags, categories, rules] = await Promise.all([api.list<Tag>('tags'), api.list<Category>('categories'), api.list<Rule>('rules')]);
+  const docs = { tags: byId(tags), categories: byId(categories), rules: byId(rules.map(toPortable)) };
   return { docs, hash: stable(docs) };
 }
 
@@ -49,6 +67,17 @@ async function adoptDocs(remote: CloudDocs, merge: boolean) {
   };
   await apply('tags', cur.docs.tags, remote.tags as Tag[]);
   await apply('categories', cur.docs.categories, remote.categories as Category[]);
+  // regras: versões antigas do app não enviam este campo; nesse caso as regras locais ficam como estão
+  if (Array.isArray(remote.rules)) {
+    const mine = await api.list<Rule>('rules');
+    const theirs = remote.rules.map(fromPortable);
+    const ids = new Set(theirs.map((x) => x.id));
+    let changed = false;
+    for (const x of theirs) if (stable(toPortable(x)) !== stable(toPortable(mine.find((m) => m.id === x.id) ?? ({ ...x, name: '' } as Rule)))) { await api.put('rules', x); changed = true; }
+    if (!merge) for (const m of mine) if (!ids.has(m.id)) { await api.remove('rules', m.id); changed = true; }
+    // aplica as regras recebidas aos e-mails deste aparelho (e no servidor de origem)
+    if (changed) void api.rulesReapply().then(() => useApp.getState().refresh()).catch(() => {});
+  }
   const { reloadTags, reloadCategories } = await import('./bootstrap');
   await Promise.all([reloadTags(), reloadCategories()]);
 }
@@ -73,7 +102,8 @@ async function runOnce() {
     const applied = res.items.length ? await api.cloudApply(res.items) : 0;
     let docsAt = docs?.at ?? st.docsAt ?? 0;
     let docsHash = docs ? local.hash : st.docsHash;
-    if (res.docs && res.docs.at > docsAt && stable({ tags: byId(res.docs.tags), categories: byId(res.docs.categories) }) !== local.hash) {
+    const remoteHash = res.docs ? stable({ tags: byId(res.docs.tags), categories: byId(res.docs.categories), rules: byId(res.docs.rules ?? local.docs.rules) }) : '';
+    if (res.docs && res.docs.at > docsAt && remoteHash !== local.hash) {
       await adoptDocs(res.docs, first);
       docsAt = res.docs.at;
       const after = await localDocs();

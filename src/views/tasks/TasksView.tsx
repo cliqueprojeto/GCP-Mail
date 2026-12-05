@@ -320,7 +320,7 @@ function TaskTable({ tasks, onOpen, listName }: { tasks: Task[]; onOpen: (id: st
       <table className="tv-table">
         <thead>
           <tr>
-            <th className="tv-th-check"><input type="checkbox" aria-label="Selecionar todas" checked={!!rows.length && sel.size === rows.length} onChange={toggleAll} /></th>
+            <th className="tv-th-check"><input type="checkbox" aria-label={t('ph.selectAll')} checked={!!rows.length && sel.size === rows.length} onChange={toggleAll} /></th>
             {head('title', t('tk.col.title'))}
             {head('list', t('tk.col.list'))}
             {head('status', t('tk.status'))}

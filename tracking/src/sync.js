@@ -6,7 +6,7 @@
 // no próprio Google; ele não dá acesso a nada da conta).
 //
 // POST /v2/sync  Authorization: Bearer <ID token>
-//   corpo: { since: number, items?: [{k,s,r,t,c,at}], docs?: { tags, categories, at } }
+//   corpo: { since: number, items?: [{k,s,r,t,c,at}], docs?: { tags, categories, rules, at } }
 //   resposta: { now, items: [...alterados depois de since], docs: {tags, categories, at} | null }
 //   { wipe: true } apaga todos os dados desta pessoa (ao desligar a sincronização)
 //
@@ -51,7 +51,7 @@ function cleanDocs(d) {
   if (!d || typeof d !== 'object') return null;
   const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object' && ID_RE.test(String(x.id))).slice(0, 300) : []);
   const at = Number(d.at);
-  return { tags: list(d.tags), categories: list(d.categories), at: Number.isFinite(at) && at > 0 ? Math.min(at, Date.now() + 60_000) : Date.now() };
+  return { tags: list(d.tags), categories: list(d.categories), rules: Array.isArray(d.rules) ? list(d.rules) : null, at: Number.isFinite(at) && at > 0 ? Math.min(at, Date.now() + 60_000) : Date.now() };
 }
 
 /** Trata /v2/sync. Recebe método, cabeçalho Authorization e o corpo (texto). */
@@ -97,8 +97,10 @@ export async function handleSync(method, auth, raw) {
   const meta = userSnap.exists ? userSnap.data() : {};
   const docs = cleanDocs(body.docs);
   if (docs && !(meta.docsAt > docs.at)) {
-    await user.set({ docs: { tags: docs.tags, categories: docs.categories }, docsAt: docs.at, updatedAt: now }, { merge: true });
-    meta.docs = { tags: docs.tags, categories: docs.categories };
+    // regras só são gravadas quando o app as envia (versões antigas não enviam e não apagam as existentes)
+    const next = { tags: docs.tags, categories: docs.categories, ...(docs.rules ? { rules: docs.rules } : meta.docs?.rules ? { rules: meta.docs.rules } : {}) };
+    await user.set({ docs: next, docsAt: docs.at, updatedAt: now }, { merge: true });
+    meta.docs = next;
     meta.docsAt = docs.at;
   } else if (incoming.length || !userSnap.exists) {
     await user.set({ updatedAt: now }, { merge: true });

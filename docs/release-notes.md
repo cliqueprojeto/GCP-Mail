@@ -1,5 +1,26 @@
 # Notas de versão do GCP-Mail
 
+## 1.2.9 — Marcadores, pastas e regras iguais no app, no servidor e em todos os aparelhos
+
+### Marcadores no servidor de origem
+- **Marcadores aplicados no GCP-Mail também são aplicados no servidor:** no Gmail viram **marcadores do Gmail** (aparecem no Gmail web e no app do Gmail); nos demais provedores viram palavras-chave IMAP, lidas por clientes como o Thunderbird. Vale ao marcar à mão, ao tirar um marcador e quando uma regra marca a mensagem.
+- **Caminho de volta:** marcadores do Gmail (ou palavras-chave IMAP) com o mesmo nome de um marcador do app, aplicados no webmail ou em outro aparelho, também aparecem aqui.
+
+### Mover para pastas
+- **Mover para pasta…** no menu do botão direito, na barra de seleção (várias mensagens), no leitor e pelo atalho **V**. Lista as pastas da conta, inclusive as criadas por você (no Gmail, os seus marcadores). A mudança acontece no servidor de origem, então vale no webmail e em todos os aparelhos.
+
+### Regras e filtros
+- **Regras aplicadas no servidor de origem:** além de valerem no app, os efeitos das regras (marcador, pasta, favorito, marcar como lido e arquivar) agora são gravados no Gmail ou no servidor IMAP. **Aplicar regras aos e-mails existentes** também leva o resultado ao servidor.
+- **Regras sincronizadas entre aparelhos:** regras criadas ou editadas no computador aparecem no celular (e vice-versa) e são aplicadas lá automaticamente. A ação "mover para pasta" acompanha a conta pelo e-mail, então funciona mesmo com as contas adicionadas em outra ordem.
+
+### Barra lateral
+- **Mostrar ou ocultar pastas** do servidor e do sistema por conta, em **Configurações → Caixas e categorias → Pastas na barra lateral**, com atalhos para mostrar todas, ocultar as do sistema ou ocultar todas.
+- **Neuro Mails, Calendário, Tarefas, Mail marketing, Modelos e WebApps** agora ficam logo abaixo das caixas, antes das contas.
+- **Pastas do servidor** mostram o caminho completo e a conta, sem nomes repetidos.
+
+### Idiomas
+- Nomes de pastas de sistema vindos do servidor (como "Important", "Starred", "Sent Mail", "Labels") aparecem no idioma escolhido no app. Textos de exemplo e rótulos de acessibilidade que estavam fixos em português também foram traduzidos.
+
 ## 1.2.8 — E-mails que cabem na tela, Assistente mais inteligente e app mais leve
 
 ### Leitura de e-mails

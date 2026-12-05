@@ -81,7 +81,7 @@ export function LinkDialog({ req, onClose, onDone }: { req: LinkRequest; onClose
         {mode === 'hub' && (
           <div className="col">
             <Select label={t('neuro.hubNode')} value={hub} onChange={setHub} options={hubOptions} />
-            {hub === '__new' && <Input label={t('neuro.topicName')} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Festival de Inverno" autoFocus />}
+            {hub === '__new' && <Input label={t('neuro.topicName')} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder={t('ph.example')} autoFocus />}
           </div>
         )}
         <Select label={t('neuro.synapseType')} value={type} onChange={setType} options={EDGE_TYPES.map((x) => ({ value: x, label: t(`neuro.type.${x}`) }))} />

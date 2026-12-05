@@ -1,6 +1,6 @@
 import { distinctThreadMessages, groupConversationCopies } from './threadMessages';
 import { memo } from 'react';
-import { Archive, CalendarPlus, Clock, Forward, ListChecks, MailOpen, Mail, MessagesSquare, Paperclip, Reply, ReplyAll, ShieldAlert, Star, Trash2, Users } from 'lucide-react';
+import { Archive, CalendarPlus, FolderInput, Clock, Forward, ListChecks, MailOpen, Mail, MessagesSquare, Paperclip, Reply, ReplyAll, ShieldAlert, Star, Trash2, Users } from 'lucide-react';
 import { useContextMenu, type ContextItem } from '../../ui/ContextMenu';
 import { NeuroIcon } from '../../ui/NeuroIcon';
 import { api } from '../../lib/api';
@@ -16,6 +16,7 @@ import { Avatar } from '../../ui';
 import { ProviderIcon } from '../../ui/ProviderIcon';
 import { LIcon } from '../../ui/LIcon';
 import { mailKind } from '../../lib/mailIcons';
+import { openMoveDialog } from './MoveFolder';
 import { mailActions } from './actions';
 
 export interface ListItem {
@@ -126,6 +127,7 @@ export function MessageList({ items, selectedId, checked, onOpen, onCheck, showA
         ? { label: t('mail.unstar'), icon: <Star size={15} />, onClick: () => void mailActions.star(heads, false) }
         : { label: t('mail.star'), icon: <Star size={15} />, shortcut: 'S', onClick: () => void mailActions.star(heads, true) },
       { label: t('mail.archive'), icon: <Archive size={15} />, shortcut: 'E', onClick: () => void mailActions.archive(msgs) },
+      { label: t('move.action'), icon: <FolderInput size={15} />, shortcut: 'V', onClick: () => openMoveDialog(msgs) },
       { label: t('mail.spam'), icon: <ShieldAlert size={15} />, onClick: () => void mailActions.spam(msgs) },
       { label: t('mail.delete'), icon: <Trash2 size={15} />, shortcut: '#', danger: true, onClick: () => void mailActions.trash(msgs) },
       { divider: true },

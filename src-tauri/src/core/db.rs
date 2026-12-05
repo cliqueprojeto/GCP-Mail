@@ -726,6 +726,50 @@ impl Db {
         .unwrap_or_default()
     }
 
+    /// Acrescenta marcadores a uma mensagem (sem tirar os que ela já tem).
+    pub fn add_tags_if_missing(&self, id: &str, tags: &[String]) -> Result<(), String> {
+        let m = self.summary(id)?;
+        let missing: Vec<String> = tags.iter().filter(|t| !m.tags.contains(t)).cloned().collect();
+        if missing.is_empty() {
+            return Ok(());
+        }
+        self.update_local(&[id.to_string()], &LocalPatch { add_tags: Some(missing), ..Default::default() })
+    }
+
+    /// Message-IDs das mensagens já baixadas de uma pasta, pelos UIDs.
+    pub fn message_ids_for_uids(&self, account_id: &str, folder: &str, uids: &[u32]) -> Vec<String> {
+        let set: std::collections::HashSet<u32> = uids.iter().copied().collect();
+        self.with(|c| {
+            let mut st = c.prepare("SELECT uid, message_id FROM messages WHERE account_id=? AND folder=? AND message_id IS NOT NULL")?;
+            let rows = st.query_map(params![account_id, folder], |r| Ok((r.get::<_, u32>(0)?, r.get::<_, String>(1)?)))?;
+            Ok(rows.filter_map(|r| r.ok()).filter(|(u, _)| set.contains(u)).map(|(_, m)| m).collect())
+        })
+        .unwrap_or_default()
+    }
+
+    /// Acrescenta um marcador em todas as cópias (caixa, "Todos os e-mails"…) das mensagens indicadas.
+    pub fn add_tag_by_message_ids(&self, account_id: &str, message_ids: &[String], tag: &str) {
+        let ids: Vec<String> = self
+            .with(|c| {
+                let mut out = vec![];
+                let mut st = c.prepare("SELECT id, tags_json FROM messages WHERE account_id=? AND message_id=?")?;
+                for mid in message_ids {
+                    let rows = st.query_map(params![account_id, mid], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+                    for (id, tj) in rows.filter_map(|r| r.ok()) {
+                        let tags: Vec<String> = serde_json::from_str(&tj).unwrap_or_default();
+                        if !tags.iter().any(|t| t == tag) {
+                            out.push(id);
+                        }
+                    }
+                }
+                Ok(out)
+            })
+            .unwrap_or_default();
+        if !ids.is_empty() {
+            let _ = self.update_local(&ids, &LocalPatch { add_tags: Some(vec![tag.to_string()]), ..Default::default() });
+        }
+    }
+
     /// Faz as cópias de uma mensagem (por Message-ID) voltarem ao topo, como não lidas na caixa.
     pub fn resurface_by_message_id(&self, account_id: &str, message_ids: &[String]) {
         let now = chrono::Utc::now();

@@ -130,11 +130,18 @@ pub async fn message_move(state: State<'_, AppState>, ids: Vec<String>, target: 
 
 #[tauri::command]
 pub async fn message_update_local(state: State<'_, AppState>, ids: Vec<String>, patch: LocalPatch) -> R<()> {
+    // grava na hora; os marcadores vão para o servidor de origem em segundo plano
     let core = state.core.clone();
-    blocking(move || {
-    core.db.update_local(&ids, &patch)
-    })
-    .await
+    let groups = blocking(move || core.update_local_tag_diff(&ids, &patch)).await?;
+    if !groups.is_empty() {
+        let core = state.core.clone();
+        tauri::async_runtime::spawn(async move {
+            for (add, rem, ids) in groups {
+                core.push_labels_server(&ids, &add, &rem).await;
+            }
+        });
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -619,11 +626,8 @@ pub async fn drive_backup_restore(state: State<'_, AppState>, email: String, fil
 /// Reaplica categorias e regras aos e-mails já existentes.
 #[tauri::command]
 pub async fn rules_reapply(state: State<'_, AppState>) -> R<u32> {
-    let core = state.core.clone();
-    blocking(move || {
-    core.reapply_rules()
-    })
-    .await
+    // aplica aqui e leva o resultado ao servidor de origem (marcadores, favoritos, lidos, arquivar)
+    state.core.reapply_rules_mirrored().await
 }
 
 /// Marca como lidas todas as mensagens da consulta (local imediato; servidor em segundo plano, em lotes).

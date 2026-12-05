@@ -448,7 +448,7 @@ function SubscribeDialog({ onClose, onDone }: { onClose: () => void; onDone: (c:
       footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" icon={<Link2 size={16} />} disabled={!url.trim()} onClick={() => void go()}>{t('sub.go')}</Button></>}>
       <div className="col" style={{ gap: 14 }}>
         <Input label={t('sub.url')} icon={<Link2 size={16} />} placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" value={url} onChange={(e) => { setUrl(e.target.value); setError(''); }} error={error || undefined} autoFocus />
-        <Input label={t('sub.name')} value={name} onChange={(e) => setName(e.target.value)} placeholder="Google Agenda" />
+        <Input label={t('sub.name')} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('ph.calendar')} />
         <ul className="sub-help">
           <li><span className="sub-badge g">G</span>{t('sub.howGoogle')}</li>
           <li><span className="sub-badge o">O</span>{t('sub.howOutlook')}</li>

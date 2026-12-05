@@ -31,6 +31,19 @@ fn oauth_key(id: &str) -> String {
 }
 
 /// Separa `conta:pasta:uid` (a pasta pode conter ':').
+/// Resultado de uma regra aplicada a uma mensagem já baixada.
+struct RuleChange {
+    id: String,
+    added_tags: Vec<String>,
+    star: bool,
+    read: bool,
+    archive: bool,
+}
+
+fn is_gmail(acc: &Account) -> bool {
+    acc.config.provider == "gmail" || acc.config.incoming.host.to_ascii_lowercase().contains("gmail")
+}
+
 pub fn split_id(id: &str) -> Option<(String, String, u32)> {
     let (acc, rest) = id.split_once(':')?;
     let (folder, uid) = rest.rsplit_once(':')?;
@@ -216,11 +229,15 @@ impl Core {
     /// Reaplica categorias e regras do usuário aos e-mails já baixados (marcadores, categoria, favorito, lido).
     /// Só altera a cópia local; não mexe no servidor. Retorna quantas mensagens mudaram.
     pub fn reapply_rules(&self) -> Result<u32, String> {
+        Ok(self.reapply_rules_changes()?.len() as u32)
+    }
+
+    fn reapply_rules_changes(&self) -> Result<Vec<RuleChange>, String> {
         let ctx = self.classify_ctx();
         let all = self.db.query(&MessageQuery { folder_role: Some("all".into()), limit: Some(5000), ..Default::default() })?;
         let inbox = self.db.query(&MessageQuery { limit: Some(5000), ..Default::default() })?;
         let mut seen = std::collections::HashSet::new();
-        let mut changed = 0u32;
+        let mut changed: Vec<RuleChange> = vec![];
         for m in all.into_iter().chain(inbox) {
             if !seen.insert(m.id.clone()) {
                 continue;
@@ -234,6 +251,7 @@ impl Core {
             if new_tags.is_empty() && new_cat.is_none() && !(o.star && !m.flagged) && !(o.read && !m.seen) && !(o.archive && !m.archived) {
                 continue;
             }
+            changed.push(RuleChange { id: m.id.clone(), added_tags: new_tags.clone(), star: o.star && !m.flagged, read: o.read && !m.seen, archive: o.archive && !m.archived });
             let patch = LocalPatch {
                 add_tags: if new_tags.is_empty() { None } else { Some(new_tags) },
                 category: new_cat,
@@ -244,7 +262,6 @@ impl Core {
             if (o.star && !m.flagged) || (o.read && !m.seen) {
                 self.db.update_flags_local(&[m.id.clone()], if o.read { Some(true) } else { None }, if o.star { Some(true) } else { None })?;
             }
-            changed += 1;
         }
         Ok(changed)
     }
@@ -406,10 +423,16 @@ impl Core {
             // Atualiza flags e remoções das mensagens recentes já conhecidas.
             let recent = self.db.recent_uids(&acc.id, &f.path, 300);
             if !recent.is_empty() {
-                if let Ok(flags) = imap::fetch_flags(s, &recent).await {
+                if let Ok(flags) = imap::fetch_flags_kw(s, &recent).await {
                     let present: std::collections::HashSet<u32> = flags.iter().map(|f| f.0).collect();
-                    for (uid, seen, flagged, answered) in &flags {
+                    // palavras-chave do servidor (outros clientes) viram os marcadores de mesmo nome aqui
+                    let by_kw: HashMap<String, String> = if is_gmail(acc) { HashMap::new() } else { self.tag_names().into_iter().map(|(id, n)| (imap::keyword_for(&n), id)).collect() };
+                    for (uid, seen, flagged, answered, kws) in &flags {
                         let _ = self.db.set_flags_by_uid(&acc.id, &f.path, *uid, *seen, *flagged, *answered);
+                        let ids: Vec<String> = kws.iter().filter_map(|k| by_kw.get(&k.to_lowercase()).cloned()).collect();
+                        if !ids.is_empty() {
+                            let _ = self.db.add_tags_if_missing(&format!("{}:{}:{}", acc.id, f.path, uid), &ids);
+                        }
                     }
                     let gone: Vec<String> = recent.iter().filter(|u| !present.contains(u)).map(|u| format!("{}:{}:{}", acc.id, f.path, u)).collect();
                     if !gone.is_empty() && gone.len() < recent.len() {
@@ -452,6 +475,38 @@ impl Core {
             if !read_uids.is_empty() {
                 let _ = imap::store_flags(s, &f.path, &read_uids, Some(true), None).await;
             }
+            // Marcadores e "arquivar" das regras também no servidor de origem (Gmail: marcador do Gmail;
+            // outros: palavra-chave IMAP), para valer no webmail, no celular e em outros clientes.
+            let gmail = is_gmail(acc);
+            let names = self.tag_names();
+            let mut label_groups = std::collections::BTreeMap::<Vec<String>, Vec<u32>>::new();
+            let mut archive_uids = vec![];
+            for fx in &fetched {
+                let id = format!("{}:{}:{}", acc.id, f.path, fx.uid);
+                let Ok(m) = self.db.summary(&id) else { continue };
+                let mut lbls: Vec<String> = m.tags.iter().filter_map(|t| names.get(t).cloned()).collect();
+                lbls.sort();
+                // só o que a regra pôs e o servidor ainda não tem
+                lbls.retain(|n| !fx.keywords.iter().any(|k| k.eq_ignore_ascii_case(&imap::keyword_for(n))));
+                if !lbls.is_empty() && max_uid > 0 {
+                    label_groups.entry(lbls).or_default().push(fx.uid);
+                }
+                if route && f.role == "inbox" && m.archived && max_uid > 0 && !moves.values().any(|v| v.contains(&fx.uid)) {
+                    archive_uids.push(fx.uid);
+                }
+            }
+            for (lbls, uids) in label_groups {
+                let _ = imap::store_labels(s, &f.path, &uids, &lbls, &[], gmail).await;
+            }
+            if !archive_uids.is_empty() {
+                let dest = folders.iter().find(|x| x.role == "archive").or_else(|| folders.iter().find(|x| x.role == "all")).map(|x| x.path.clone());
+                if let Some(dest) = dest {
+                    if imap::move_uids(s, &f.path, &archive_uids, &dest).await.is_ok() {
+                        let ids = archive_uids.iter().map(|uid| format!("{}:{}:{uid}", acc.id, f.path)).collect::<Vec<_>>();
+                        let _ = self.db.delete_messages(&ids);
+                    }
+                }
+            }
             for (dest, uids) in moves {
                 // Em caso de recusa do servidor, mantém a mensagem original disponível.
                 if imap::move_uids(s, &f.path, &uids, &dest).await.is_ok() {
@@ -468,6 +523,15 @@ impl Core {
         // Para a pasta Arquivados mostrar algo, busca no Gmail os arquivados de verdade e baixa os mais recentes.
         if only.is_none() && !folders.iter().any(|f| f.role == "archive") {
             if let Some(all) = folders.iter().find(|f| f.role == "all") {
+                // Marcadores do Gmail com o mesmo nome dos marcadores do app (aplicados no Gmail web ou no celular).
+                for (tag_id, name) in self.tag_names().into_iter().take(40) {
+                    let Ok(uids) = imap::gmail_label_uids(s, &all.path, &name).await else { continue };
+                    let uids: Vec<u32> = uids.into_iter().rev().take(500).collect();
+                    let mids = self.db.message_ids_for_uids(&acc.id, &all.path, &uids);
+                    if !mids.is_empty() {
+                        self.db.add_tag_by_message_ids(&acc.id, &mids, &tag_id);
+                    }
+                }
                 // Adiados no Gmail: aparecem em "Adiados" aqui; quando voltam lá, sobem ao topo da caixa aqui.
                 if let Ok(snoozed) = imap::gmail_snoozed_uids(s, &all.path).await {
                     let known: std::collections::HashSet<u32> = self.db.recent_uids(&acc.id, &all.path, 100_000).into_iter().collect();
@@ -596,6 +660,89 @@ impl Core {
         let name = p.attachments.get(index as usize).map(|a| a.filename.clone()).unwrap_or_else(|| "anexo".into());
         let data = parse::attachment_bytes(&raw, index).ok_or("Anexo não encontrado")?;
         Ok((data, name))
+    }
+
+    /// Nomes dos marcadores do usuário (id -> nome).
+    pub fn tag_names(&self) -> HashMap<String, String> {
+        self.db
+            .doc_list("tags")
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|v| Some((v.get("id")?.as_str()?.to_string(), v.get("name")?.as_str()?.trim().to_string())))
+            .filter(|(_, n)| !n.is_empty())
+            .collect()
+    }
+
+    /// Aplica a alteração local (marcadores, categoria, adiamento…) e espelha os marcadores no servidor de origem.
+    /// Aplica a alteração local agora e devolve o que mudou nos marcadores (nomes a pôr/retirar, por grupo de mensagens).
+    pub fn update_local_tag_diff(&self, ids: &[String], patch: &LocalPatch) -> Result<Vec<(Vec<String>, Vec<String>, Vec<String>)>, String> {
+        let touches_tags = patch.tags.is_some() || patch.add_tags.is_some() || patch.remove_tags.is_some();
+        let before: HashMap<String, Vec<String>> = if touches_tags { self.db.summaries_by_ids(ids)?.into_iter().map(|m| (m.id, m.tags)).collect() } else { HashMap::new() };
+        self.db.update_local(ids, patch)?;
+        if !touches_tags {
+            return Ok(vec![]);
+        }
+        let after: HashMap<String, Vec<String>> = self.db.summaries_by_ids(ids)?.into_iter().map(|m| (m.id, m.tags)).collect();
+        let names = self.tag_names();
+        // agrupa mensagens com a mesma diferença (para poucos comandos no servidor)
+        let mut groups: HashMap<(Vec<String>, Vec<String>), Vec<String>> = HashMap::new();
+        for (id, now) in &after {
+            let old = before.get(id).cloned().unwrap_or_default();
+            let mut add: Vec<String> = now.iter().filter(|t| !old.contains(t)).filter_map(|t| names.get(t).cloned()).collect();
+            let mut rem: Vec<String> = old.iter().filter(|t| !now.contains(t)).filter_map(|t| names.get(t).cloned()).collect();
+            if add.is_empty() && rem.is_empty() {
+                continue;
+            }
+            add.sort();
+            rem.sort();
+            groups.entry((add, rem)).or_default().push(id.clone());
+        }
+        Ok(groups.into_iter().map(|((a, r), ids)| (a, r, ids)).collect())
+    }
+
+    /// Envia marcadores ao servidor IMAP (falhas não bloqueiam: a cópia local já foi alterada).
+    pub async fn push_labels_server(&self, ids: &[String], add: &[String], remove: &[String]) {
+        for ((acc_id, folder), items) in self.group(ids) {
+            let Ok(acc) = self.db.account(&acc_id) else { continue };
+            if acc.config.incoming_protocol != IncomingProtocol::Imap {
+                continue;
+            }
+            let uids: Vec<u32> = items.iter().map(|i| i.1).collect();
+            let Ok(mut g) = self.session(&acc).await else { continue };
+            if imap::store_labels(g.as_mut().unwrap(), &folder, &uids, add, remove, is_gmail(&acc)).await.is_err() {
+                *g = None;
+            }
+        }
+    }
+
+    /// Reaplica as regras aos e-mails já baixados e leva o resultado ao servidor de origem
+    /// (marcadores, favoritos, lidos e arquivamento).
+    pub async fn reapply_rules_mirrored(&self) -> Result<u32, String> {
+        let changes = self.reapply_rules_changes()?;
+        let names = self.tag_names();
+        let mut label_groups: HashMap<Vec<String>, Vec<String>> = HashMap::new();
+        let (mut star, mut read, mut archive) = (vec![], vec![], vec![]);
+        for c in &changes {
+            let mut l: Vec<String> = c.added_tags.iter().filter_map(|t| names.get(t).cloned()).collect();
+            l.sort();
+            if !l.is_empty() {
+                label_groups.entry(l).or_default().push(c.id.clone());
+            }
+            if c.star { star.push(c.id.clone()); }
+            if c.read { read.push(c.id.clone()); }
+            if c.archive { archive.push(c.id.clone()); }
+        }
+        for (l, ids) in label_groups {
+            self.push_labels_server(&ids, &l, &[]).await;
+        }
+        if !star.is_empty() { let _ = self.push_flags_server(&star, None, Some(true)).await; }
+        if !read.is_empty() { let _ = self.push_flags_server(&read, Some(true), None).await; }
+        // arquivar no servidor: só cópias que estão na caixa de entrada
+        let inbox_archive: Vec<String> = archive.into_iter().filter(|id| self.db.summary(id).map(|m| self.db.folder_by_role(&m.account_id, "inbox").as_deref() == Some(m.folder.as_str())).unwrap_or(false)).collect();
+        if !inbox_archive.is_empty() {
+            let _ = self.move_messages(&inbox_archive, "archive").await;
+        }
+        Ok(changes.len() as u32)
     }
 
     fn group(&self, ids: &[String]) -> HashMap<(String, String), Vec<(String, u32)>> {

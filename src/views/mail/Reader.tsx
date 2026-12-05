@@ -1,6 +1,6 @@
 import { distinctThreadMessages } from './threadMessages';
 import { useEffect, useState, useRef } from 'react';
-import { ChevronsDownUp, ChevronsUpDown, FileDown, FileType2, MoreVertical, Printer, UserPlus } from 'lucide-react';
+import { ChevronsDownUp, ChevronsUpDown, FileDown, FolderInput, FileType2, MoreVertical, Printer, UserPlus } from 'lucide-react';
 import { runExport } from '../../lib/exportMail';
 import { NeuroIcon } from '../../ui/NeuroIcon';
 import {
@@ -19,6 +19,7 @@ import { ProviderIcon } from '../../ui/ProviderIcon';
 import { LIcon } from '../../ui/LIcon';
 import { MessageBody } from './MessageBody';
 import { CategoryMenuItems, SnoozeButton, TagButton } from './menus';
+import { openMoveDialog } from './MoveFolder';
 import { mailActions } from './actions';
 import { reloadTags } from '../../lib/bootstrap';
 import { mailKind } from '../../lib/mailIcons';
@@ -338,6 +339,7 @@ export function Reader({ onBack }: { onBack: () => void }) {
         <IconButton label={t('mail.spam')} icon={<ShieldAlert size={18} />} onClick={() => void mailActions.spam([head])} />
         <span className="toolbar-sep" />
         <IconButton label={t('mail.markUnread')} icon={<MailOpen size={18} />} onClick={() => { void mailActions.read([head], false); s.select(null); }} />
+        <IconButton label={t('move.action')} icon={<FolderInput size={18} />} onClick={() => openMoveDialog(msgs)} />
         <SnoozeButton msgs={[head]} />
         <TagButton msgs={[head]} />
         <IconButton label={t('mail.toNeuro')} icon={<NeuroIcon size={18} />} onClick={() => mailActions.neuro(msgs)} />

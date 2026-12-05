@@ -69,13 +69,13 @@ export const api = {
   put: <T extends { id: string }>(collection: Collection, doc: T) =>
     call<T>('store_put', { collection, doc }).then((result) => {
       if (collection === 'templates') window.dispatchEvent(new Event('gcp-templates-changed'));
-      if (collection === 'tags' || collection === 'categories') localChanged('docs');
+      if (collection === 'tags' || collection === 'categories' || collection === 'rules') localChanged('docs');
       return result;
     }),
   remove: (collection: Collection, id: string) =>
     call<void>('store_delete', { collection, id }).then(() => {
       if (collection === 'templates') window.dispatchEvent(new Event('gcp-templates-changed'));
-      if (collection === 'tags' || collection === 'categories') localChanged('docs');
+      if (collection === 'tags' || collection === 'categories' || collection === 'rules') localChanged('docs');
     }),
 
   // Sincronização entre aparelhos (adiados, marcadores e categorias do app)

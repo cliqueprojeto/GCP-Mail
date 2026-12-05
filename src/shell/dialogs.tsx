@@ -13,11 +13,12 @@ import { ProviderIcon } from '../ui/ProviderIcon';
 const COLORS = ['#5e3feb', '#7c3aed', '#db2777', '#dc2626', '#ea580c', '#d97706', '#16a34a', '#0d9488', '#0891b2', '#2563eb', '#475569', '#a16207'];
 
 export function IconColorPicker({ icon, color, onIcon, onColor }: { icon: string; color: string; onIcon: (v: string) => void; onColor: (v: string) => void }) {
+  const t = useT();
   return (
     <div className="icp">
       <div className="icp-colors">
         {COLORS.map((c) => <button key={c} type="button" className={`icp-color ${c === color ? 'is-active' : ''}`} style={{ background: c }} onClick={() => onColor(c)} aria-label={c} />)}
-        <input type="color" value={color} onChange={(e) => onColor(e.target.value)} aria-label="Cor personalizada" />
+        <input type="color" value={color} onChange={(e) => onColor(e.target.value)} aria-label={t('ph.customColor')} />
       </div>
       <div className="icp-icons">
         {ICON_CHOICES.map((n) => (
@@ -79,7 +80,7 @@ export function SpaceDialog({ space, onClose }: { space: Space | null; onClose: 
     <Modal open onClose={onClose} width={560} icon={<FolderKanban size={20} />} title={space ? space.name : t('space.new')} subtitle={t('space.desc')}
       footer={<>{space && <Button variant="ghost" icon={<Trash2 size={16} />} onClick={() => void remove()} className="mr-auto danger-text">{t('common.delete')}</Button>}<Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={() => void save()} disabled={!name.trim()}>{t('common.save')}</Button></>}>
       <div className="col" style={{ gap: 14 }}>
-        <Input label={t('common.name')} value={name} onChange={(e) => setName(e.target.value)} autoFocus placeholder="Festival de Inverno" />
+        <Input label={t('common.name')} value={name} onChange={(e) => setName(e.target.value)} autoFocus placeholder={t('ph.example')} />
         <div className="field">
           <span className="field-label">{t('space.accounts')}</span>
           <div className="space-accounts">
