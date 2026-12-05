@@ -48,13 +48,24 @@ export async function importantToday() {
 async function mailContext(): Promise<AssistantContext> {
   const s = useApp.getState();
   let text = `Tela: Caixa de e-mails (pasta: ${s.mailbox.special ?? s.mailbox.folder ?? s.mailbox.role}${s.search ? `, busca: "${s.search}"` : ''}).`;
+  const mine = new Set(s.accounts.map((a) => a.email.toLowerCase()));
+  const me = (email: string) => (mine.has(email.toLowerCase()) ? ' (o próprio usuário)' : '');
+  text += `\nContas do usuário: ${s.accounts.map((a) => `${a.name ? `${a.name} ` : ''}<${a.email}>`).join(', ') || 'nenhuma'}.`;
   if (s.selectedId) {
     const m = await api.message(s.selectedId).catch(() => null);
-    if (m) text += `\n\nE-mail aberto:\nDe: ${m.from.name ?? ''} <${m.from.email}>\nPara: ${m.to.map((a) => a.email).join(', ')}\nAssunto: ${m.subject}\nData: ${m.date}\nAnexos: ${(m.attachments ?? []).map((a) => a.filename).join(', ') || 'nenhum'}\n\n${clip(m.text || m.snippet || '', 8000)}`;
+    if (m) {
+      text += `\n\nE-mail aberto:\nDe: ${m.from.name ?? ''} <${m.from.email}>${me(m.from.email)}\nPara: ${m.to.map((a) => a.email).join(', ')}${m.cc?.length ? `\nCc: ${m.cc.map((a) => a.email).join(', ')}` : ''}\nAssunto: ${m.subject}\nData: ${fmt(m.date)}\nAnexos: ${(m.attachments ?? []).filter((a) => !a.inline).map((a) => a.filename).join(', ') || 'nenhum'}\n\n${clip(m.text || m.snippet || '', 12000)}`;
+      // a conversa inteira dá o contexto do pedido/negociação, não só a última mensagem
+      const thread = (await api.query({ threadId: m.threadId, accountIds: [m.accountId], limit: 30 }).catch(() => [])).filter((x) => x.id !== m.id);
+      if (thread.length) {
+        const fulls = (await Promise.all(thread.slice(-6).map((x) => api.message(x.id).catch(() => null)))).filter((x): x is NonNullable<typeof x> => !!x);
+        text += `\n\nMensagens anteriores da mesma conversa (da mais antiga para a mais recente):\n${fulls.map((x) => `--- ${fmt(x.date)} · ${x.from.name || x.from.email}${me(x.from.email)}\n${clip((x.text || x.snippet || '').replace(/\n{3,}/g, '\n\n'), 3000)}`).join('\n')}`;
+      }
+    }
   }
   {
-    const list = await api.query({ ...mailScope(), limit: 20 }).catch(() => []);
-    if (list.length) text += `\n\nE-mails mais recentes da lista:\n${list.map((m) => `- ${fmt(m.date)} · ${m.from.name || m.from.email}: ${m.subject}${m.seen ? '' : ' (não lido)'}`).join('\n')}`;
+    const list = await api.query({ ...mailScope(), limit: 50 }).catch(() => []);
+    if (list.length) text += `\n\nE-mails mais recentes da lista (${list.filter((m) => !m.seen).length} não lidos):\n${list.map((m) => `- ${fmt(m.date)} · ${m.from.name || m.from.email} <${m.from.email}>: ${m.subject}${m.seen ? '' : ' (não lido)'}${m.flagged ? ' ★' : ''}${m.hasAttachments ? ' 📎' : ''} — ${clip((m.snippet || '').replace(/\s+/g, ' '), 160)}`).join('\n')}`;
   }
   return { labelKey: 'as.ctx.mail', text, suggestions: s.selectedId ? ['as.q1', 'as.q2', 'as.qMailTask', 'as.qMailEvent'] : ['as.qMailUnread', 'as.q3', 'as.qMailPriority', 'as.q4'] };
 }

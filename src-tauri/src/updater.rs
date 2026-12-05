@@ -163,8 +163,12 @@ pub async fn update_install<Rt: Runtime>(app: AppHandle<Rt>, url: String, name: 
         }
     }
     std::fs::write(&file, &buf).map_err(|e| e.to_string())?;
-    let _ = app.emit("update-progress", serde_json::json!({ "done": buf.len(), "total": buf.len(), "stage": "installing" }));
     let kind = update_install_kind();
+    // Android: o APK fica pronto; a interface pede ao sistema para instalar (botão "Instalar atualização").
+    if kind == "android" {
+        return Ok(format!("android-ready:{}", file.to_string_lossy()));
+    }
+    let _ = app.emit("update-progress", serde_json::json!({ "done": buf.len(), "total": buf.len(), "stage": "installing" }));
     tauri::async_runtime::spawn_blocking(move || install(&kind, &file)).await.map_err(|e| e.to_string())?
 }
 

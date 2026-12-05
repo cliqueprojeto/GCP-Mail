@@ -128,3 +128,18 @@ body.is-reordering, body.is-reordering * { cursor: grabbing !important; user-sel
 .acc-order-item { flex-wrap: wrap; }
 .acc-err-row { flex: 1 1 100%; min-width: 0; }
 .acc-err-row .sync-err { margin-top: 2px; }
+
+/* Leitor no celular: mais largura para o e-mail (sem margens dentro de margens) e respostas numa linha só */
+@media (max-width: 640px) {
+  :root .reader-scroll { padding-left: 8px; padding-right: 8px; }
+  :root .thread-item-body { padding: 0 6px 8px; }
+  :root .msg-body { border: 0; border-radius: 10px; }
+  :root .reply-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  :root .reply-actions > .btn { justify-content: center; padding-left: 6px; padding-right: 6px; min-width: 0; font-size: 13px; gap: 5px; }
+  :root .reply-actions > .btn > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :root .thread-item-actions { margin-left: auto; }
+}
+
+.reply-actions .lbl-long, .reply-actions .lbl-short { font-weight: inherit; }
+.reply-actions .lbl-short { display: none; }
+@media (max-width: 640px) { :root .reply-actions .lbl-long { display: none; } :root .reply-actions .lbl-short { display: inline; } }

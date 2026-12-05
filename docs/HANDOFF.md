@@ -1,7 +1,7 @@
 # GCP-Mail — Handoff para continuar o desenvolvimento
 
 Documento para outro agente/desenvolvedor assumir o projeto. Não contém senhas, chaves nem segredos: só onde ficam.
-Atualizado na versão **1.2.2**.
+Atualizado na versão **1.2.8**.
 
 ## 1. Regras do dono do projeto (obrigatórias)
 
@@ -15,7 +15,7 @@ Atualizado na versão **1.2.2**.
 ## 2. Repositório e versões
 
 - GitHub: `cliqueprojeto/GCP-Mail` (branch principal `main`).
-- Versão atual: 1.2.2. A versão fica em 5 lugares: `package.json`, `package-lock.json` (via `npm install --package-lock-only`), `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` (entrada `gcp-mail`), `src-tauri/tauri.conf.json`, `packaging/arch/PKGBUILD` (`pkgver`).
+- Versão atual: 1.2.8. A versão fica em 5 lugares: `package.json`, `package-lock.json` (via `npm install --package-lock-only`), `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` (entrada `gcp-mail`), `src-tauri/tauri.conf.json`, `packaging/arch/PKGBUILD` (`pkgver`).
 
 ## 3. Arquitetura
 
@@ -31,6 +31,10 @@ Atualizado na versão **1.2.2**.
   - Mail marketing / rastreamento: `tracking/src/core.js` (rotas), `store-firestore.js`, `server.js`; URL em `src/lib/tracking.ts` (`COMMUNITY_TRACKING_URL`).
   - Exportar/imprimir e-mails: `src/lib/exportMail.ts` (PDF com jsPDF + html2canvas-pro, DOCX com @turbodocx/html-to-docx).
   - Assistente de IA por tela: `src/lib/assistantContext.ts`, `src/shell/AssistantPanel.tsx`.
+  - Corpo do e-mail: `src/views/mail/MessageBody.tsx` (iframe isolado; e-mails largos reduzidos com `zoom` para caber, opção "Tamanho real").
+  - Salvar arquivos escolhidos no diálogo do sistema: `src/lib/saveAs.ts` (no Android o diálogo devolve `content://`, gravado pelo plugin fs).
+  - Atualização no Android: `src-tauri/src/updater.rs` baixa o APK (devolve `android-ready:<caminho>`), e a interface chama a ponte nativa `window.GcpAndroid.installApk` criada em `packaging/android/prepare.sh` (FileProvider `${applicationId}.gcpupdates` + permissão `REQUEST_INSTALL_PACKAGES`).
+  - WebApps no Linux: `src-tauri/src/webpanel.rs` (limite de memória do WebKit, cache de documento); descarregar parados em `src/views/webapps/store.ts`.
   - Contas (ordem, detalhes, erros traduzidos): `src/shell/AccountInfo.tsx`, `src/views/settings/sections/Accounts.tsx`.
 
 ## 4. Google Cloud (`gcp-mail-app`)

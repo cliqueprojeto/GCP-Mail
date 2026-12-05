@@ -238,8 +238,16 @@ setTimeout(function(){{var e3=at();fire(e3,'dragover');fire(e3,'drop');}},160);}
                 cm.set_persistent_storage(&data.join("cookies.sqlite").to_string_lossy(), webkit2gtk::CookiePersistentStorage::Sqlite);
                 cm.set_accept_policy(webkit2gtk::CookieAcceptPolicy::NoThirdParty);
             }
-            let ctx = webkit2gtk::WebContext::with_website_data_manager(&mgr);
-            ctx.set_cache_model(webkit2gtk::CacheModel::WebBrowser);
+            // Sites pesados (WhatsApp Web, Teams…) não podem tomar toda a RAM: o processo dos WebApps tem um teto
+            // de memória; acima de 1/3 dele o WebKit já libera caches e, perto do teto, faz a limpeza agressiva.
+            let mut pressure = webkit2gtk::MemoryPressureSettings::new();
+            pressure.set_memory_limit(768);
+            pressure.set_conservative_threshold(0.33);
+            pressure.set_strict_threshold(0.6);
+            pressure.set_poll_interval(15.0);
+            let ctx = webkit2gtk::WebContext::builder().website_data_manager(&mgr).memory_pressure_settings(&pressure).build();
+            // cache de documento (não de navegador completo): menos memória presa em páginas já visitadas
+            ctx.set_cache_model(webkit2gtk::CacheModel::DocumentBrowser);
             *c.borrow_mut() = Some(ctx.clone());
             ctx
         })

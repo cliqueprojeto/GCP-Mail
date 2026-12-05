@@ -1,5 +1,27 @@
 # Notas de versão do GCP-Mail
 
+## 1.2.8 — E-mails que cabem na tela, Assistente mais inteligente e app mais leve
+
+### Leitura de e-mails
+- **E-mails largos ajustados à tela:** newsletters e e-mails com largura fixa (como os da OpenAI, bancos e lojas) não ficam mais cortados no celular. O app reduz o e-mail para caber, como no Gmail, e mostra **Tamanho real** para ver sem redução, deslizando para os lados.
+- **Celular:** mais espaço para o texto do e-mail (sem molduras dentro de molduras) e **Responder, Todos e Encaminhar** numa linha só.
+
+### Assistente GCP
+- **Corrigido:** no celular, cada resposta do Assistente cobria a janela inteira e escondia o campo de texto. A janela foi reorganizada: atalhos compactos (**Contexto da tela**, **Arquivos**, **Importantes hoje**), campo que cresce ao digitar e botão **Copiar** nas respostas.
+- **Mais inteligente:** lê a **conversa inteira** do e-mail aberto (não só a última mensagem), mais e-mails da lista com trechos e o histórico maior do chat. Prioriza o que exige ação, resume decisões e pendências com prazos e escreve no seu tom, com foco em projetos culturais (editais, leis de incentivo, patrocínio e prestação de contas).
+- **Corrigido (Claude):** os modelos atuais da Anthropic (Opus 5.5, Sonnet 5.5, Haiku 5.5) recusavam a chamada do app. Agora funcionam, com respostas mais longas e recuperação automática quando um modelo recusa um pedido. O Claude Opus 5.5 aparece primeiro na lista de modelos.
+
+### Desempenho
+- **WebApps mais leves:** sites como o WhatsApp Web rodam com limite de memória e cache menor, e WebApps parados em segundo plano são descarregados após 20 minutos (ajustável em WebApps; as sessões continuam logadas).
+- **Digitação mais fluida** no editor e janelas sem o efeito de desfoque, que pesava no WebKit do Linux.
+
+### Linux
+- **Texto mais nítido e encorpado** na interface, com a fonte Inter em tamanho óptico automático.
+
+### Android
+- **Atualização dentro do app:** a nova versão é baixada no próprio app, com **barra de progresso** e conferência do arquivo. Depois, **Instalar atualização** abre o instalador do Android (atualiza por cima, sem perder nada) e **Abrir** reinicia o GCP-Mail já atualizado. Na primeira vez, o Android pede para permitir que o GCP-Mail instale apps.
+- **Corrigido:** salvar um anexo, baixar anexos em ZIP ou exportar a agenda dava erro de caminho. Agora o arquivo é gravado em **qualquer pasta** escolhida no gerenciador de arquivos do celular.
+
 ## 1.2.7 — Anexos em ZIP, detalhes dos contatos e Assistente contextual
 
 - **Anexos em ZIP:** na caixa de e-mails ou em **Anexos**, selecione uma ou mais mensagens e baixe os arquivos juntos. No leitor, baixe os anexos da mensagem aberta. Arquivos com o mesmo nome são numerados.

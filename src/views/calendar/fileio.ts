@@ -27,10 +27,14 @@ export async function saveTextFile(name: string, text: string, mime: string): Pr
   if (isTauri) {
     try {
       const { save } = await import('@tauri-apps/plugin-dialog');
-      const path = await save({ defaultPath: name });
+      const { filtersFor, needsPluginWrite, writePickedFile } = await import('../../lib/saveAs');
+      const path = await save({ defaultPath: name, filters: filtersFor(name) });
       if (!path) return 'cancelled';
-      const { invoke } = await import('@tauri-apps/api/core');
-      await invoke('file_write_text', { path, contents: text });
+      if (needsPluginWrite(path)) await writePickedFile(path, text);
+      else {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('file_write_text', { path, contents: text });
+      }
       return 'saved';
     } catch {
       try { await navigator.clipboard.writeText(text); return 'clipboard'; } catch { /* segue para download */ }

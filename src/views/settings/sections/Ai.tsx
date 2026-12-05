@@ -8,7 +8,7 @@ import { Badge, Button, Card, Empty, IconButton, Input, Modal, Select } from '..
 import { shortDateTime } from '../../../lib/format';
 
 export const AI_PRESETS: Record<AiProvider, { name: string; baseUrl: string; models: string[]; keyUrl?: string }> = {
-  anthropic: { name: 'Anthropic Claude', baseUrl: 'https://api.anthropic.com', models: ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5-5'], keyUrl: 'https://console.anthropic.com/settings/keys' },
+  anthropic: { name: 'Anthropic Claude', baseUrl: 'https://api.anthropic.com', models: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'], keyUrl: 'https://console.anthropic.com/settings/keys' },
   openai: { name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', models: ['gpt-4.1-mini', 'gpt-4.1', 'gpt-4o-mini'], keyUrl: 'https://platform.openai.com/api-keys' },
   gemini: { name: 'Google Gemini', baseUrl: 'https://generativelanguage.googleapis.com', models: ['gemini-2.5-flash', 'gemini-2.5-pro'], keyUrl: 'https://aistudio.google.com/apikey' },
   openrouter: { name: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', models: ['openrouter/auto'], keyUrl: 'https://openrouter.ai/keys' },

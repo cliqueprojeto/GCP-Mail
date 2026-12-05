@@ -123,6 +123,13 @@ export default function WebAppsView() {
             <Segmented size="sm" value={cfg.openMode ?? 'panel'} onChange={(v) => void save({ openMode: v })} options={[{ value: 'panel', label: t('wa.mode.panel') }, { value: 'window', label: t('wa.mode.window') }]} />
           </div>
         )}
+        {cfg.showDock && (
+          <div className="row" title={t('wa.idleHint')}>
+            <span className="field-label">{t('wa.idle')}</span>
+            <Segmented size="sm" value={String(cfg.idleUnloadMin ?? 20)} onChange={(v) => void save({ idleUnloadMin: Number(v) })}
+              options={[{ value: '10', label: '10 min' }, { value: '20', label: '20 min' }, { value: '60', label: '1 h' }, { value: '0', label: t('wa.idleNever') }]} />
+          </div>
+        )}
       </div>
 
       <section className="wa-section">

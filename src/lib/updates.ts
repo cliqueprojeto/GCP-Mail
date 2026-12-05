@@ -100,7 +100,14 @@ export function assetForKind(info: ReleaseInfo, kind: InstallKind) {
 }
 
 /** Pode atualizar sem sair do app (baixa, confere e instala)? */
-export const canSelfUpdate = (kind: InstallKind) => ['pacman', 'deb', 'rpm', 'appimage', 'windows'].includes(kind);
+export const canSelfUpdate = (kind: InstallKind) => ['pacman', 'deb', 'rpm', 'appimage', 'windows', 'android'].includes(kind);
+
+/** Android: entrega o APK baixado ao instalador do sistema. "permission": o usuário precisa liberar a instalação. */
+export function androidInstall(path: string): 'ok' | 'permission' | string {
+  const bridge = (window as unknown as { GcpAndroid?: { installApk: (p: string) => string } }).GcpAndroid;
+  if (!bridge) return 'unavailable';
+  return bridge.installApk(path);
+}
 
 /** Baixa e instala; depois reinicia (Linux) ou deixa o instalador do Windows terminar. */
 export async function installUpdate(asset: ReleaseInfo['assets'][number], onProgress: (done: number, total: number, stage?: string) => void) {
@@ -108,7 +115,7 @@ export async function installUpdate(asset: ReleaseInfo['assets'][number], onProg
   const off = await listen<{ done: number; total: number; stage?: string }>('update-progress', (e) => onProgress(e.payload.done, e.payload.total, e.payload.stage));
   try {
     const next = await call<string>('update_install', { url: asset.url, name: asset.name, size: asset.size, sha256: asset.digest ?? null });
-    return next as 'restart' | 'exit';
+    return next as 'restart' | 'exit' | `android-ready:${string}`;
   } finally { off(); }
 }
 

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/mobile-schema.json",
   "identifier": "mobile",
-  "description": "Biometria e gravação de arquivos escolhidos pelo usuário (exportar PDF/Word) no Android/iOS",
+  "description": "Biometria e gravação de arquivos escolhidos pelo usuário (anexos, ZIP, agenda, PDF/Word) no Android/iOS",
   "platforms": [
     "android",
     "iOS"

@@ -9,8 +9,16 @@ body {
   color: var(--text);
   color-scheme: var(--color-scheme);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-optical-sizing: auto;
+  font-kerning: normal;
   overflow: hidden;
 }
+/* Linux: a Inter em tamanhos pequenos sai fina e "quebradiça" com a suavização padrão do WebKitGTK;
+   um peso levemente maior e o tamanho óptico automático deixam o texto mais encorpado e legível. */
+html.os-linux body { font-weight: 430; letter-spacing: 0.002em; }
+html.os-linux input, html.os-linux textarea, html.os-linux select, html.os-linux button { font-weight: inherit; }
 ::selection { background: var(--accent); color: var(--accent-fg); }
 a { color: var(--accent-text); }
 button { font: inherit; color: inherit; }
@@ -117,7 +125,7 @@ input[type='checkbox'] { accent-color: var(--accent); width: 16px; height: 16px;
 .card-title { margin: 0; font-size: 16px; font-weight: 700; }
 .card-subtitle { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
 .card-actions { display: flex; gap: 8px; }
-.modal-backdrop { position: fixed; inset: 0; background: var(--overlay); display: grid; place-items: center; z-index: 100; padding: 16px; animation: fade-in .15s; backdrop-filter: blur(2px); }
+.modal-backdrop { position: fixed; inset: 0; background: var(--overlay); display: grid; place-items: center; z-index: 100; padding: 16px; animation: fade-in .15s; }
 .modal { width: 100%; max-height: calc(100vh - 32px); display: flex; flex-direction: column; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px); box-shadow: var(--shadow); animation: pop-in .18s ease-out; }
 .modal-head { display: flex; align-items: flex-start; gap: 12px; padding: 18px 18px 0 20px; }
 .modal-icon { width: 40px; height: 40px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent-soft-text); display: grid; place-items: center; flex: none; }

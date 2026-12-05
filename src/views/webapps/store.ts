@@ -14,6 +14,8 @@ export interface WebAppsConfig {
   panelWidths?: Record<string, number>;
   /** WebApps que abrem em tela cheia (ocupam toda a área ao lado da barra) */
   panelFull?: string[];
+  /** minutos sem uso até descarregar um WebApp aberto em segundo plano (0 = nunca) */
+  idleUnloadMin?: number;
 }
 
 const defaults: WebAppsConfig = { id: 'config', enabled: DEFAULT_ENABLED, pinned: DEFAULT_PINNED, custom: [], showDock: true, dockSide: 'right', openMode: 'panel', panelWidths: {} };
@@ -135,6 +137,28 @@ export function closeWebApp(id: string) {
   void panelAction(id, 'close');
   useWebApps.getState().unload(id);
 }
+
+// ---- descarregar WebApps parados (sites como o WhatsApp Web seguram muita memória em segundo plano)
+const hiddenSince = new Map<string, number>();
+let idleTimer: ReturnType<typeof setInterval> | undefined;
+useWebApps.subscribe((s, prev) => {
+  if (s.panel === prev.panel && s.running === prev.running) return;
+  const now = Date.now();
+  for (const id of s.running) {
+    if (id === s.panel) hiddenSince.delete(id);
+    else if (!hiddenSince.has(id)) hiddenSince.set(id, now);
+  }
+  for (const id of [...hiddenSince.keys()]) if (!s.running.includes(id)) hiddenSince.delete(id);
+  if (!idleTimer && s.running.length) {
+    idleTimer = setInterval(() => {
+      const st = useWebApps.getState();
+      const min = st.cfg.idleUnloadMin ?? 20;
+      if (!st.running.length) { clearInterval(idleTimer); idleTimer = undefined; return; }
+      if (min <= 0) return;
+      for (const [id, since] of hiddenSince) if (id !== st.panel && Date.now() - since > min * 60_000) closeWebApp(id);
+    }, 60_000);
+  }
+});
 
 export function closeAllWebApps() {
   for (const id of [...useWebApps.getState().running]) closeWebApp(id);

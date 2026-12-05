@@ -182,7 +182,7 @@
 .nm-search:focus { outline: none; }
 
 /* Prévia rápida */
-.ql-backdrop { position: fixed; inset: 0; z-index: 250; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 24px; background: var(--overlay); backdrop-filter: blur(6px); animation: ql-fade .16s ease-out; }
+.ql-backdrop { position: fixed; inset: 0; z-index: 250; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 24px; background: var(--overlay); animation: ql-fade .16s ease-out; }
 .ql { width: min(900px, 100%); height: min(86vh, 900px); display: flex; flex-direction: column; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 30px 80px rgba(0,0,0,.45); overflow: hidden; animation: ql-zoom .22s cubic-bezier(.2,.9,.3,1.2); }
 .ql-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
 .ql-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; }

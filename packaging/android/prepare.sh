@@ -30,14 +30,51 @@ pkg=$(grep -m1 '^package ' "$main")
 cat > "$main" <<KOTLIN
 $pkg
 
+import android.app.Activity
+import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 
+// Ponte da interface com o Android para instalar a atualização baixada pelo próprio app.
+// Só aceita arquivos .apk da pasta de cache do GCP-Mail.
+class GcpAndroidBridge(private val act: Activity) {
+  @JavascriptInterface
+  fun installApk(path: String): String {
+    return try {
+      val f = java.io.File(path).canonicalFile
+      val roots = listOfNotNull(act.cacheDir, act.externalCacheDir).map { it.canonicalPath }
+      if (!f.exists() || !f.name.endsWith(".apk") || roots.none { f.path.startsWith(it + java.io.File.separator) }) return "invalid"
+      // Android 8+: o usuário precisa permitir "instalar apps desconhecidos" para o GCP-Mail uma única vez
+      if (android.os.Build.VERSION.SDK_INT >= 26 && !act.packageManager.canRequestPackageInstalls()) {
+        act.runOnUiThread { act.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + act.packageName))) }
+        return "permission"
+      }
+      val uri = FileProvider.getUriForFile(act, act.packageName + ".gcpupdates", f)
+      val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+      act.runOnUiThread { act.startActivity(intent) }
+      "ok"
+    } catch (e: Exception) {
+      "error: " + (e.message ?: e.toString())
+    }
+  }
+}
+
 class MainActivity : TauriActivity() {
+  override fun onWebViewCreate(webView: WebView) {
+    super.onWebViewCreate(webView)
+    webView.addJavascriptInterface(GcpAndroidBridge(this), "GcpAndroid")
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     // O conteúdo fica entre a barra de status/entalhe e a barra de navegação; o teclado empurra a tela.
@@ -68,4 +105,22 @@ class MainActivity : TauriActivity() {
   }
 }
 KOTLIN
+# 3. Atualização dentro do app: permissão para pedir a instalação e FileProvider para entregar o APK baixado
+manifest="$gen/app/src/main/AndroidManifest.xml"
+mkdir -p "$res/xml"
+cat > "$res/xml/gcp_update_paths.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+  <cache-path name="gcp_cache" path="." />
+  <external-cache-path name="gcp_ext_cache" path="." />
+</paths>
+XML
+if ! grep -q "REQUEST_INSTALL_PACKAGES" "$manifest"; then
+  sed -i 's#<application#<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <application#' "$manifest"
+fi
+if ! grep -q "gcpupdates" "$manifest"; then
+  sed -i 's#</application>#    <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.gcpupdates" android:exported="false" android:grantUriPermissions="true">\n            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/gcp_update_paths" />\n        </provider>\n    </application>#' "$manifest"
+fi
+grep -q "REQUEST_INSTALL_PACKAGES" "$manifest" && grep -q "gcpupdates" "$manifest" || { echo "Falha ao ajustar o AndroidManifest"; exit 1; }
+
 echo "Android preparado: ícones do GCP-Mail e margens das barras do sistema ($main)"

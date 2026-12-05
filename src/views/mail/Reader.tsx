@@ -67,9 +67,12 @@ function AttachmentList({ msg }: { msg: MessageFull }) {
     try {
       if (isTauri) {
         const { save: dlg } = await import('@tauri-apps/plugin-dialog');
-        const path = await dlg({ defaultPath: filename });
+        const { filtersFor, needsPluginWrite, base64ToBytes, writePickedFile } = await import('../../lib/saveAs');
+        const path = await dlg({ defaultPath: filename, filters: filtersFor(filename) });
         if (!path) return;
-        await api.saveAttachment(msg.id, index, path);
+        // Android: grava onde a pessoa escolheu (qualquer pasta), pelo plugin de arquivos
+        if (needsPluginWrite(path)) await writePickedFile(path, base64ToBytes(await api.attachmentData(msg.id, index)));
+        else await api.saveAttachment(msg.id, index, path);
         toast(t('mail.saved'), 'success');
       } else {
         const b64 = await api.attachmentData(msg.id, index);
@@ -388,7 +391,7 @@ export function Reader({ onBack }: { onBack: () => void }) {
         </div>
         <div className="reply-actions">
           <Button className="btn-reply" icon={<Reply size={16} />} onClick={() => void openReply('reply')}>{t('mail.reply')}</Button>
-          <Button className="btn-replyall" icon={<ReplyAll size={16} />} onClick={() => void openReply('replyAll')}>{t('mail.replyAll')}</Button>
+          <Button className="btn-replyall" icon={<ReplyAll size={16} />} onClick={() => void openReply('replyAll')} title={t('mail.replyAll')}><b className="lbl-long">{t('mail.replyAll')}</b><b className="lbl-short">{t('mail.replyAllShort')}</b></Button>
           <Button className="btn-forward" icon={<Forward size={16} />} onClick={() => void openReply('forward')}>{t('mail.forward')}</Button>
         </div>
         <div id="reader-compose-slot" />

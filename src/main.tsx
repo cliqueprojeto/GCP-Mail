@@ -7,4 +7,7 @@ import './styles/app.css';
 import './styles/shell.css';
 import './styles/mobile.css';
 
+// Linux (desktop): marca o sistema para ajustes de tipografia (a suavização do WebKitGTK deixa o texto fino)
+if (/linux/i.test(navigator.userAgent) && !/android/i.test(navigator.userAgent)) document.documentElement.classList.add('os-linux');
+
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

@@ -857,6 +857,8 @@ function ComposerInner({ init }: { init: ComposerInit }) {
 
   // ---------- teclado
   const onKeyDown = (e: React.KeyboardEvent) => {
+    // a maioria das teclas é texto: sai antes de consultar o documento (digitação mais leve)
+    if (!(e.ctrlKey || e.metaKey) && e.key !== 'Escape') return;
     if (document.querySelector('.modal-backdrop')) return;
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); void send(); }
     else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'i') { e.preventDefault(); aiOnSelection('rewrite'); }

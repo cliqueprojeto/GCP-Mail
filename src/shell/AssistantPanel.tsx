@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bot, Eraser, Mail, Send, BrainCircuit, X, Wand2, PenLine, Reply, ListChecks } from 'lucide-react';
+import { Bot, Check, Copy, Eraser, Mail, Send, BrainCircuit, X, Wand2, PenLine, Reply, ListChecks } from 'lucide-react';
 import { defineBundle } from '../i18n/define';
 import { registerBundle, useT } from '../i18n';
 import { useApp, type View } from '../store/app';
@@ -75,6 +75,15 @@ registerBundle(defineBundle({
   'as.qHelpScreen': ['Como usar esta tela?', 'How do I use this screen?', '¿Cómo uso esta pantalla?'],
 }));
 
+/** Papel do assistente: o que faz bem e como raciocinar sobre os dados da tela. */
+const ASSISTANT_ROLE = `Você é o Assistente GCP, assistente pessoal de produtividade dentro do GCP-Mail, o cliente de e-mail da Gestão Cultural Pro. Os usuários costumam ser produtores, gestores e equipes de projetos culturais (editais, leis de incentivo como Rouanet, ProAC e ICMS, patrocínio, prestação de contas, fornecedores, artistas e parceiros), mas atenda bem qualquer assunto de e-mail, agenda, tarefas e contatos.
+Como trabalhar:
+- Baseie-se nos dados da tela enviados (e-mails, conversa inteira, tarefas, agenda, contatos, arquivos). Ao falar de um e-mail, cite remetente, assunto e data. Se algo não estiver nos dados, diga que não encontrou em vez de supor.
+- Para priorizar, considere prazos e datas citados, pedidos diretos ao usuário, perguntas sem resposta, valores e documentos, remetentes institucionais (patrocinadores, órgãos públicos, editais) e mensagens não lidas. Separe o que exige ação hoje do que pode esperar.
+- Para resumir uma conversa: contexto em uma frase, decisões, pendências com responsável e prazo, e a próxima ação sugerida.
+- Para escrever e-mails: use o tom do usuário visto nas mensagens dele, seja cordial e objetivo, mantenha nomes, valores e datas exatos e não invente compromissos. Entregue o texto pronto para usar.
+- Comece pela resposta e depois os detalhes. Sugira um próximo passo útil quando fizer sentido.`;
+
 const ACTION_DOC = `Você pode executar ações no aplicativo GCP-Mail. Para isso, inclua no fim da resposta um bloco:
 \`\`\`action
 {"type": "...", ...}
@@ -99,6 +108,10 @@ export default function AssistantPanel() {
   const [daily, setDaily] = useState<MessageSummary[] | null>(null);
   const pending = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const copyText = async (md: string) => {
+    try { await navigator.clipboard.writeText(md.replace(/<[^>]+>/g, '')); s.toast(t('ax.copied'), 'success'); } catch { s.toast(t('common.error', { e: '' }), 'error'); }
+  };
   const meta = assistantContextMeta(s.view, !!s.selectedId);
   useEffect(() => { try { sessionStorage.setItem('gcp-assistant', JSON.stringify(msgs.slice(-40))); } catch { /* ignora */ } scroller.current?.scrollTo({ top: 1e9, behavior: 'smooth' }); }, [msgs]);
 
@@ -190,15 +203,16 @@ export default function AssistantPanel() {
     pending.current = true;
     const next: Msg[] = [...msgs, { role: 'user', content: prompt.trim(), files: files.map((f) => f.name) }];
     setMsgs(next); setText(''); setBusy(true); setProposal(null);
+    if (inputRef.current) inputRef.current.style.height = 'auto';
     try {
       const profile = await defaultProfile();
       if (!profile) throw new Error(t('ai.noProfile'));
-      const context = useCtx ? (await buildAssistantContext(s.view)).text.slice(0, 14000) : '';
+      const context = useCtx ? (await buildAssistantContext(s.view)).text.slice(0, 60000) : '';
       const destinations = /regr|automa|filter|rule|regla|filtro|direcion|rote|pasta|folder/i.test(prompt) ? JSON.stringify(await ruleDestinations()).slice(0, 12000) : '';
       const lang = { pt: 'português do Brasil', en: 'English', es: 'español' }[s.lang];
       const chat: ChatMessage[] = [
-        { role: 'system', content: `Você é o assistente do GCP-Mail. Responda em ${lang}. ${ASSISTANT_FORMAT} Agora: ${new Date().toString()}.\n${ACTION_DOC}` },
-        ...msgs.slice(-11).map((m) => ({ role: m.role, content: m.content })),
+        { role: 'system', content: `${ASSISTANT_ROLE}\nResponda em ${lang}. ${ASSISTANT_FORMAT}\n${ACTION_DOC}\nAgora: ${new Date().toString()}.` },
+        ...msgs.slice(-20).map((m) => ({ role: m.role, content: m.content })),
         { role: 'user', content: `Pedido: ${prompt.trim()}\nDados da tela: ${JSON.stringify(context)}\nArquivos disponíveis: ${contextFilesText(files)}\nDestinos válidos para regras: ${destinations}` },
       ];
       const result = splitAssistantReply(await api.aiChat(profile, chat));
@@ -215,7 +229,7 @@ export default function AssistantPanel() {
   };
 
   return (
-    <aside className="assistant">
+    <aside className="assistant-panel">
       <header className="as-head">
         <span className="as-icon"><Bot size={18} /></span>
         <strong className="grow">{t('as.title')}</strong>
@@ -246,6 +260,7 @@ export default function AssistantPanel() {
                 {m.content && <div className="ax-response" dangerouslySetInnerHTML={{ __html: assistantHtml(m.content) }} />}
                 {m.content && <div className="ax-actions">
                   <Button size="sm" icon={<PenLine size={14} />} onClick={() => void useResult(m.content)}>{t('ax.insert')}</Button>
+                  <Button size="sm" variant="ghost" icon={<Copy size={14} />} onClick={() => void copyText(m.content)}>{t('ax.copy')}</Button>
                   {m.sourceId && <Button size="sm" icon={<Reply size={14} />} onClick={() => void useResult(m.content, m.sourceId)}>{t('ax.reply')}</Button>}
                 </div>}
                 {proposal?.index === i && <section className="ax-review">
@@ -264,13 +279,18 @@ export default function AssistantPanel() {
         catch (e) { s.toast(String(e), 'error'); }
       }} /></Suspense>}
       <form className="as-input" onSubmit={(e) => { e.preventDefault(); void send(text); }}>
-        <label className="as-ctx"><input type="checkbox" checked={useCtx} onChange={(e) => setUseCtx(e.target.checked)} /> <Mail size={13} /> {t(meta.labelKey)}</label>
-        <div className="ax-actions">
+        {/* uma linha de atalhos compactos: contexto da tela (liga/desliga), arquivos e importantes de hoje */}
+        <div className="as-tools">
+          <button type="button" className={`as-chip ${useCtx ? 'is-on' : ''}`} aria-pressed={useCtx} title={t(meta.labelKey)} onClick={() => setUseCtx(!useCtx)}>
+            {useCtx ? <Check size={13} /> : <Mail size={13} />}<span className="ellipsis">{t('ax.ctxShort')}</span>
+          </button>
           <AssistantFiles files={files} onChange={setFiles} onLoading={setReading} disabled={busy || reading} />
-          <Button size="sm" type="button" variant="ghost" icon={<ListChecks size={15} />} onClick={() => void showToday()}>{t('ax.day')}</Button>
+          <button type="button" className="as-chip" title={t('ax.day')} onClick={() => void showToday()}><ListChecks size={13} /><span className="ellipsis">{t('ax.dayShort')}</span></button>
         </div>
         <div className="as-row">
-          <textarea className="input" rows={2} placeholder={t('as.placeholder')} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(text); } }} />
+          <textarea ref={inputRef} className="input" rows={2} placeholder={t('as.placeholder')} value={text}
+            onChange={(e) => { setText(e.target.value); const el = e.currentTarget; el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 160)}px`; }}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(text); } }} />
           <Button variant="primary" type="submit" icon={<Send size={16} />} disabled={!text.trim() || busy || reading} aria-label="Enviar" />
         </div>
       </form>

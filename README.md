@@ -38,6 +38,7 @@ As mensagens ficam **no seu computador** (SQLite embutido), as senhas no **chave
 
 | Versão | Destaques |
 |---|---|
+| **1.2.8** | **E-mails largos ajustados à tela**, Assistente mais inteligente (conversa inteira) e com janela corrigida no celular, Claude 5.5 funcionando, WebApps com limite de memória, texto mais nítido no Linux; Android: atualização dentro do app com progresso e anexos salvos em qualquer pasta |
 | **1.2.7** | ZIP de anexos, endereços com acesso aos contatos e Assistente com arquivos, HTML, agendamento e regras de e-mail |
 | **1.2.6** | WebApps sob demanda, encerramento do contexto dos painéis no Linux e menos atualizações redundantes na sincronização |
 | **1.2.5** | Modelos pelo comando /, backups restauráveis com credenciais e cópias no Drive, conversas sem cópias repetidas e arquivamento ao responder adiados |

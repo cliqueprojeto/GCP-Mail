@@ -1,4 +1,4 @@
-.assistant { width: 360px; flex: none; display: flex; flex-direction: column; border-left: 1px solid var(--border); background: var(--sidebar); min-height: 0; }
+.assistant-panel { width: clamp(340px, 27vw, 440px); flex: none; display: flex; flex-direction: column; border-left: 1px solid var(--border); background: var(--sidebar); min-height: 0; }
 .as-head { display: flex; align-items: center; gap: 10px; height: 60px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--border); }
 .as-icon { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--accent); color: var(--accent-fg); }
 .as-scroll { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
@@ -10,7 +10,7 @@
 .as-suggestion svg { color: var(--accent-text); flex: none; }
 .as-msg { max-width: 92%; padding: 10px 12px; border-radius: 14px; font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; }
 .as-msg.user { align-self: flex-end; background: var(--accent); color: var(--accent-fg); border-bottom-right-radius: 4px; }
-.as-msg.assistant { align-self: flex-start; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-bottom-left-radius: 4px; white-space: normal; }
+.as-msg.assistant { align-self: stretch; max-width: 100%; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-bottom-left-radius: 4px; white-space: normal; }
 .as-msg.assistant .markdown p:first-child { margin-top: 0; }
 .as-msg.assistant .markdown p:last-child { margin-bottom: 0; }
 .as-input { border-top: 1px solid var(--border); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
@@ -18,7 +18,24 @@
 .as-row { display: flex; gap: 8px; align-items: flex-end; }
 .as-row textarea { height: auto; min-height: 44px; max-height: 140px; padding: 10px 12px; resize: none; }
 .as-row .btn { width: 44px; height: 44px; padding: 0; }
-@media (max-width: 900px) { .assistant { position: fixed; inset: 0; width: auto; z-index: 70; } }
+@media (max-width: 900px) {
+  .assistant-panel { position: fixed; inset: 0; width: auto; z-index: 70; height: 100dvh; }
+  .as-input { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .as-scroll { padding: 12px; }
+  .as-hello p { font-size: 14px; }
+}
+/* atalhos compactos do rodapé */
+.as-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
+.as-tools .ax-files { display: contents; }
+.as-tools .ax-file-list, .as-tools .field-error { flex: 1 1 100%; order: 5; }
+.as-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; min-width: 0; }
+.as-chip:hover:not(:disabled) { color: var(--accent-text); border-color: var(--accent); }
+.as-chip:disabled { opacity: .5; cursor: default; }
+.as-chip.is-on { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent-text); }
+.as-chip svg { flex: none; }
+.as-chip > span { min-width: 0; }
+.as-chip-n { background: var(--accent); color: var(--accent-fg); border-radius: 999px; padding: 0 6px; font-size: 11px; line-height: 16px; }
+.as-row textarea { overflow-y: auto; }
 
 .ax-files { display: grid; justify-items: start; gap: 5px; }
 .ax-file-list { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; width: 100%; }

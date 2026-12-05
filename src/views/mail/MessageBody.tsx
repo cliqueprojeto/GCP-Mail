@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import DOMPurify from 'dompurify';
-import { ImageOff } from 'lucide-react';
+import { ImageOff, Maximize2, Minimize2 } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useApp } from '../../store/app';
 import { api } from '../../lib/api';
@@ -37,6 +37,10 @@ export function MessageBody({ html, text, fromEmail, accountId }: { html?: strin
   const [allow, setAllow] = useState(policy === 'always');
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(120);
+  // E-mails com largura fixa (newsletters de ~600px) são reduzidos para caber na tela, como no Gmail;
+  // "Tamanho real" mostra sem redução, com rolagem lateral.
+  const [scaled, setScaled] = useState<{ scale: number; width: number } | null>(null);
+  const [real, setReal] = useState(false);
 
   const { doc, blocked } = useMemo(() => {
     const raw = html && html.trim() ? html : textToHtml(text ?? '');
@@ -59,6 +63,7 @@ export function MessageBody({ html, text, fromEmail, accountId }: { html?: strin
     const base = `<base target="_blank"><meta name="color-scheme" content="light"><style>
       html{height:auto}html,body{overflow:hidden;margin:0;padding:0;background:#ffffff;color:#1d1b26;font:14.5px/1.6 Inter,'Segoe UI',system-ui,-apple-system,Roboto,sans-serif;word-wrap:break-word;overflow-wrap:anywhere}
       body{padding:20px 22px}
+      @media (max-width:520px){body{padding:14px 14px;font-size:15px}}
       img{max-width:100%;height:auto}
       table{max-width:100%}
       a{color:#4c2fd9}
@@ -74,8 +79,20 @@ export function MessageBody({ html, text, fromEmail, accountId }: { html?: strin
     const fit = () => {
       const d = el.contentDocument;
       if (!d?.body) return;
+      const root = d.documentElement;
+      // mede o conteúdo sem redução; a largura disponível é a do quadro (no modo tamanho real, a da área visível)
+      root.style.zoom = '1';
+      const avail = real ? (el.parentElement?.clientWidth ?? el.clientWidth) : el.clientWidth;
+      const natural = Math.max(root.scrollWidth, d.body.scrollWidth);
+      const scale = !real && natural > avail + 2 && avail > 0 ? Math.max(0.3, avail / natural) : 1;
+      const naturalH = Math.ceil(d.body.getBoundingClientRect().height);
+      if (scale < 1) root.style.zoom = String(scale);
+      setScaled((cur) => {
+        const next = natural > avail + 2 ? { scale, width: natural } : null;
+        return cur?.scale === next?.scale && cur?.width === next?.width ? cur : next;
+      });
       // altura do conteúdo (sem rolagem interna); variações de até 2px são ignoradas para não entrar em ciclo
-      const h = Math.max(60, Math.ceil(d.body.getBoundingClientRect().height) + 2);
+      const h = Math.max(60, Math.ceil(naturalH * scale) + 2);
       setHeight((cur) => (Math.abs(cur - h) <= 2 ? cur : h));
       d.querySelectorAll('a[href]').forEach((a) => {
         (a as HTMLAnchorElement).onclick = (e) => {
@@ -106,7 +123,7 @@ export function MessageBody({ html, text, fromEmail, accountId }: { html?: strin
     ro.observe(el);
     const timer = setTimeout(fit, 400);
     return () => { el.removeEventListener('load', fit); ro.disconnect(); clearTimeout(timer); };
-  }, [doc]);
+  }, [doc, real]);
 
   return (
     <div className="msg-body">
@@ -118,7 +135,18 @@ export function MessageBody({ html, text, fromEmail, accountId }: { html?: strin
           <Button size="sm" variant="ghost" onClick={() => { patch({ remoteImages: 'always' }); setAllow(true); }}>{t('mail.alwaysShow')}</Button>
         </div>
       )}
-      <iframe ref={frame} title={`mail-${fromEmail}`} className="msg-frame" sandbox="allow-same-origin allow-popups" scrolling="no" srcDoc={doc} style={{ height }} />
+      {scaled && (
+        <div className="msg-fit">
+          <span className="grow">{real ? t('mail.fit.real') : t('mail.fit.scaled', { n: Math.round(scaled.scale * 100) })}</span>
+          <button type="button" className="msg-fit-btn" onClick={() => setReal(!real)}>
+            {real ? <Minimize2 size={14} /> : <Maximize2 size={14} />}{real ? t('mail.fit.fit') : t('mail.fit.realBtn')}
+          </button>
+        </div>
+      )}
+      <div className={`msg-frame-wrap ${real && scaled ? 'is-real' : ''}`}>
+        <iframe ref={frame} title={`mail-${fromEmail}`} className="msg-frame" sandbox="allow-same-origin allow-popups" scrolling="no" srcDoc={doc}
+          style={{ height, ...(real && scaled ? { width: scaled.width, maxWidth: 'none' } : {}) }} />
+      </div>
     </div>
   );
 }

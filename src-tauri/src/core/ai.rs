@@ -28,6 +28,18 @@ fn err_text(status: u16, body: &str) -> String {
     format!("{hint}HTTP {status}: {}", msg.chars().take(400).collect::<String>())
 }
 
+/// Modelos Claude anteriores ao 4.7 ainda aceitam `temperature`.
+fn anthropic_accepts_temperature(model: &str) -> bool {
+    let m = model.to_ascii_lowercase();
+    m.starts_with("claude-3") || m.starts_with("claude-2") || ["claude-haiku-4-5", "claude-sonnet-4-5", "claude-sonnet-4-6", "claude-opus-4-5", "claude-opus-4-6", "claude-opus-4-1", "claude-opus-4-0", "claude-sonnet-4-0", "claude-opus-4-2", "claude-sonnet-4-2"].iter().any(|p| m.starts_with(p))
+}
+
+/// Modelos com recuperação automática de recusas pela API (fallbacks: "default").
+fn anthropic_supports_fallback(model: &str) -> bool {
+    let m = model.to_ascii_lowercase();
+    ["claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-fable-5-1", "claude-fable-5-2"].iter().any(|p| m == *p)
+}
+
 pub async fn chat(profile: &AiProfile, key: Option<String>, messages: &[ChatMessage]) -> Result<String, String> {
     let base = if profile.base_url.trim().is_empty() { default_base(&profile.provider).to_string() } else { profile.base_url.trim().trim_end_matches('/').to_string() };
     if base.is_empty() {
@@ -39,29 +51,40 @@ pub async fn chat(profile: &AiProfile, key: Option<String>, messages: &[ChatMess
         return Err("Chave de API não configurada para este perfil".into());
     }
     let temperature = profile.temperature.unwrap_or(0.4);
-    let http = client(120)?;
+    // respostas longas (resumos de conversas, textos) e modelos que pensam antes de responder
+    let http = client(300)?;
     match profile.provider.as_str() {
         "anthropic" => {
             let system: String = messages.iter().filter(|m| m.role == "system").map(|m| m.content.clone()).collect::<Vec<_>>().join("\n\n");
             let msgs: Vec<Value> = messages.iter().filter(|m| m.role != "system").map(|m| json!({"role": m.role, "content": m.content})).collect();
-            let mut body = json!({"model": profile.model, "max_tokens": 2048, "messages": msgs, "temperature": temperature});
+            let mut body = json!({"model": profile.model, "max_tokens": 16000, "messages": msgs});
+            // Os modelos atuais (Claude 4.7 em diante, família 5) recusam temperature/top_p com erro 400;
+            // só os antigos ainda aceitam.
+            if anthropic_accepts_temperature(&profile.model) {
+                body["temperature"] = json!(temperature);
+            }
             if !system.is_empty() {
                 body["system"] = json!(system);
             }
-            let resp = http
+            let mut req = http
                 .post(format!("{base}/v1/messages"))
                 .header("x-api-key", key.unwrap_or_default())
-                .header("anthropic-version", "2023-06-01")
-                .json(&body)
-                .send()
-                .await
-                .map_err(|e| e.to_string())?;
+                .header("anthropic-version", "2023-06-01");
+            // Se o modelo recusar por segurança, a própria API refaz o pedido com outro modelo adequado.
+            if anthropic_supports_fallback(&profile.model) && base.contains("api.anthropic.com") {
+                body["fallbacks"] = json!("default");
+                req = req.header("anthropic-beta", "server-side-fallback-2026-07-01");
+            }
+            let resp = req.json(&body).send().await.map_err(|e| e.to_string())?;
             let status = resp.status().as_u16();
             let text = resp.text().await.map_err(|e| e.to_string())?;
             if status >= 400 {
                 return Err(err_text(status, &text));
             }
             let v: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+            if v.get("stop_reason").and_then(|s| s.as_str()) == Some("refusal") {
+                return Err("O modelo de IA preferiu não responder a este pedido. Reformule ou escolha outro modelo.".into());
+            }
             let out: String = v.get("content").and_then(|c| c.as_array()).map(|a| a.iter().filter_map(|b| b.get("text").and_then(|t| t.as_str())).collect::<Vec<_>>().join("")).unwrap_or_default();
             Ok(out)
         }
@@ -114,5 +137,20 @@ pub async fn chat(profile: &AiProfile, key: Option<String>, messages: &[ChatMess
             let v: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
             Ok(v.pointer("/choices/0/message/content").and_then(|c| c.as_str()).unwrap_or_default().to_string())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn temperature_only_for_older_claude() {
+        assert!(!anthropic_accepts_temperature("claude-opus-5-5"));
+        assert!(!anthropic_accepts_temperature("claude-sonnet-5-5"));
+        assert!(!anthropic_accepts_temperature("claude-haiku-5-5"));
+        assert!(anthropic_accepts_temperature("claude-haiku-4-5"));
+        assert!(anthropic_accepts_temperature("claude-3-5-sonnet-latest"));
+        assert!(anthropic_supports_fallback("claude-opus-5-5"));
+        assert!(!anthropic_supports_fallback("claude-haiku-5-5"));
     }
 }
