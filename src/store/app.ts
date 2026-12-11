@@ -18,6 +18,10 @@ export interface Settings {
   syncIntervalMinutes: number;
   notifications: boolean;
   undoSendSeconds: number;
+  /** sugestões de escrita com Tab no editor */
+  writingSuggest?: boolean;
+  /** aprender palavras e frases com os e-mails enviados */
+  writingLearn?: boolean;
   replySendDefault?: 'send' | 'archive';
   defaultAccountId?: string;
   showCategories: boolean;
@@ -56,6 +60,8 @@ export const defaultSettings: Settings = {
   syncIntervalMinutes: 5,
   notifications: true,
   undoSendSeconds: 5,
+  writingSuggest: true,
+  writingLearn: true,
   showCategories: true,
   remoteImages: 'ask',
   aiPanel: false,

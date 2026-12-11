@@ -5,6 +5,7 @@ registerBundle(defineBundle({
   'editor.sendArchive': ['Enviar e arquivar', 'Send and archive', 'Enviar y archivar'],
   'editor.sendDefault': ['Padrão: enviar', 'Default: send', 'Predeterminado: enviar'],
   'editor.archiveDefault': ['Padrão: enviar e arquivar', 'Default: send and archive', 'Predeterminado: enviar y archivar'],
+  'slash.g.myPhrases': ['Minhas frases', 'My phrases', 'Mis frases'],
   'slash.g.savedTemplates': ['Modelos salvos', 'Saved templates', 'Plantillas guardadas'],
   // Janela
   'editor.mode.new': ['Nova mensagem', 'New message', 'Nuevo mensaje'],

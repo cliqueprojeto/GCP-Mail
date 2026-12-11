@@ -253,7 +253,9 @@ export type Collection =
   | 'calendarEvents'
   | 'syncOutbox'
   | 'webapps'
-  | 'tasks';
+  | 'tasks'
+  | 'writing'
+  | 'phrases';
 
 export interface Doc {
   id: string;

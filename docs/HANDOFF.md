@@ -1,11 +1,11 @@
 # GCP-Mail — Handoff para continuar o desenvolvimento
 
-Documento para outro agente/desenvolvedor assumir o projeto. Não contém senhas, chaves nem segredos: só onde ficam.
-Atualizado na versão **1.2.9**.
+Documento para outro desenvolvedor assumir o projeto. Não contém senhas, chaves nem segredos: só onde ficam.
+Atualizado na versão **1.3.0**.
 
 ## 1. Regras do dono do projeto (obrigatórias)
 
-- **Autoria no Git:** todo commit sai como `Bruno Albertini | Gestão Cultural Pro` (e-mail do dono no GitHub). **Não** mencionar IA (Claude etc.) em commits, PRs, código ou notas — sem `Co-Authored-By` de IA.
+- **Autoria no Git:** todo commit sai como `Bruno Albertini | Gestão Cultural Pro` (e-mail do dono no GitHub). Bruno Albertini | Gestão Cultural Pro é o único autor e desenvolvedor: nenhum outro nome ou ferramenta aparece como coautor em commits, PRs, código ou notas.
 - **Nunca** salvar chaves, senhas, client secret ou o keystore do Android no Git.
 - **Não mexer no projeto/infra de produção do Gestão Cultural Pro** (tem clientes). O GCP-Mail usa só o projeto Google Cloud **`gcp-mail-app`**.
 - Comunicação com o dono em **português**; interface sempre em PT/EN/ES.
@@ -76,7 +76,7 @@ Atualizado na versão **1.2.9**.
 
 - Rust: `cd src-tauri && cargo test` (inclui um fluxo IMAP/SMTP completo com servidor falso).
 - Front: `npx vitest run` e `npx tsc --noEmit -p .`.
-- Interface: `npx vite --port 5179` + Playwright (veja `tests/shot.cjs`). O Chromium já vem instalado em ambientes Claude Code na nuvem.
+- Interface: `npx vite --port 5179` + Playwright (veja `tests/shot.cjs`).
 
 ## 7. Ideias e pendências
 

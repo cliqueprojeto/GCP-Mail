@@ -10,9 +10,9 @@ import { Toasts } from './shell/Toasts';
 import { LockScreen } from './shell/LockScreen';
 import { Spinner } from './ui';
 import { MailView } from './views/mail/MailView';
-import { Onboarding } from './views/onboarding/Onboarding';
 import { checkForUpdates } from './lib/updates';
 import { api } from './lib/api';
+const Onboarding = lazy(() => import('./views/onboarding/Onboarding').then((m) => ({ default: m.Onboarding })));
 const ScheduledBox = lazy(() => import('./views/mail/ScheduledBox'));
 const TaskListPicker = lazy(() => import('./views/tasks/TaskListPicker').then((m) => ({ default: m.TaskListPicker })));
 
@@ -71,6 +71,19 @@ export default function App() {
     return () => { window.removeEventListener('dragover', stop); window.removeEventListener('drop', stop); w.__gcpExternalDrop = undefined; };
   }, []);
 
+  // Depois que a caixa de entrada aparece, baixa o editor e o modelo de escrita nos momentos livres:
+  // o primeiro "Escrever" abre na hora, já com as sugestões prontas.
+  useEffect(() => {
+    if (!ready || !onboarded) return;
+    const w = window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    const go = () => {
+      void import('./views/compose/Composer').catch(() => {});
+      void import('./lib/writing/store').then((m) => m.useWriting.getState().load()).catch(() => {});
+    };
+    const id = setTimeout(() => (w.requestIdleCallback ? w.requestIdleCallback(go, { timeout: 4000 }) : go()), 2500);
+    return () => clearTimeout(id);
+  }, [ready, onboarded]);
+
   // Atalhos globais
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -89,7 +102,7 @@ export default function App() {
   // Sincronização periódica no modo navegador/demonstração é desnecessária; no app o núcleo agenda sozinho.
   if (!ready) return <div className="boot"><Spinner size={28} /></div>;
   if (locked) return <LockScreen />;
-  if (!onboarded) return <><Onboarding /><Toasts /></>;
+  if (!onboarded) return <><Suspense fallback={<div className="boot"><Spinner size={28} /></div>}><Onboarding /></Suspense><Toasts /></>;
 
   return (
     <div className={`shell ${drawer ? 'drawer-open' : ''}`}>

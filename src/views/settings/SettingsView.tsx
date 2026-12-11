@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import {
-  Bot, CloudDownload, Link2, DatabaseBackup, Filter, Inbox, KeyRound, Palette, PenLine, Settings2, ShieldCheck, Tags, Users,
+  Bot, CloudDownload, Link2, DatabaseBackup, Filter, Inbox, KeyRound, Palette, PenLine, Settings2, ShieldCheck, Tags, Users, Keyboard,
 } from 'lucide-react';
 import '../../i18n/settings';
+import '../../i18n/writing';
 import { useT } from '../../i18n';
 import { Card, Spinner } from '../../ui';
 import { ThemePicker } from './ThemePicker';
@@ -15,9 +16,10 @@ import { ConnectionsSection } from './sections/Connections';
 import './settings.css';
 
 const DefaultFontSection = lazy(() => import('./sections/AppearanceFont').then((m) => ({ default: m.DefaultFontSection })));
+const WritingSection = lazy(() => import('./sections/Writing').then((m) => ({ default: m.WritingSection })));
 const SignaturesPanel = lazy(() => import('../compose/SignaturesPanel').then((m) => ({ default: m.SignaturesPanel })));
 
-type Section = 'connections' | 'general' | 'appearance' | 'accounts' | 'signatures' | 'boxes' | 'rules' | 'tags' | 'ai' | 'backup' | 'security' | 'updates';
+type Section = 'connections' | 'general' | 'appearance' | 'accounts' | 'signatures' | 'writing' | 'boxes' | 'rules' | 'tags' | 'ai' | 'backup' | 'security' | 'updates';
 
 export default function SettingsView() {
   const t = useT();
@@ -30,6 +32,7 @@ export default function SettingsView() {
     { id: 'accounts', icon: <Users size={18} />, label: t('set.accounts') },
     { id: 'connections', icon: <Link2 size={18} />, label: t('set.connections') },
     { id: 'signatures', icon: <PenLine size={18} />, label: t('set.signatures') },
+    { id: 'writing', icon: <Keyboard size={18} />, label: t('wr.nav') },
     { id: 'boxes', icon: <Inbox size={18} />, label: t('set.boxes') },
     { id: 'rules', icon: <Filter size={18} />, label: t('set.rules') },
     { id: 'tags', icon: <Tags size={18} />, label: t('set.tags') },
@@ -62,6 +65,7 @@ export default function SettingsView() {
         {section === 'signatures' && (
           <Suspense fallback={<Spinner />}><SignaturesPanel /></Suspense>
         )}
+        {section === 'writing' && <Suspense fallback={<Spinner />}><WritingSection /></Suspense>}
         {section === 'boxes' && <><CategoriesSection /><SidebarFoldersSection /></>}
         {section === 'rules' && <RulesSection />}
         {section === 'tags' && <TagsSection />}

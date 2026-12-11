@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { usePullToRefresh } from '../../lib/pullRefresh';
 import { NeuroIcon } from '../../ui/NeuroIcon';
 import {
@@ -15,7 +15,6 @@ import type { Draft, MessageFull, MessageQuery, MessageSummary } from '../../lib
 import { Button, Empty, IconButton, Menu, Spinner } from '../../ui';
 import { LIcon } from '../../ui/LIcon';
 import { formatListDate } from '../../lib/format';
-import { AccountDialog } from '../onboarding/AccountDialog';
 import { accountLabel } from '../../lib/accountLabel';
 import { AdvancedSearch, EMPTY_CRITERIA, criteriaActive, criteriaToQuery, type AdvancedCriteria } from './AdvancedSearch';
 import { AttachmentFilters, extsFor } from './AttachmentFilters';
@@ -26,6 +25,7 @@ import { AttachmentZipButton } from './AttachmentZipButton';
 import { mailActions } from './actions';
 import { CategoryMenuItems, SnoozeButton, TagButton, categoryLabel } from './menus';
 import './mail.css';
+const AccountDialog = lazy(() => import('../onboarding/AccountDialog').then((m) => ({ default: m.AccountDialog })));
 
 const PAGE = 150;
 
@@ -285,7 +285,7 @@ export function MailView() {
     return (
       <>
         <Empty icon={<MailPlus size={30} />} title={t('mail.noAccounts.title')} text={t('mail.noAccounts.text')} action={<Button variant="primary" icon={<MailPlus size={17} />} onClick={() => setAddAccount(true)}>{t('nav.addAccount')}</Button>} />
-        {addAccount && <AccountDialog onClose={() => setAddAccount(false)} />}
+        {addAccount && <Suspense fallback={null}><AccountDialog onClose={() => setAddAccount(false)} /></Suspense>}
       </>
     );
   }

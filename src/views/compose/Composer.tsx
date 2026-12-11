@@ -41,9 +41,12 @@ import { fontStack, styleVars, useComposerStyle } from './composerStyle';
 import { useContextMenu } from '../../ui/ContextMenu';
 import { CellSelection } from '@tiptap/pm/tables';
 import { Input } from '../../ui';
-import { buildSlashItems, templateSlashItems, type SlashAction } from './slashItems';
+import { buildSlashItems, templateSlashItems, phraseSlashItems, type SlashAction } from './slashItems';
 import { MentionMenu, SlashMenu } from './SuggestionMenu';
 import { RecipientField, tokenize, type Recipient } from './RecipientField';
+import { PhraseDialog } from './PhraseDialog';
+import { ownEditorText, refreshWritingSuggestion } from './writingSuggestions';
+import { learnFromSent, useWriting } from '../../lib/writing/store';
 import { SelectionBubble, Toolbar, AI_ACTIONS, aiActionLabelKey, type ToolAction } from './Toolbar';
 import {
    AiResultDialog, ButtonDialog, EmojiDialog, LinkDialog, MeetingDialog, PollDialog, ScheduleDialog, ScheduledListDialog, TemplateDialog,
@@ -260,6 +263,7 @@ function ComposerInner({ init }: { init: ComposerInit }) {
 
   // Celular: ao escrever, De/Para/Assunto recolhem numa linha de resumo e a área de texto ganha a tela
   const [compactFields, setCompactFields] = useState(false);
+  const [phraseDraft, setPhraseDraft] = useState<string | null>(null);
   const editor = useEditor({
     onFocus: () => { if (window.matchMedia('(max-width: 640px)').matches) setCompactFields(true); },
     extensions: [
@@ -403,7 +407,17 @@ function ComposerInner({ init }: { init: ComposerInit }) {
     const loadTemplates = () => void api.list<EmailTemplate>('templates').then((templates) => {
       if (active) templatesRef.current = templates.sort((a, b) => a.name.localeCompare(b.name));
     }).catch(() => {});
-    setSlashSource(() => [...templateSlashItems(templatesRef.current, (...args) => insertTemplateRef.current(...args)), ...actions]);
+    setSlashSource(() => [
+      ...templateSlashItems(templatesRef.current, (...args) => insertTemplateRef.current(...args)),
+      ...phraseSlashItems(useWriting.getState().phrases, (ed, text, id, range) => {
+        const html = text.split('\n').map((l) => `<p>${l.replace(/&/g, '&amp;').replace(/</g, '&lt;') || '<br>'}</p>`).join('');
+        ed.chain().focus().deleteRange(range).insertContent(text.includes('\n') ? html : text).run();
+        const p = useWriting.getState().phrases.find((x) => x.id === id);
+        if (p) void useWriting.getState().savePhrase({ ...p, uses: p.uses + 1, lastUsedAt: new Date().toISOString() });
+      }),
+      ...actions,
+    ]);
+    void useWriting.getState().load();
     loadTemplates();
     window.addEventListener('gcp-templates-changed', loadTemplates);
     setMentionSource(() => suggestionsRef.current.map((r) => ({ name: r.name ?? '', email: r.email })));
@@ -833,6 +847,7 @@ function ComposerInner({ init }: { init: ComposerInit }) {
       return;
     }
     close();
+    if (editor) learnFromSent(ownEditorText(editor));
     dispatchSend(mail, draftId, mode, canArchive ? refs.current.sourceId : undefined, archive);
   };
 
@@ -996,7 +1011,8 @@ function ComposerInner({ init }: { init: ComposerInit }) {
           <div className={`cmp-editor ${tab !== 'edit' ? 'is-hidden' : ''} ${cstyle.fontId ? 'has-font' : ''}`} style={styleVars(cstyle)}>
             {!ready && <div className="cmp-loading"><Spinner /></div>}
             <EditorContent editor={editor} />
-            {editor && <SelectionBubble editor={editor} onTool={onTool} onAi={aiOnSelection} />}
+            {editor && <SelectionBubble editor={editor} onTool={onTool} onAi={aiOnSelection} onSavePhrase={(text) => setPhraseDraft(text)} />}
+            {phraseDraft !== null && <PhraseDialog initial={{ text: phraseDraft }} onClose={() => setPhraseDraft(null)} onSaved={() => { if (editor) { refreshWritingSuggestion(editor.view); setTimeout(() => editor.commands.focus(), 50); } }} />}
             {editor && <ImageBar editor={editor} onReplace={() => replaceImageInput.current?.click()}
               onAlt={() => setDialog({ kind: 'imgAlt', value: (editor.getAttributes('image').alt as string) ?? '' })}
               onLink={() => setDialog({ kind: 'imgLink', value: (editor.getAttributes('image').href as string) ?? '' })} />}

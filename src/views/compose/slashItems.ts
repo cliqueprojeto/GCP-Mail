@@ -85,4 +85,17 @@ export function templateSlashItems(templates: EmailTemplate[], insert: (editor: 
   }));
 }
 
-export const SLASH_GROUPS = ['savedTemplates', 'basic', 'lists', 'blocks', 'media', 'media2', 'interactive', 'insert', 'ai'];
+/** "Minhas frases" no menu "/" (insere a frase inteira; atalhos aparecem como descrição). */
+export function phraseSlashItems(phrases: { id: string; text: string; trigger?: string }[], insert: (editor: Editor, text: string, id: string, range: Range) => void): SlashItem[] {
+  return phrases.map((p) => ({
+    id: `phrase:${p.id}`,
+    group: 'myPhrases',
+    icon: 'quote',
+    aliases: `frase phrase atalho shortcut ${p.trigger ?? ''} ${p.text.slice(0, 80)}`,
+    label: p.text.length > 60 ? `${p.text.slice(0, 60).replace(/\n/g, ' ')}…` : p.text.replace(/\n/g, ' '),
+    description: p.trigger ? `${p.trigger} + Tab` : undefined,
+    run: (editor, range) => insert(editor, p.text, p.id, range),
+  }));
+}
+
+export const SLASH_GROUPS = ['savedTemplates', 'myPhrases', 'basic', 'lists', 'blocks', 'media', 'media2', 'interactive', 'insert', 'ai'];

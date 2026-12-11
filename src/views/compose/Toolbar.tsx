@@ -1,10 +1,11 @@
 import type { Editor } from '@tiptap/react';
 import { useEditorState } from '@tiptap/react';
+import { redoDepth, undoDepth } from '@tiptap/pm/history';
 import { BubbleMenu } from '@tiptap/react/menus';
 import {
   AlignJustify, SeparatorHorizontal, Table2, AlignCenter, AlignLeft, AlignRight, Bold, Ellipsis, Highlighter, Image as ImageIcon, Italic, LayoutTemplate, Link as LinkIcon, List, ListChecks,
-  ListOrdered, Paperclip, Palette, Quote, Redo2, RemoveFormatting, Signature, Slash, Bot, Strikethrough, Underline as UnderlineIcon, Undo2, Mic, Video, SquarePlay, Plug, ChartColumn, BookmarkPlus, Shapes,
-} from 'lucide-react';
+  ListOrdered, Paperclip, Palette, Quote, Redo2, RemoveFormatting, Signature, Slash, Bot, Strikethrough, Underline as UnderlineIcon, Undo2, Mic, Video, SquarePlay, Plug, ChartColumn, BookmarkPlus, Shapes } from 'lucide-react';
+import '../../i18n/writing';
 import { useT } from '../../i18n';
 import '../../i18n/assistant';
 import { Menu, type MenuItem } from '../../ui';
@@ -60,7 +61,8 @@ export function Toolbar({ editor, onTool, onAi, variant = 'full' }: { editor: Ed
       bold: e.isActive('bold'), italic: e.isActive('italic'), underline: e.isActive('underline'), strike: e.isActive('strike'),
       link: e.isActive('link'), bullet: e.isActive('bulletList'), ordered: e.isActive('orderedList'), task: e.isActive('taskList'),
       quote: e.isActive('blockquote'), left: e.isActive({ textAlign: 'left' }), center: e.isActive({ textAlign: 'center' }), right: e.isActive({ textAlign: 'right' }), justify: e.isActive({ textAlign: 'justify' }),
-      canUndo: e.can().undo(), canRedo: e.can().redo(),
+      // undoDepth/redoDepth custam quase nada; e.can() simulava o comando a cada tecla
+      canUndo: undoDepth(e.state) > 0, canRedo: redoDepth(e.state) > 0,
     }),
   });
   const c = () => editor.chain().focus();
@@ -144,7 +146,7 @@ export function Toolbar({ editor, onTool, onAi, variant = 'full' }: { editor: Ed
   );
 }
 
-export function SelectionBubble({ editor, onTool, onAi }: { editor: Editor; onTool: (a: ToolAction) => void; onAi: (action: string) => void }) {
+export function SelectionBubble({ editor, onTool, onAi, onSavePhrase }: { editor: Editor; onTool: (a: ToolAction) => void; onAi: (action: string) => void; onSavePhrase?: (text: string) => void }) {
   const t = useT();
   const st = useEditorState({
     editor,
@@ -175,6 +177,9 @@ export function SelectionBubble({ editor, onTool, onAi }: { editor: Editor; onTo
       ]} trigger={(open) => (
         <button type="button" className="tb-ai" onMouseDown={(e) => e.preventDefault()} onClick={open}><Bot size={14} /><span>{t('editor.adjustAi')}</span></button>
       )} />
+      {onSavePhrase && (
+        <Btn label={t('wr.saveSelection')} onClick={() => { const { from, to } = editor.state.selection; onSavePhrase(editor.state.doc.textBetween(from, to, '\n', ' ')); }} className="tb-phrase"><BookmarkPlus size={15} /></Btn>
+      )}
     </BubbleMenu>
   );
 }

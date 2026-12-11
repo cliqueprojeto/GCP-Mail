@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, lazy, Suspense } from 'react';
 import { usePopupDismiss } from '../ui';
 import { createPortal } from 'react-dom';
 import {
@@ -18,9 +18,9 @@ import { LIcon } from '../ui/LIcon';
 import { NeuroIcon } from '../ui/NeuroIcon';
 import { Logo } from './Logo';
 import { SpaceDialog, TagDialog } from './dialogs';
-import { AccountDialog } from '../views/onboarding/AccountDialog';
 import { useAccountLabel } from '../lib/accountLabel';
 import { APP_VERSION } from '../lib/updates';
+const AccountDialog = lazy(() => import('../views/onboarding/AccountDialog').then((m) => ({ default: m.AccountDialog })));
 
 /** Paleta para pastas do servidor: cada pasta recebe uma cor estável (pelo nome). */
 const FOLDER_COLORS = ['#e11d48', '#ea580c', '#d97706', '#16a34a', '#0d9488', '#0891b2', '#2563eb', '#7c3aed', '#c026d3', '#db2777', '#65a30d', '#4f46e5'];
@@ -374,7 +374,7 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
 
       {tagDialog !== undefined && <TagDialog tag={tagDialog} onClose={() => setTagDialog(undefined)} />}
       {spaceDialog !== undefined && <SpaceDialog space={spaceDialog} onClose={() => setSpaceDialog(undefined)} />}
-      {accountDialog && <AccountDialog onClose={() => setAccountDialog(false)} />}
+      {accountDialog && <Suspense fallback={null}><AccountDialog onClose={() => setAccountDialog(false)} /></Suspense>}
     </aside>
   );
 }

@@ -1,5 +1,18 @@
 # Notas de versão do GCP-Mail
 
+## 1.3.0 — Escrita inteligente com Tab e app mais rápido
+
+### Escrita inteligente (novo)
+- **Sugestões enquanto você escreve:** o editor mostra, em cinza, o resto da palavra ou da frase. **Tab** aceita tudo, **Ctrl+→** aceita só a próxima palavra e **Esc** dispensa.
+- **Aprende o seu jeito de escrever:** as palavras, sequências e frases que você mais usa nos e-mails enviados viram sugestões — inclusive nomes próprios e termos do seu trabalho. Na primeira vez, o app lê seus últimos enviados nos momentos livres; depois, aprende a cada envio (sem a parte citada da resposta nem a assinatura). Tudo fica só no seu aparelho e entra no backup.
+- **Minhas frases e atalhos (Premium):** salve textos que você digita sempre, organizados por categoria (Saudações, Encerramentos, Respostas rápidas, Assinatura e dados ou as suas), fixe as mais importantes e crie **atalhos** — digite, por exemplo, `att` + Tab e ele vira "Atenciosamente, …". Suas frases têm prioridade nas sugestões e mostram quantas vezes foram usadas. Importar/exportar em JSON.
+- **Do jeito mais rápido:** selecione um trecho no editor e clique em **Salvar como frase**; no menu **/** o grupo **Minhas frases** insere qualquer uma.
+- **Aprendidas com você:** veja as frases que você mais repete, salve as boas como suas ou esqueça as que não quer ver. Em **Configurações → Escrita inteligente**.
+
+### Mais rapidez
+- **Abertura do app ~46% mais leve:** o código lido ao abrir caiu de 1,47 MB para 0,80 MB (ícones e leitor de agenda passam a carregar só quando aparecem).
+- **Editor mais ágil:** os botões da barra deixaram de simular comandos a cada tecla (desfazer/refazer e tabelas), e o editor e as sugestões são preparados em segundo plano depois da abertura — o primeiro "Escrever" abre na hora.
+
 ## 1.2.9 — Marcadores, pastas e regras iguais no app, no servidor e em todos os aparelhos
 
 ### Marcadores no servidor de origem

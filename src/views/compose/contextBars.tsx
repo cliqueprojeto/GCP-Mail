@@ -124,7 +124,8 @@ function ColorPick({ editor, attr, colors, icon, label }: { editor: Editor; attr
 /** Sub-barra que aparece quando o cursor está numa tabela. */
 export function TableBar({ editor, onChart }: { editor: Editor; onChart: () => void }) {
   const t = useT();
-  const st = useEditorState({ editor, selector: ({ editor: e }) => ({ inTable: e.isActive('table'), canMerge: e.can().mergeCells(), canSplit: e.can().splitCell() }) });
+  // Só simula mesclar/dividir quando o cursor está numa tabela (antes rodava a cada tecla em qualquer texto)
+  const st = useEditorState({ editor, selector: ({ editor: e }) => { const inTable = e.isActive('table'); return { inTable, canMerge: inTable && e.can().mergeCells(), canSplit: inTable && e.can().splitCell() }; } });
   const [, force] = useState(0);
   if (!st.inTable) return null;
   const c = () => editor.chain().focus();

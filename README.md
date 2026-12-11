@@ -38,6 +38,7 @@ As mensagens ficam **no seu computador** (SQLite embutido), as senhas no **chave
 
 | Versão | Destaques |
 |---|---|
+| **1.3.0** | **Escrita inteligente**: sugestões com **Tab** que aprendem com os seus e-mails, **Minhas frases e atalhos** (ex.: `att` + Tab), salvar trecho como frase e grupo no menu `/`; **abertura do app 46% mais leve** e editor mais ágil |
 | **1.2.9** | **Marcadores e regras aplicados no servidor de origem** (marcadores do Gmail / palavras-chave IMAP), **Mover para pasta** espelhado no servidor, **regras sincronizadas entre aparelhos**, pastas da barra lateral ocultáveis, aplicativos acima das contas e nomes de pastas traduzidos |
 | **1.2.8** | **E-mails largos ajustados à tela**, Assistente mais inteligente (conversa inteira) e com janela corrigida no celular, Claude 5.5 funcionando, WebApps com limite de memória, texto mais nítido no Linux; Android: atualização dentro do app com progresso e anexos salvos em qualquer pasta |
 | **1.2.7** | ZIP de anexos, endereços com acesso aos contatos e Assistente com arquivos, HTML, agendamento e regras de e-mail |
@@ -90,6 +91,8 @@ O histórico completo está nas [notas de versão](docs/release-notes.md).
 
 | | Recurso | Detalhes |
 |---|---|---|
+| ✨ | **Escrita inteligente** | Sugestões em cinza enquanto você digita, aprendidas com os seus e-mails enviados: **Tab** aceita, **Ctrl+→** aceita uma palavra, **Esc** dispensa |
+| 💎 | **Minhas frases e atalhos** | Frases próprias por categoria, fixadas no topo e com **atalho** (`att` + Tab → "Atenciosamente, …"); salve qualquer trecho selecionado com **Salvar como frase** |
 | ⌨️ | **Comando `/`** | Mais de 35 blocos em grupos, com busca: veja a [lista completa](#️-todos-os-comandos-) |
 | 👥 | **Destinatários inteligentes** | Sugestões pelo histórico (Para, Cc e Cco), sugestões **fixadas por você**, contatos frequentes e `@menção` |
 | 📎 | **Anexos** | Botão **Anexar** destacado, **arrastar arquivos do computador** e colar; imagens perguntam se devem ir no corpo ou como anexo |
@@ -236,6 +239,8 @@ O instalador já traz o núcleo nativo (Rust), o banco de dados SQLite, as fonte
 | Neuro Mails | Editor com comando `/` |
 |---|---|
 | <img src="docs/screenshots/neuro.png" alt="Neuro Mails" /> | <img src="docs/screenshots/editor.png" alt="Editor" /> |
+| **Escrita inteligente: Tab completa** | **Minhas frases e atalhos** |
+| <img src="docs/screenshots/escrita-sugestao.png" alt="Sugestão de escrita no editor" /> | <img src="docs/screenshots/escrita-frases.png" alt="Minhas frases e atalhos" /> |
 | **Pesquisa avançada** | **WebApps integrados** |
 | <img src="docs/screenshots/busca.png" alt="Pesquisa avançada" /> | <img src="docs/screenshots/webapps.png" alt="WebApps" /> |
 | **Galeria de modelos** | **Construtor de e-mails** |
@@ -278,6 +283,8 @@ O instalador já traz o núcleo nativo (Rust), o banco de dados SQLite, as fonte
 | `Alt + 1…9` | Trocar de conta |
 | `Ctrl + Shift + E` | Recolher ou reabrir o WebApp |
 | `Ctrl/⌘ + Enter` | Enviar (no editor) |
+| `Tab` | Aceitar a sugestão de escrita (ou expandir um atalho, ex.: `att`) |
+| `Ctrl + →` · `Esc` | Aceitar só a próxima palavra · dispensar a sugestão |
 
 ## 📱 Android (celular e tablet)
 
@@ -332,6 +339,7 @@ Software livre sob a [GNU General Public License v3.0](LICENSE) ou posterior. Co
 - **Accounts:** Gmail, Outlook/Microsoft 365, Yahoo, iCloud, Zoho, Proton Bridge, Hostinger, Brazilian providers, IMAP and POP3, with a step-by-step connection test and actionable errors.
 - **Inbox:** unified or per account (Alt+1…9), privacy mode, color categories, labels, rules, snooze, Archived and Attachments boxes, Gmail-style advanced search with contact suggestions.
 - **Neuro Mails:** synapses between emails, tasks and templates; dynamic groups with live counters.
+- **Smart writing:** gray suggestions as you type, learned from your sent mail — Tab accepts; save your own phrases with shortcuts (e.g. `att` + Tab).
 - **Editor:** 35+ `/` commands, smart recipients, drag-and-drop attachments, tables and charts, polls, meeting invites, audio/video recording, YouTube, icons and emojis, undo send, scheduling.
 - **Email marketing:** Mailchimp/Brevo-style block builder, dozens of templates, segmented campaigns with open/click tracking.
 - **Tasks, calendar and contacts:** Google Tasks-style lists, Kanban and table; turn emails into tasks; ICS calendars; smart contacts and segments.
@@ -348,6 +356,7 @@ Download the installer for your system from the [latest release](https://github.
 - **Cuentas:** Gmail, Outlook/Microsoft 365, Yahoo, iCloud, Zoho, Proton Bridge, Hostinger, IMAP y POP3, con prueba de conexión paso a paso.
 - **Bandeja:** unificada o por cuenta, modo privacidad, categorías, etiquetas, reglas, posponer, Archivados y Adjuntos, búsqueda avanzada con sugerencias.
 - **Neuro Mails:** sinapsis entre correos, tareas y plantillas; grupos con contadores en vivo.
+- **Escritura inteligente:** sugerencias en gris mientras escribes, aprendidas de tus correos enviados — Tab acepta; guarda tus propias frases con atajos (ej.: `att` + Tab).
 - **Editor:** más de 35 comandos `/`, destinatarios inteligentes, adjuntos arrastrando, tablas y gráficos, encuestas, invitaciones, grabación de audio y video.
 - **Email marketing:** constructor por bloques, decenas de plantillas y campañas segmentadas con métricas.
 - **Tareas, calendario y contactos**, **web apps** acopladas al estilo Opera e **IA opcional** con tu propia clave.
