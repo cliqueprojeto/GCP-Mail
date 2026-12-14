@@ -42,10 +42,11 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
 export async function bootstrap() {
   const stored = await api.get<Settings & { id: string }>('settings', 'app').catch(() => null);
-  const settings: Settings = { ...defaultSettings, ...(stored ?? {}) };
+  // Ao abrir o app, sempre inicia em "Todas as contas" selecionado (caixa unificada).
+  const settings: Settings = { ...defaultSettings, ...(stored ?? {}), activeAccountId: null };
   const lang = settings.lang ?? detectLang();
   const locked = await api.lockEnabled().catch(() => false);
-  useApp.setState({ settings, lang, locked });
+  useApp.setState({ settings, lang, locked, mailbox: { scope: 'all', role: 'inbox', category: 'principal' } });
   await Promise.all([reloadAccounts(), reloadTags(), reloadCategories(), reloadSpaces()]);
   useApp.setState({ ready: true });
   startBackgroundServices();
@@ -70,10 +71,14 @@ export async function bootstrap() {
       useApp.getState().refresh();
       if (e.payload.count > 0) await notifyNewMail(e.payload.accountId);
     });
+    let syncRefreshTimer: ReturnType<typeof setTimeout> | undefined;
     await listen<{ accountId: string; stage: string }>('sync-progress', (e) => {
-      const syncing = { ...useApp.getState().syncing, [e.payload.accountId]: e.payload.stage !== 'done' };
+      const syncing = { ...useApp.getState().syncing, [e.payload.accountId]: e.payload.stage !== 'done' && e.payload.stage !== 'error' };
       useApp.setState({ syncing });
-      if (e.payload.stage === 'done') { useApp.getState().refresh(); void reloadAccounts(); }
+      if (e.payload.stage === 'done') {
+        clearTimeout(syncRefreshTimer);
+        syncRefreshTimer = setTimeout(() => { useApp.getState().refresh(); void reloadAccounts(); }, 180);
+      }
     });
     // Linux: links mailto: clicados no corpo dos e-mails abrem o editor do próprio app
     await listen<string>('open-mailto', (e) => {
@@ -86,8 +91,36 @@ export async function bootstrap() {
   }
 }
 
+/** Sincronização individual rápida (prioritária): verifica na hora apenas a Caixa de entrada desta conta. */
+export async function syncAccountNow(accountId: string) {
+  const acc = useApp.getState().accounts.find((a) => a.id === accountId);
+  useApp.setState({ syncing: { ...useApp.getState().syncing, [accountId]: true } });
+  try {
+    const r = await api.syncPriority(accountId);
+    await reloadAccounts();
+    useApp.getState().refresh();
+    if (!r.ok) {
+      useApp.getState().toast(`${acc?.email ?? ''}: ${r.errorDetail ?? r.errorCode ?? 'erro'}`, 'error');
+    } else {
+      const label = acc?.email ?? '';
+      const lang = useApp.getState().lang;
+      const msg = r.newMessages > 0
+        ? (lang === 'en' ? `${label}: ${r.newMessages} new` : lang === 'es' ? `${label}: ${r.newMessages} nuevo(s)` : `${label}: ${r.newMessages} novo(s)`)
+        : (lang === 'en' ? `${label}: up to date` : lang === 'es' ? `${label}: al día` : `${label}: tudo em dia`);
+      useApp.getState().toast(msg, 'success');
+    }
+    return r;
+  } catch (e) {
+    useApp.getState().toast(`${acc?.email ?? ''}: ${String(e)}`, 'error');
+    return { accountId, ok: false, newMessages: 0, folders: 0, errorDetail: String(e) };
+  } finally {
+    useApp.setState({ syncing: { ...useApp.getState().syncing, [accountId]: false } });
+  }
+}
+
 /** Sincroniza só as contas indicadas (puxar para atualizar na caixa de uma conta). */
 export async function syncAccounts(ids: string[]) {
+  if (ids.length === 1) return [await syncAccountNow(ids[0])];
   const accounts = useApp.getState().accounts.filter((a) => ids.includes(a.id));
   const results = await Promise.all(accounts.map(async (a) => {
     useApp.setState({ syncing: { ...useApp.getState().syncing, [a.id]: true } });

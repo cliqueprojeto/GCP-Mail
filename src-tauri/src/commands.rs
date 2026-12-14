@@ -78,6 +78,11 @@ pub async fn sync_account(state: State<'_, AppState>, account_id: String, folder
 }
 
 #[tauri::command]
+pub async fn sync_account_priority(state: State<'_, AppState>, account_id: String) -> R<SyncReport> {
+    Ok(state.core.sync_account_priority(&account_id).await)
+}
+
+#[tauri::command]
 pub async fn folders_list(state: State<'_, AppState>, account_id: String) -> R<Vec<Folder>> {
     let core = state.core.clone();
     blocking(move || {
@@ -218,7 +223,7 @@ pub async fn attachments_zip(app: AppHandle, state: State<'_, AppState>, ids: Ve
 }
 
 /// Grava o anexo numa pasta temporária e devolve o caminho: permite arrastar o anexo do e-mail como
-/// arquivo de verdade para os WebApps (WhatsApp, Drive…), o gerenciador de arquivos ou outros apps.
+/// arquivo de verdade para o gerenciador de arquivos ou outros apps.
 #[tauri::command]
 pub async fn attachment_temp(app: AppHandle, state: State<'_, AppState>, message_id: String, index: u32, filename: String) -> R<String> {
     use std::hash::{Hash, Hasher};

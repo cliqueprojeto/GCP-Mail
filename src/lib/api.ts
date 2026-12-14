@@ -47,6 +47,7 @@ export const api = {
 
   // Sincronização e mensagens
   sync: (accountId: string, folder?: string, limit = 200) => call<SyncReport>('sync_account', { accountId, folder: folder ?? null, limit }),
+  syncPriority: (accountId: string) => isTauri ? call<SyncReport>('sync_account_priority', { accountId }) : call<SyncReport>('sync_account', { accountId, folder: null, limit: 60 }),
   folders: (accountId: string) => call<Folder[]>('folders_list', { accountId }),
   query: (q: MessageQuery) => call<MessageSummary[]>('messages_query', { q }),
   count: (q: MessageQuery) => call<number>('messages_count', { q }),

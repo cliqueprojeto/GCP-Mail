@@ -45,12 +45,6 @@
   :root .cmp-attach-btn > span:not(.cmp-attach-count) { display: none; }
   :root .cmp-tab-label { display: none; }
 
-  /* WebApps: título e botão em linhas separadas */
-  :root .wa-head { flex-wrap: wrap; }
-  :root .wa-head > div:not(.wa-head-icon) { flex: 1 1 0; min-width: 0; }
-  :root .wa-head .wa-btn-new { width: 100%; justify-content: center; }
-  :root .wa-head h1 { font-size: 21px; }
-
   /* Contatos: filtros dividem a linha por igual */
   :root .ct-toolbar-row { flex-wrap: wrap; }
   :root .ct-toolbar-row .select-wrap { flex: 1 1 120px; min-width: 0; }

@@ -5,11 +5,12 @@ import {
   CalendarClock,
   Archive, CalendarDays, ChevronDown, ChevronRight, Clock, Eye, EyeOff, ExternalLink, FileText, Heart, Inbox, Info, Layers, Megaphone,
   PanelLeftClose, PanelLeftOpen, PenSquare, Pencil, Plus, Send, Settings as SettingsIcon, ShieldAlert, Star, Trash2, Users,
-  Folder as FolderIcon, LayoutGrid, AppWindow, ListChecks, ChevronsUpDown, Check, Paperclip, FolderOpen,
+  Folder as FolderIcon, LayoutGrid, ListChecks, ChevronsUpDown, Check, Paperclip, FolderOpen, RefreshCw,
 } from 'lucide-react';
 import { useApp, type Mailbox, type View } from '../store/app';
 import { useT } from '../i18n';
 import { api } from '../lib/api';
+import { syncAccountNow } from '../lib/bootstrap';
 import type { Folder, FolderRole, Space, Tag } from '../lib/types';
 import { folderLabel, isSystemFolder } from '../views/mail/folderNames';
 import { AccountCardHost, accountHoverProps, syncErrorTitle } from './AccountInfo';
@@ -241,7 +242,6 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
     { view: 'contacts', label: t('nav.contacts'), icon: <Users size={18} /> },
     { view: 'campaigns', label: t('nav.campaigns'), icon: <Megaphone size={18} /> },
     { view: 'templates', label: t('nav.templates'), icon: <Layers size={18} /> },
-    { view: 'webapps' as View, label: t('nav.webapps'), icon: <AppWindow size={18} /> },
   ];
 
   const item = (key: string, isActive: boolean, icon: ReactNode, text: string, onClick: () => void, count?: number, extra?: ReactNode, className = '', total = false) => (
@@ -283,7 +283,7 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
           {boxes.map((b) => item(b.label, isBox(b.role, b.special), b.icon, b.label, () => goMailbox({ role: b.role, special: b.special }), b.count, undefined, '', !!b.total))}
         </div>
 
-        {/* Neuro Mails, Calendário, Tarefas, Mail marketing, Modelos e WebApps logo abaixo das caixas */}
+        {/* Neuro Mails, Calendário, Tarefas, Contatos, Mail marketing e Modelos logo abaixo das caixas */}
         <div className="sb-divider" />
         <div className="sb-group">
           {tools.map((x) => item(x.view, s.view === x.view, x.icon, x.label, () => goView(x.view)))}
@@ -312,6 +312,15 @@ export function Sidebar({ onNavigate }: { onNavigate: () => void }) {
                   <ProviderIcon id={a.provider} size={20} />
                   <span className="sb-label">{label(a)}</span>
                   {a.status === 'error' ? <span className="sb-dot-error" aria-label={syncErrorTitle(t, a.lastError)} /> : !!counts[`acc:${a.id}`] && <span className="sb-count">{counts[`acc:${a.id}`]}</span>}
+                </button>
+                <button
+                  type="button"
+                  className={`sb-acc-sync ${s.syncing[a.id] ? 'is-syncing' : ''}`}
+                  aria-label={`${t('top.syncAccount')}: ${label(a)}`}
+                  title={t('top.syncAccount')}
+                  onClick={(e) => { e.stopPropagation(); void syncAccountNow(a.id); }}
+                >
+                  <RefreshCw size={13} className={s.syncing[a.id] ? 'spin' : ''} />
                 </button>
               </div>
               {openAcc[a.id] && (

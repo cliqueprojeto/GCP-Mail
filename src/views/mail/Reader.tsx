@@ -39,17 +39,79 @@ function AttachmentList({ msg }: { msg: MessageFull }) {
   const t = useT();
   const toast = useApp((s) => s.toast);
   const files = msg.attachments.filter((a) => !a.inline);
-  const [pv, setPv] = useState<{ index: number; name: string; mime: string; data: string } | null>(null);
+  const [pvPos, setPvPos] = useState<number | null>(null);
+  const [pvData, setPvData] = useState<string | undefined>(undefined);
+  const [pvLoading, setPvLoading] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [listOpen, setListOpen] = useState(true);
-  // Caminhos temporários dos anexos, para arrastar como arquivo (WhatsApp e outros WebApps, gerenciador de arquivos…)
+  // Cache em memória dos anexos já abertos nesta mensagem (troca instantânea no carrossel)
+  const dataCache = useRef(new Map<number, string>());
+  const reqSeq = useRef(0);
+  // Caminhos temporários dos anexos, para arrastar como arquivo (gerenciador de arquivos ou outros apps)
   const paths = useRef(new Map<number, string>());
   const prepare = (index: number, filename: string) => {
     if (!isTauri || paths.current.has(index)) return;
     paths.current.set(index, '');
     void api.attachmentTemp(msg.id, index, filename).then((p) => paths.current.set(index, p)).catch(() => paths.current.delete(index));
   };
-  useEffect(() => { paths.current = new Map(); if (isTauri && files.length <= 6) files.forEach((a) => prepare(a.index, a.filename)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [msg.id]);
+  useEffect(() => {
+    paths.current = new Map();
+    dataCache.current = new Map();
+    setPvPos(null);
+    setPvData(undefined);
+    if (isTauri && files.length <= 6) files.forEach((a) => prepare(a.index, a.filename));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [msg.id]);
+
+  const loadAttachmentData = async (att: { index: number; filename: string; mime: string }) => {
+    const hit = dataCache.current.get(att.index);
+    if (hit !== undefined) return hit;
+    const data = await api.attachmentData(msg.id, att.index);
+    dataCache.current.set(att.index, data);
+    return data;
+  };
+
+  const openAt = async (pos: number) => {
+    const att = files[pos];
+    if (!att) return;
+    if (files.length === 1 && !canPreview(att.filename, att.mime)) {
+      void save(att.index, att.filename, att.mime);
+      return;
+    }
+    const seq = ++reqSeq.current;
+    setPvPos(pos);
+    if (!canPreview(att.filename, att.mime)) {
+      setPvData(undefined);
+      setPvLoading(false);
+      return;
+    }
+    const cached = dataCache.current.get(att.index);
+    if (cached !== undefined) {
+      setPvData(cached);
+      setPvLoading(false);
+    } else {
+      setPvData(undefined);
+      setPvLoading(true);
+      try {
+        const data = await loadAttachmentData(att);
+        if (reqSeq.current === seq) setPvData(data);
+      } catch (e) {
+        if (reqSeq.current === seq) toast(t('common.error', { e: String(e) }), 'error');
+      } finally {
+        if (reqSeq.current === seq) setPvLoading(false);
+      }
+    }
+    // Pré-carrega em segundo plano os anexos vizinhos (até 10 MB) para passar de um para o outro sem espera
+    if (files.length > 1) {
+      const neighbors = [files[(pos + 1) % files.length], files[(pos - 1 + files.length) % files.length]];
+      for (const n of neighbors) {
+        if (n && n.index !== att.index && canPreview(n.filename, n.mime) && (n.size ?? 0) <= 10 * 1024 * 1024 && !dataCache.current.has(n.index)) {
+          void loadAttachmentData(n).catch(() => {});
+        }
+      }
+    }
+  };
+
   const dragStart = (e: React.DragEvent, a: { index: number; filename: string; mime: string }) => {
     const p = paths.current.get(a.index);
     if (!p) { prepare(a.index, a.filename); e.preventDefault(); toast(t('mail.dragPreparing'), 'info'); return; }
@@ -60,10 +122,6 @@ function AttachmentList({ msg }: { msg: MessageFull }) {
     e.dataTransfer.setData('application/x-gcp-attachment', JSON.stringify({ messageId: msg.id, index: a.index, name: a.filename, mime: a.mime }));
   };
   if (!files.length) return null;
-  const preview = async (index: number, name: string, mime: string) => {
-    if (!canPreview(name, mime)) { void save(index, name, mime); return; }
-    try { setPv({ index, name, mime, data: await api.attachmentData(msg.id, index) }); } catch (e) { toast(t('common.error', { e: String(e) }), 'error'); }
-  };
   const save = async (index: number, filename: string, mime: string) => {
     try {
       if (isTauri) {
@@ -84,6 +142,7 @@ function AttachmentList({ msg }: { msg: MessageFull }) {
       }
     } catch (e) { toast(t('common.error', { e: String(e) }), 'error'); }
   };
+  const current = pvPos !== null ? files[pvPos] : null;
   return (
     <div className={`attachments ${showAll ? 'show-all' : ''} ${listOpen ? '' : 'is-closed'}`}>
       <button type="button" className="attachments-head" onClick={() => setListOpen(!listOpen)} aria-expanded={listOpen}>
@@ -94,7 +153,7 @@ function AttachmentList({ msg }: { msg: MessageFull }) {
       <div className="attachments-grid">
         {files.map((a, k) => (
           <button key={a.index} className={`attachment ${k >= 2 ? 'att-extra' : ''}`} draggable={isTauri} onPointerEnter={() => prepare(a.index, a.filename)} onDragStart={(e) => dragStart(e, a)}
-            onClick={() => void preview(a.index, a.filename, a.mime)} title={isTauri ? `${t('mail.preview')} · ${t('mail.dragHint')}` : t('mail.preview')}>
+            onClick={() => void openAt(k)} title={isTauri ? `${t('mail.preview')} · ${t('mail.dragHint')}` : t('mail.preview')}>
             <span className="attachment-icon"><FileText size={18} /></span>
             <span className="attachment-text"><strong className="ellipsis">{a.filename}</strong><small>{formatSize(a.size)}</small></span>
             <span role="button" tabIndex={0} className="attachment-dl" title={t('mail.save')} aria-label={t('mail.save')} onClick={(e) => { e.stopPropagation(); void save(a.index, a.filename, a.mime); }}><Download size={16} /></span>
@@ -106,7 +165,20 @@ function AttachmentList({ msg }: { msg: MessageFull }) {
           {showAll ? <><ChevronUp size={15} /> {t('mail.showLess')}</> : <><ChevronDown size={15} /> {t('mail.showAllAtt', { n: files.length })}</>}
         </button>
       )}
-      {pv && <FilePreview name={pv.name} mime={pv.mime} dataBase64={pv.data} onClose={() => setPv(null)} onSave={() => void save(pv.index, pv.name, pv.mime)} />}
+      {current && pvPos !== null && (
+        <FilePreview
+          name={current.filename}
+          mime={current.mime}
+          dataBase64={pvData}
+          loading={pvLoading}
+          items={files.map((f) => ({ name: f.filename, mime: f.mime, size: f.size }))}
+          currentIndex={pvPos}
+          onNavigate={(next) => void openAt(next)}
+          onClose={() => setPvPos(null)}
+          onSave={() => void save(current.index, current.filename, current.mime)}
+          extraFooter={files.length > 1 ? <AttachmentZipButton compact ids={[msg.id]} /> : undefined}
+        />
+      )}
     </div>
   );
 }

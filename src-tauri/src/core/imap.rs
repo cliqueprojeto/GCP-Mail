@@ -430,9 +430,15 @@ pub async fn append(s: &mut Session, folder: &str, raw: &[u8]) -> MResult<()> {
     with_timeout("append", s.append(folder, Some("(\\Seen)"), None, raw)).await?.map_err(|e| imap_err(e, "append"))
 }
 
-pub async fn search(s: &mut Session, folder: &str, text: &str) -> MResult<HashSet<u32>> {
+pub async fn search(s: &mut Session, folder: &str, text: &str, is_gmail: bool) -> MResult<HashSet<u32>> {
     examine(s, folder).await?;
     let q = text.replace(['\\', '"'], "");
+    if is_gmail {
+        // Gmail X-GM-RAW pesquisa no assunto, corpo, nomes e conteúdo interno dos anexos (PDF, DOCX, etc.)
+        if let Ok(Ok(r)) = with_timeout("search", s.uid_search(format!("X-GM-RAW \"{q}\""))).await {
+            return Ok(r);
+        }
+    }
     let res = with_timeout("search", s.uid_search(format!("CHARSET UTF-8 TEXT \"{q}\""))).await?;
     match res {
         Ok(r) => Ok(r),

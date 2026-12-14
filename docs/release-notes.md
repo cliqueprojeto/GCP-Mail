@@ -1,5 +1,26 @@
 # Notas de versão do GCP-Mail
 
+## 1.4.0 — Busca dentro de anexos, navegação entre anexos no modal, sincronização individual prioritária e app mais leve
+
+### Busca dentro de anexos e e-mails mais antigos
+- **Pesquisa dentro dos arquivos (estilo Gmail):** digite qualquer termo na barra de busca (ou na aba **Anexos**, ou com `anexo:termo`) para encontrar e-mails cujo conteúdo esteja dentro de anexos **PDF, Word (`.docx`), Excel (`.xlsx`), PowerPoint (`.pptx`), LibreOffice (`.odt`/`.ods`/`.odp`), RTF, HTML, CSV e texto**.
+- **Busca no servidor e em e-mails antigos:** no Gmail, a busca no servidor usa `X-GM-RAW` (que já pesquisa dentro de anexos no histórico completo); se o termo ainda não estiver nos e-mails locais ou no servidor, o app busca e baixa automaticamente e-mails mais antigos e indexa o conteúdo dos anexos.
+
+### Navegação entre vários anexos no mesmo modal
+- **Carrossel de anexos (estilo Gmail):** em e-mails com vários anexos, abra qualquer um e passe para o anterior ou próximo pelas **setas laterais**, pelas teclas **`←` / `→`** ou pela **faixa de anexos** na parte inferior — sem precisar fechar e abrir um por um.
+- **Troca instantânea e download direto:** os anexos vizinhos são pré-carregados em segundo plano, e você pode **salvar o anexo atual** ou **baixar todos em ZIP** direto do modal.
+
+### Sincronização individual prioritária + automática de todas as contas
+- **Verificação urgente de uma conta:** clique no botão de sincronização individual ao lado da conta na barra lateral ou escolha qualquer conta no menu do botão de atualizar no topo para verificar **apenas aquela conta na hora** (sem esperar a fila das outras contas).
+- **Sincronização automática mais rápida:** a sincronização em segundo plano de todas as contas agora roda em paralelo (até 3 contas simultâneas), reduzindo drasticamente o tempo de espera para quem usa várias contas.
+
+### Abertura em "Todas as contas"
+- **Caixa unificada selecionada ao abrir:** ao carregar o aplicativo, o GCP-Mail sempre inicia com **Todas as contas** selecionado e claramente destacado no seletor da barra lateral.
+
+### Remoção dos WebApps e mais leveza
+- **Remoção do recurso WebApps:** a opção **WebApps** e os painéis externos embutidos foram removidos por completo, eliminando processos extras de webview e reduzindo o consumo de memória e o peso do aplicativo.
+- **Mais fluidez geral:** atualização de flags em lote numa única transação SQLite durante a sincronização, comparação leve sem serialização na lista de mensagens, contadores de categorias em paralelo, agrupamento de atualizações de interface e otimização do modelo de escrita inteligente.
+
 ## 1.3.0 — Escrita inteligente com Tab e app mais rápido
 
 ### Escrita inteligente (novo)

@@ -77,7 +77,9 @@ impl Db {
         // Desempenho: índices para as consultas da barra lateral e das caixas "todas as pastas",
         // e WAL para leituras não esperarem gravações da sincronização.
         let _ = conn.execute_batch(
-            "CREATE INDEX IF NOT EXISTS idx_msg_seen ON messages(seen, account_id);
+            "CREATE VIRTUAL TABLE IF NOT EXISTS attachments_fts USING fts5(id UNINDEXED, filename, content, tokenize='unicode61 remove_diacritics 2');
+             CREATE TABLE IF NOT EXISTS attachment_indexed(message_id TEXT PRIMARY KEY, indexed_at INTEGER NOT NULL);
+             CREATE INDEX IF NOT EXISTS idx_msg_seen ON messages(seen, account_id);
              CREATE INDEX IF NOT EXISTS idx_msg_mid ON messages(account_id, message_id);
              CREATE INDEX IF NOT EXISTS idx_msg_acc_folder_ts ON messages(account_id, folder, ts DESC);
              CREATE INDEX IF NOT EXISTS idx_msg_snooze ON messages(snoozed_until) WHERE snoozed_until IS NOT NULL;
@@ -216,6 +218,8 @@ impl Db {
     pub fn delete_account(&self, id: &str) -> Result<(), String> {
         self.with(|c| {
             c.execute("DELETE FROM messages_fts WHERE id IN (SELECT id FROM messages WHERE account_id=?)", [id])?;
+            c.execute("DELETE FROM attachments_fts WHERE id IN (SELECT id FROM messages WHERE account_id=?)", [id])?;
+            c.execute("DELETE FROM attachment_indexed WHERE message_id IN (SELECT id FROM messages WHERE account_id=?)", [id])?;
             c.execute("DELETE FROM bodies WHERE id IN (SELECT id FROM messages WHERE account_id=?)", [id])?;
             c.execute("DELETE FROM messages WHERE account_id=?", [id])?;
             c.execute("DELETE FROM folders WHERE account_id=?", [id])?;
@@ -265,6 +269,8 @@ impl Db {
     pub fn clear_folder(&self, account_id: &str, path: &str) -> Result<(), String> {
         self.with(|c| {
             c.execute("DELETE FROM messages_fts WHERE id IN (SELECT id FROM messages WHERE account_id=? AND folder=?)", [account_id, path])?;
+            c.execute("DELETE FROM attachments_fts WHERE id IN (SELECT id FROM messages WHERE account_id=? AND folder=?)", [account_id, path])?;
+            c.execute("DELETE FROM attachment_indexed WHERE message_id IN (SELECT id FROM messages WHERE account_id=? AND folder=?)", [account_id, path])?;
             c.execute("DELETE FROM bodies WHERE id IN (SELECT id FROM messages WHERE account_id=? AND folder=?)", [account_id, path])?;
             c.execute("DELETE FROM messages WHERE account_id=? AND folder=?", [account_id, path]).map(|_| ())
         })
@@ -350,14 +356,38 @@ impl Db {
         })
     }
 
+    /// Atualiza flags de um lote de UIDs numa única transação SQLite (muito mais rápido na sincronização).
+    pub fn batch_set_flags_by_uid(&self, account_id: &str, folder: &str, items: &[(u32, bool, bool, bool)]) -> Result<(), String> {
+        if items.is_empty() {
+            return Ok(());
+        }
+        self.with(|c| {
+            let tx = c.unchecked_transaction()?;
+            {
+                let mut st = tx.prepare_cached(
+                    "UPDATE messages SET seen=?1, flagged=?2, answered=?3
+                     WHERE account_id=?4 AND folder=?5 AND uid=?6
+                       AND (seen<>?1 OR flagged<>?2 OR answered<>?3)",
+                )?;
+                for &(uid, seen, flagged, answered) in items {
+                    st.execute(params![seen, flagged, answered, account_id, folder, uid])?;
+                }
+            }
+            tx.commit()
+        })
+    }
+
     pub fn delete_messages(&self, ids: &[String]) -> Result<(), String> {
         self.with(|c| {
+            let tx = c.unchecked_transaction()?;
             for id in ids {
-                c.execute("DELETE FROM messages_fts WHERE id=?", [id])?;
-                c.execute("DELETE FROM bodies WHERE id=?", [id])?;
-                c.execute("DELETE FROM messages WHERE id=?", [id])?;
+                tx.execute("DELETE FROM messages_fts WHERE id=?", [id])?;
+                tx.execute("DELETE FROM attachments_fts WHERE id=?", [id])?;
+                tx.execute("DELETE FROM attachment_indexed WHERE message_id=?", [id])?;
+                tx.execute("DELETE FROM bodies WHERE id=?", [id])?;
+                tx.execute("DELETE FROM messages WHERE id=?", [id])?;
             }
-            Ok(())
+            tx.commit()
         })
     }
 
@@ -402,12 +432,60 @@ impl Db {
     }
 
     pub fn save_body(&self, id: &str, raw: &[u8], text: &str) -> Result<(), String> {
+        let att_texts = super::att_text::extract_attachments_text(raw);
         self.with(|c| {
-            c.execute("INSERT OR REPLACE INTO bodies(id,raw) VALUES(?,?)", params![id, raw])?;
-            c.execute("UPDATE messages_fts SET body=? WHERE id=?", params![text, id])?;
-            Ok(())
+            let tx = c.unchecked_transaction()?;
+            tx.execute("INSERT OR REPLACE INTO bodies(id,raw) VALUES(?,?)", params![id, raw])?;
+            tx.execute("UPDATE messages_fts SET body=? WHERE id=?", params![text, id])?;
+            tx.execute("DELETE FROM attachments_fts WHERE id=?", [id])?;
+            for (filename, content) in &att_texts {
+                tx.execute(
+                    "INSERT INTO attachments_fts(id,filename,content) VALUES(?,?,?)",
+                    params![id, filename, content],
+                )?;
+            }
+            tx.execute(
+                "INSERT OR REPLACE INTO attachment_indexed(message_id, indexed_at) VALUES(?, ?)",
+                params![id, now_ms()],
+            )?;
+            tx.commit()
         })
     }
+
+    /// Indexa o texto dos anexos de uma mensagem já baixada (ou marca como indexada mesmo sem texto).
+    pub fn save_attachment_text(&self, id: &str, entries: &[(String, String)]) -> Result<(), String> {
+        self.with(|c| {
+            let tx = c.unchecked_transaction()?;
+            tx.execute("DELETE FROM attachments_fts WHERE id=?", [id])?;
+            for (filename, content) in entries {
+                tx.execute(
+                    "INSERT INTO attachments_fts(id,filename,content) VALUES(?,?,?)",
+                    params![id, filename, content],
+                )?;
+            }
+            tx.execute(
+                "INSERT OR REPLACE INTO attachment_indexed(message_id, indexed_at) VALUES(?, ?)",
+                params![id, now_ms()],
+            )?;
+            tx.commit()
+        })
+    }
+
+    /// IDs das mensagens com anexos da conta que ainda não tiveram o conteúdo dos anexos indexado.
+    pub fn unindexed_attachment_messages(&self, account_id: &str, limit: u32) -> Vec<String> {
+        self.with(|c| {
+            let mut st = c.prepare(
+                "SELECT m.id FROM messages m
+                 LEFT JOIN attachment_indexed ai ON ai.message_id = m.id
+                 WHERE m.account_id=? AND m.has_attachments=1 AND ai.message_id IS NULL
+                 ORDER BY m.ts DESC LIMIT ?",
+            )?;
+            let rows = st.query_map(params![account_id, limit], |r| r.get::<_, String>(0))?;
+            Ok(rows.filter_map(|r| r.ok()).collect())
+        })
+        .unwrap_or_default()
+    }
+
     pub fn body(&self, id: &str) -> Option<Vec<u8>> {
         self.with(|c| c.query_row("SELECT raw FROM bodies WHERE id=?", [id], |r| r.get(0)).optional()).ok().flatten()
     }
@@ -494,7 +572,7 @@ impl Db {
         if let Some(t) = &q.text {
             for tok in tokenize(t) {
                 let (k, v) = match tok.split_once(':') {
-                    Some((k, v)) if !v.is_empty() && ["from", "to", "subject", "tag", "has", "is", "category", "in", "de", "para", "assunto"].contains(&k.to_lowercase().as_str()) => (k.to_lowercase(), v.to_string()),
+                    Some((k, v)) if !v.is_empty() && ["from", "to", "subject", "tag", "has", "is", "category", "in", "de", "para", "assunto", "filename", "anexo", "attachment"].contains(&k.to_lowercase().as_str()) => (k.to_lowercase(), v.to_string()),
                     _ => {
                         text_terms.push(tok);
                         continue;
@@ -514,6 +592,17 @@ impl Db {
                     "subject" | "assunto" => {
                         w.push("lower(m.subject) LIKE ?".into());
                         p.push(V::Text(like));
+                    }
+                    "filename" | "anexo" | "attachment" => {
+                        let clean: String = v.chars().filter(|c| c.is_alphanumeric() || *c == '@' || *c == '.' || *c == '-' || *c == '_').collect();
+                        if !clean.is_empty() {
+                            w.push("(lower(m.attachment_names) LIKE ? OR m.id IN (SELECT id FROM attachments_fts WHERE attachments_fts MATCH ?))".into());
+                            p.push(V::Text(like));
+                            p.push(V::Text(format!("\"{}\"*", clean.replace('"', ""))));
+                        } else {
+                            w.push("lower(m.attachment_names) LIKE ?".into());
+                            p.push(V::Text(like));
+                        }
                     }
                     "tag" => {
                         let id = self.tag_id_by_name(&v).unwrap_or(v.clone());
@@ -583,8 +672,10 @@ impl Db {
                 .map(|t| format!("\"{}\"*", t.replace('"', "")))
                 .collect();
             if !fts.is_empty() {
-                w.push("m.id IN (SELECT id FROM messages_fts WHERE messages_fts MATCH ?)".into());
-                p.push(V::Text(fts.join(" ")));
+                let fts_q = fts.join(" ");
+                w.push("(m.id IN (SELECT id FROM messages_fts WHERE messages_fts MATCH ?) OR m.id IN (SELECT id FROM attachments_fts WHERE attachments_fts MATCH ?))".into());
+                p.push(V::Text(fts_q.clone()));
+                p.push(V::Text(fts_q));
             }
         }
         if let Some(c) = &q.category {
@@ -609,8 +700,20 @@ impl Db {
             }
         }
         if let Some(n) = q.attachment_name.as_ref().filter(|n| !n.trim().is_empty()) {
-            w.push("lower(m.attachment_names) LIKE ?".into());
-            p.push(V::Text(format!("%{}%", n.trim().to_lowercase())));
+            let fts_terms: Vec<String> = n
+                .split_whitespace()
+                .map(|t| t.chars().filter(|c| c.is_alphanumeric() || *c == '@' || *c == '.' || *c == '-' || *c == '_').collect::<String>())
+                .filter(|t| !t.is_empty())
+                .map(|t| format!("\"{}\"*", t.replace('"', "")))
+                .collect();
+            if !fts_terms.is_empty() {
+                w.push("(lower(m.attachment_names) LIKE ? OR m.id IN (SELECT id FROM attachments_fts WHERE attachments_fts MATCH ?))".into());
+                p.push(V::Text(format!("%{}%", n.trim().to_lowercase())));
+                p.push(V::Text(fts_terms.join(" ")));
+            } else {
+                w.push("lower(m.attachment_names) LIKE ?".into());
+                p.push(V::Text(format!("%{}%", n.trim().to_lowercase())));
+            }
         }
         if let Some(b) = q.larger_than {
             w.push("COALESCE(m.size,0) > ?".into());
@@ -951,5 +1054,37 @@ mod tests {
         assert_eq!(db.tag_id_by_name("edital").as_deref(), Some("t1"));
         db.doc_delete("tags", "t1").unwrap();
         assert!(db.doc_get("tags", "t1").unwrap().is_none());
+    }
+
+    #[test]
+    fn attachment_content_search_and_batch_flags() {
+        let db = Db::memory();
+        db.save_folder(&Folder { account_id: "a1".into(), path: "INBOX".into(), name: "INBOX".into(), role: "inbox".into(), unread: 0, total: 0 }).unwrap();
+        let mut m = msg("a1:INBOX:10", "INBOX", "Documentos do mês", "marcela@ex.com", "2026-12-10T10:00:00Z");
+        m.uid = 10;
+        m.has_attachments = true;
+        db.insert_message(&m, "Segue em anexo.", None).unwrap();
+        db.set_attachment_names(&m.id, &["Conta_LUZ_Nivan-253,19.pdf".into()]).unwrap();
+        assert_eq!(db.unindexed_attachment_messages("a1", 10), vec!["a1:INBOX:10"]);
+
+        db.save_attachment_text(&m.id, &[("Conta_LUZ_Nivan-253,19.pdf".into(), "Locação carro 2604,11 Pagamento Cemig energia elétrica".into())]).unwrap();
+        assert!(db.unindexed_attachment_messages("a1", 10).is_empty());
+
+        // Busca normal encontra termo que só existe dentro do anexo (com ou sem acento)
+        let r = db.query(&MessageQuery { text: Some("Cemig".into()), ..Default::default() }).unwrap();
+        assert_eq!(r.len(), 1);
+        let r2 = db.query(&MessageQuery { text: Some("locacao eletrica".into()), ..Default::default() }).unwrap();
+        assert_eq!(r2.len(), 1);
+        // Operador anexo: encontra conteúdo interno do anexo
+        let r3 = db.query(&MessageQuery { text: Some("anexo:energia".into()), ..Default::default() }).unwrap();
+        assert_eq!(r3.len(), 1);
+        // Filtro da aba Anexos também busca dentro do conteúdo
+        let r4 = db.query(&MessageQuery { folder_role: Some("all".into()), has_attachments: Some(true), attachment_name: Some("Cemig".into()), ..Default::default() }).unwrap();
+        assert_eq!(r4.len(), 1);
+
+        // Atualização de flags em lote
+        db.batch_set_flags_by_uid("a1", "INBOX", &[(10, true, true, false)]).unwrap();
+        let updated = db.summary(&m.id).unwrap();
+        assert!(updated.seen && updated.flagged);
     }
 }

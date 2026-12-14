@@ -1,20 +1,32 @@
 // Prévia de anexos: imagens (zoom), PDF (pdf.js, funciona em qualquer webview), texto/código/CSV,
 // HTML isolado, áudio e vídeo. Outros tipos mostram ícone e botão Salvar.
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, File as FileIcon, FileText, Maximize, Minus, Plus, Scan } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ChevronLeft, ChevronRight, Download, File as FileIcon, FileText, Maximize, Minus, Plus, Scan } from 'lucide-react';
 import '../i18n/editor';
 import { useT } from '../i18n';
 import { Button, IconButton, Modal, Spinner } from './index';
 import './file-preview.css';
+
+export interface PreviewItem {
+  name: string;
+  mime: string;
+  size?: number;
+}
 
 export interface FilePreviewProps {
   name: string;
   mime: string;
   dataBase64?: string;
   url?: string;
+  loading?: boolean;
   onClose: () => void;
   /** Ação de salvar personalizada (ex.: diálogo nativo). Sem ela, usa download do navegador. */
   onSave?: () => void;
+  /** Lista de anexos para navegar sem fechar o modal (estilo Gmail). */
+  items?: PreviewItem[];
+  currentIndex?: number;
+  onNavigate?: (index: number) => void;
+  extraFooter?: ReactNode;
 }
 
 type Kind = 'image' | 'pdf' | 'text' | 'csv' | 'html' | 'audio' | 'video' | 'other';
@@ -72,6 +84,9 @@ function PdfView({ bytes }: { bytes: Uint8Array }) {
   const [error, setError] = useState(false);
   useEffect(() => {
     let cancelled = false;
+    setState(null);
+    setError(false);
+    if (host.current) host.current.innerHTML = '';
     (async () => {
       try {
         const pdfjs = await import('pdfjs-dist');
@@ -125,6 +140,7 @@ function PdfView({ bytes }: { bytes: Uint8Array }) {
 function ImageView({ src, name }: { src: string; name: string }) {
   const t = useT();
   const [zoom, setZoom] = useState<number | 'fit'>('fit');
+  useEffect(() => { setZoom('fit'); }, [src]);
   const z = zoom === 'fit' ? 1 : zoom;
   return (
     <div className="fp-image">
@@ -142,7 +158,7 @@ function ImageView({ src, name }: { src: string; name: string }) {
   );
 }
 
-export function FilePreview({ name, mime, dataBase64, url, onClose, onSave }: FilePreviewProps) {
+export function FilePreview({ name, mime, dataBase64, url, loading, onClose, onSave, items, currentIndex, onNavigate, extraFooter }: FilePreviewProps) {
   const t = useT();
   const kind = previewKind(name, mime);
   const bytes = useMemo(() => (dataBase64 ? b64ToBytes(dataBase64) : null), [dataBase64]);
@@ -152,11 +168,35 @@ export function FilePreview({ name, mime, dataBase64, url, onClose, onSave }: Fi
   useEffect(() => () => { if (data && blobUrl.startsWith('blob:')) URL.revokeObjectURL(blobUrl); }, [blobUrl, data]);
   // PDF/texto a partir de URL: baixa os bytes (somente quando necessário)
   useEffect(() => {
+    setRemote(null);
     if (bytes || !url || !['pdf', 'text', 'csv', 'html'].includes(kind)) return;
     let alive = true;
     void fetch(url).then((r) => r.arrayBuffer()).then((b) => alive && setRemote(new Uint8Array(b))).catch(() => {});
     return () => { alive = false; };
   }, [bytes, url, kind]);
+
+  const multi = Boolean(items && items.length > 1 && currentIndex !== undefined && onNavigate);
+  const total = items?.length ?? 1;
+  const pos = currentIndex ?? 0;
+  const goPrev = () => { if (multi && onNavigate) onNavigate((pos - 1 + total) % total); };
+  const goNext = () => { if (multi && onNavigate) onNavigate((pos + 1) % total); };
+
+  // Setas do teclado para alternar entre anexos no modal (estilo Gmail)
+  useEffect(() => {
+    if (!multi || !onNavigate) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); onNavigate((pos - 1 + total) % total); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); onNavigate((pos + 1) % total); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [multi, onNavigate, pos, total]);
+
+  const stripRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const activePill = stripRef.current?.querySelector('.fp-pill.is-active');
+    activePill?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  }, [pos]);
 
   const text = useMemo(() => {
     if (!data || !['text', 'csv', 'html'].includes(kind)) return null;
@@ -175,7 +215,8 @@ export function FilePreview({ name, mime, dataBase64, url, onClose, onSave }: Fi
   };
 
   let body: React.ReactNode;
-  if (kind === 'image' && blobUrl) body = <ImageView src={blobUrl} name={name} />;
+  if (loading) body = <div className="fp-loading"><Spinner /> {t('fp.loading')}</div>;
+  else if (kind === 'image' && blobUrl) body = <ImageView src={blobUrl} name={name} />;
   else if (kind === 'pdf') body = data ? <PdfView bytes={data} /> : <div className="fp-loading"><Spinner /> {t('fp.loading')}</div>;
   else if (kind === 'audio' && blobUrl) body = <div className="fp-media"><audio src={blobUrl} controls /></div>;
   else if (kind === 'video' && blobUrl) body = <div className="fp-media"><video src={blobUrl} controls /></div>;
@@ -199,10 +240,43 @@ export function FilePreview({ name, mime, dataBase64, url, onClose, onSave }: Fi
     </div>
   );
 
+  const subtitle = multi ? `${pos + 1} / ${total} · ${mime || t('fp.title')}` : (mime || t('fp.title'));
+
   return (
-    <Modal open onClose={onClose} width={980} className="fp-modal" icon={<FileText size={20} />} title={name} subtitle={mime || t('fp.title')}
-      footer={<><Button onClick={onClose}>{t('common.close')}</Button><Button variant="primary" icon={<Download size={16} />} onClick={save}>{t('fp.save')}</Button></>}>
-      <div className={`fp-body fp-${kind}`}>{body}</div>
+    <Modal open onClose={onClose} width={980} className="fp-modal" icon={<FileText size={20} />} title={name} subtitle={subtitle}
+      footer={
+        <>
+          {multi && (
+            <div className="fp-foot-nav">
+              <IconButton size="sm" className="bordered" label={t('fp.prev')} icon={<ChevronLeft size={16} />} onClick={goPrev} />
+              <span className="fp-counter">{pos + 1} / {total}</span>
+              <IconButton size="sm" className="bordered" label={t('fp.next')} icon={<ChevronRight size={16} />} onClick={goNext} />
+            </div>
+          )}
+          {extraFooter}
+          <Button onClick={onClose}>{t('common.close')}</Button>
+          <Button variant="primary" icon={<Download size={16} />} onClick={save}>{t('fp.save')}</Button>
+        </>
+      }>
+      <div className="fp-stage">
+        {multi && (
+          <>
+            <button type="button" className="fp-nav fp-nav-prev" aria-label={t('fp.prev')} title={t('fp.prev')} onClick={goPrev}><ChevronLeft size={22} /></button>
+            <button type="button" className="fp-nav fp-nav-next" aria-label={t('fp.next')} title={t('fp.next')} onClick={goNext}><ChevronRight size={22} /></button>
+          </>
+        )}
+        <div className={`fp-body fp-${kind}`}>{body}</div>
+        {multi && items && (
+          <div className="fp-strip" ref={stripRef} role="tablist">
+            {items.map((it, i) => (
+              <button key={`${i}-${it.name}`} type="button" role="tab" aria-selected={i === pos} className={`fp-pill ${i === pos ? 'is-active' : ''}`} onClick={() => onNavigate?.(i)} title={it.name}>
+                <span className="fp-pill-idx">{i + 1}</span>
+                <span className="fp-pill-name">{it.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
     </Modal>
   );
 }

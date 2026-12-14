@@ -39,4 +39,17 @@
 .fp-empty strong { color: var(--text); }
 .fp-empty p { margin: 0 0 8px; }
 .fp-empty-icon { width: 72px; height: 72px; border-radius: 20px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-soft-text); }
-@media (max-width: 700px) { .fp-body { max-height: calc(100dvh - 180px); } .fp-html { height: calc(100dvh - 220px); } }
+.fp-stage { position: relative; display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.fp-nav { position: absolute; top: 50%; transform: translateY(-50%); z-index: 4; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--border-strong); background: color-mix(in srgb, var(--surface) 92%, transparent); color: var(--text); display: grid; place-items: center; cursor: pointer; box-shadow: var(--shadow); transition: transform .12s, background .12s, border-color .12s; }
+.fp-nav:hover { background: var(--surface); border-color: var(--accent); color: var(--accent-text); transform: translateY(-50%) scale(1.06); }
+.fp-nav-prev { left: 12px; }
+.fp-nav-next { right: 12px; }
+.fp-strip { display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: var(--surface); border-top: 1px solid var(--border); overflow-x: auto; scrollbar-width: thin; }
+.fp-pill { flex: none; max-width: 220px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 12px; font-weight: 500; cursor: pointer; transition: border-color .12s, background .12s, color .12s; }
+.fp-pill:hover { border-color: var(--border-strong); background: var(--hover); }
+.fp-pill.is-active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-soft-text); font-weight: 600; }
+.fp-pill-idx { font-size: 11px; opacity: .75; flex: none; }
+.fp-pill-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-foot-nav { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; }
+.fp-counter { font-size: 12.5px; font-weight: 600; color: var(--muted); min-width: 44px; text-align: center; }
+@media (max-width: 700px) { .fp-body { max-height: calc(100dvh - 220px); } .fp-html { height: calc(100dvh - 260px); } .fp-nav { width: 36px; height: 36px; } .fp-nav-prev { left: 6px; } .fp-nav-next { right: 6px; } }

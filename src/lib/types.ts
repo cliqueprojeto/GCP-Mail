@@ -252,7 +252,6 @@ export type Collection =
   | 'reminders'
   | 'calendarEvents'
   | 'syncOutbox'
-  | 'webapps'
   | 'tasks'
   | 'writing'
   | 'phrases';

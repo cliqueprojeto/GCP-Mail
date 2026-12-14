@@ -40,7 +40,6 @@ const shots = [
   ['tarefas', async (p) => { await p.click('.sb-item:has-text("Tarefas")'); await p.waitForTimeout(500); await p.click('button:has-text("Kanban")'); }],
   ['calendario', async (p) => { await p.click('.sb-item:has-text("Calendário")'); await p.waitForTimeout(400); await p.click('button:has-text("Semana")'); }],
   ['contatos', async (p) => { await p.click('.sb-item:has-text("Contatos")'); await p.waitForTimeout(400); await p.click('.ct-row >> nth=0').catch(() => {}); await p.waitForTimeout(300); await p.click('.toast button').catch(() => {}); await p.waitForTimeout(300); await p.click('.toast button').catch(() => {}); }],
-  ['webapps', async (p) => { await p.click('.wa-dock-btn[aria-label="WhatsApp Web"]'); await p.waitForTimeout(400); await p.click('.sb-item:has-text("WebApps")'); }],
   ['temas', async (p) => { await p.click('.sb-item:has-text("Configurações")'); await p.waitForTimeout(300); await p.click('.settings-nav-item >> nth=1'); }],
   ['conta', null],
   // Temas escuros

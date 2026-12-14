@@ -1,5 +1,6 @@
 //! Núcleo independente do Tauri (testável isoladamente).
 pub mod ai;
+pub mod att_text;
 pub mod backup;
 pub mod cloud;
 pub mod db;

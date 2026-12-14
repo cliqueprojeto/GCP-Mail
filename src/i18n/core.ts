@@ -43,7 +43,7 @@ export default defineBundle({
   'common.demo': ['Modo demonstração', 'Demo mode', 'Modo demostración'],
 
   'nav.compose': ['Escrever', 'Compose', 'Redactar'],
-  'nav.searchPlaceholder': ['Buscar e-mails…', 'Search mail…', 'Buscar correos…'],
+  'nav.searchPlaceholder': ['Buscar e-mails e dentro de anexos…', 'Search mail and inside attachments…', 'Buscar correos y dentro de adjuntos…'],
   'nav.inbox': ['Caixa de entrada', 'Inbox', 'Bandeja de entrada'],
   'nav.starred': ['Favoritos', 'Starred', 'Destacados'],
   'nav.totalCount': ['{n} e-mails no total', '{n} emails in total', '{n} correos en total'],
@@ -67,7 +67,6 @@ export default defineBundle({
   'nav.searchAccounts': ['Buscar conta…', 'Search account…', 'Buscar cuenta…'],
   'nav.serverFolders': ['Pastas do servidor', 'Server folders', 'Carpetas del servidor'],
   'nav.tasks': ['Tarefas', 'Tasks', 'Tareas'],
-  'nav.webapps': ['WebApps', 'Web apps', 'WebApps'],
   'nav.expand': ['Expandir menu', 'Expand menu', 'Expandir menú'],
   'nav.showNames': ['Mostrar nomes das contas', 'Show account names', 'Mostrar nombres de cuentas'],
   'nav.hideNames': ['Ocultar nomes das contas (privacidade)', 'Hide account names (privacy)', 'Ocultar nombres de cuentas (privacidad)'],
@@ -90,6 +89,9 @@ export default defineBundle({
   'top.theme': ['Alternar claro/escuro', 'Toggle light/dark', 'Alternar claro/oscuro'],
   'top.notifications': ['Notificações', 'Notifications', 'Notificaciones'],
   'top.sync': ['Sincronizar agora (Ctrl+R)', 'Sync now (Ctrl+R)', 'Sincronizar ahora (Ctrl+R)'],
+  'top.syncAll': ['Sincronizar todas as contas', 'Sync all accounts', 'Sincronizar todas las cuentas'],
+  'top.syncOne': ['Sincronizar só esta conta agora', 'Sync only this account now', 'Sincronizar solo esta cuenta ahora'],
+  'top.syncAccount': ['Verificar conta agora (rápido)', 'Check account now (fast)', 'Comprobar cuenta ahora (rápido)'],
   'top.support': ['Apoie o projeto', 'Support the project', 'Apoya el proyecto'],
   'top.noNotifications': ['Nenhuma notificação nova.', 'No new notifications.', 'No hay notificaciones nuevas.'],
 

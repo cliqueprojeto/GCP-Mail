@@ -1,18 +1,23 @@
 import { useState } from 'react';
-import { Bell, Bot, Download, Heart, Menu as MenuIcon, Moon, RefreshCw, Sun } from 'lucide-react';
+import { Bell, Bot, ChevronDown, Download, Heart, Menu as MenuIcon, Moon, RefreshCw, Sun } from 'lucide-react';
 import { useApp } from '../store/app';
 import { useT, type Lang } from '../i18n';
 import { IconButton, Menu } from '../ui';
-import { syncAll } from '../lib/bootstrap';
+import { syncAccountNow, syncAll } from '../lib/bootstrap';
 import { currentThemeBase } from '../theme/useTheme';
 import { isDark } from '../theme/color';
 import { UpdateDialog } from './UpdateDialog';
+import { ProviderIcon } from '../ui/ProviderIcon';
+import { useAccountLabel } from '../lib/accountLabel';
 
 export function Topbar({ onMenu }: { onMenu: () => void }) {
   const t = useT();
   const s = useApp();
+  const label = useAccountLabel();
   const [updateOpen, setUpdateOpen] = useState(false);
-  const syncing = Object.values(s.syncing).some(Boolean);
+  const activeId = s.settings.activeAccountId ?? null;
+  const activeAcc = activeId ? s.accounts.find((a) => a.id === activeId) : null;
+  const syncing = activeAcc ? Boolean(s.syncing[activeAcc.id]) : Object.values(s.syncing).some(Boolean);
   const dark = isDark(currentThemeBase(s.settings).bg);
   const toggleTheme = () => {
     const st = s.settings;
@@ -20,6 +25,10 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
     s.patchSettings({ theme: dark ? st.lightTheme : st.darkTheme });
   };
   const langs: Lang[] = ['pt', 'en', 'es'];
+  const primarySync = () => {
+    if (activeAcc) void syncAccountNow(activeAcc.id);
+    else void syncAll();
+  };
   return (
     <header className="topbar">
       <IconButton className="topbar-menu" label="Menu" icon={<MenuIcon size={20} />} onClick={onMenu} />
@@ -30,7 +39,35 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
             <Download size={15} /><span>{t('top.update', { v: s.updateAvailable.version })}</span>
           </button>
         )}
-        <IconButton label={t('top.sync')} icon={<RefreshCw size={18} className={syncing ? 'spin' : ''} />} onClick={() => void syncAll()} className="bordered" />
+        <div className="topbar-sync-group">
+          <IconButton
+            label={activeAcc ? `${t('top.syncOne')} (${label(activeAcc)})` : t('top.syncAll')}
+            icon={<RefreshCw size={18} className={syncing ? 'spin' : ''} />}
+            onClick={primarySync}
+            className="bordered"
+          />
+          {s.accounts.length > 1 && (
+            <Menu
+              align="right"
+              width={290}
+              trigger={(open) => (
+                <button type="button" className="topbar-sync-caret" aria-label={t('top.syncAccount')} title={t('top.syncAccount')} onClick={open}>
+                  <ChevronDown size={14} />
+                </button>
+              )}
+              items={[
+                { label: t('top.syncAll'), icon: <RefreshCw size={15} />, onClick: () => void syncAll() },
+                { divider: true, label: '' },
+                ...s.accounts.map((a) => ({
+                  label: label(a),
+                  icon: s.syncing[a.id] ? <RefreshCw size={15} className="spin" /> : <ProviderIcon id={a.provider} size={16} />,
+                  hint: '⚡',
+                  onClick: () => void syncAccountNow(a.id),
+                })),
+              ]}
+            />
+          )}
+        </div>
         <button className={`btn btn-sm topbar-assistant ${s.settings.aiPanel ? 'btn-soft' : 'btn-secondary'}`} onClick={() => s.patchSettings({ aiPanel: !s.settings.aiPanel })}>
           <Bot size={16} /><span>{t('top.assistant')}</span>
         </button>

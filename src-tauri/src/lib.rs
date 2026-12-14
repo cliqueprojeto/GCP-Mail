@@ -2,7 +2,6 @@
 pub mod commands;
 pub mod core;
 pub mod updater;
-pub mod webpanel;
 
 use std::sync::Arc;
 
@@ -37,10 +36,19 @@ fn start_background_sync(core: Arc<Core>) {
             if full {
                 last_full = std::time::Instant::now();
             }
-            for id in core.account_ids() {
-                let folder = if full { None } else { core.db.folder_by_role(&id, "inbox") };
-                let _ = core.sync_account(&id, folder, 100).await;
-            }
+            use futures::StreamExt;
+            let ids = core.account_ids();
+            futures::stream::iter(ids)
+                .map(|id| {
+                    let core = core.clone();
+                    async move {
+                        let folder = if full { None } else { core.db.folder_by_role(&id, "inbox") };
+                        let _ = core.sync_account(&id, folder, 100).await;
+                    }
+                })
+                .buffer_unordered(3)
+                .collect::<Vec<()>>()
+                .await;
         }
     });
 }
@@ -88,6 +96,58 @@ pub fn open_new_windows_externally(view: &webkit2gtk::WebView, app: tauri::AppHa
         }
         decision.ignore();
         true
+    });
+}
+
+/// Linux (WebKitGTK): arquivos soltos de fora (gerenciador de arquivos) na janela principal viram anexos
+/// em vez de o WebKit navegar para o arquivo.
+#[cfg(target_os = "linux")]
+pub fn install_external_file_drop(view: &webkit2gtk::WebView) {
+    use gtk::prelude::*;
+    use std::cell::RefCell;
+    use webkit2gtk::WebViewExt;
+    thread_local! {
+        static DROPPING: RefCell<Option<(i32, i32)>> = const { RefCell::new(None) };
+    }
+    let uri_list = gtk::gdk::Atom::intern("text/uri-list");
+    let wants = move |_w: &webkit2gtk::WebView, ctx: &gtk::gdk::DragContext| -> bool {
+        if ctx.drag_get_source_widget().is_some() {
+            return false;
+        }
+        ctx.list_targets().contains(&uri_list)
+    };
+    let w1 = wants.clone();
+    view.connect_drag_motion(move |w, ctx, _x, _y, time| {
+        if !w1(w, ctx) {
+            return false;
+        }
+        ctx.drag_status(gtk::gdk::DragAction::COPY, time);
+        true
+    });
+    let w2 = wants.clone();
+    view.connect_drag_drop(move |w, ctx, x, y, time| {
+        if !w2(w, ctx) {
+            return false;
+        }
+        DROPPING.with(|d| *d.borrow_mut() = Some((x, y)));
+        w.drag_get_data(ctx, &uri_list, time);
+        true
+    });
+    view.connect_drag_data_received(move |w, ctx, _x, _y, data, _info, time| {
+        let Some((x, y)) = DROPPING.with(|d| d.borrow_mut().take()) else { return };
+        w.stop_signal_emission_by_name("drag-data-received");
+        let paths: Vec<String> = data
+            .uris()
+            .iter()
+            .filter_map(|u| gtk::glib::filename_from_uri(u.as_str()).ok().map(|(p, _)| p.to_string_lossy().into_owned()))
+            .filter(|p| std::path::Path::new(p).is_file())
+            .collect();
+        ctx.drag_finish(!paths.is_empty(), false, time);
+        if !paths.is_empty() {
+            let js = format!("window.__gcpExternalDrop && window.__gcpExternalDrop({}, {}, {});", serde_json::json!(paths), x, y);
+            #[allow(deprecated)]
+            w.run_javascript(&js, None::<&gtk::gio::Cancellable>, |_| {});
+        }
     });
 }
 
@@ -155,7 +215,7 @@ pub fn run() {
                         context.set_spell_checking_enabled(true);
                     }
                     crate::open_new_windows_externally(&view, app_handle.clone());
-                    crate::webpanel::imp::init(&view);
+                    crate::install_external_file_drop(&view);
                     if let Some(settings) = WebViewExt::settings(&view) {
                         settings.set_enable_media_stream(true);
                         settings.set_enable_mediasource(true);
@@ -174,10 +234,6 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            webpanel::webapp_panel_open,
-            webpanel::webapp_panel_set_bounds,
-            webpanel::webapp_panel_action,
-            webpanel::webapp_panel_hide_all,
             commands::app_info,
             commands::providers_list,
             commands::provider_autoconfig,
@@ -187,6 +243,7 @@ pub fn run() {
             commands::account_remove,
             commands::accounts_list,
             commands::sync_account,
+            commands::sync_account_priority,
             commands::folders_list,
             commands::messages_query,
             commands::messages_count,

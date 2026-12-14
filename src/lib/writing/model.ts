@@ -104,27 +104,37 @@ export function learn(model: WritingModel, text: string, weight = 1) {
   prune(model);
 }
 
-function topKeys(map: Record<string, number>, max: number) {
+function topKeys(map: Record<string, number>, max: number): boolean {
   const keys = Object.keys(map);
-  if (keys.length <= max) return;
+  if (keys.length <= max) return false;
   keys.sort((a, b) => map[b] - map[a]);
-  for (const k of keys.slice(max)) delete map[k];
+  for (let i = max; i < keys.length; i++) delete map[keys[i]];
+  return true;
 }
 
 export function prune(model: WritingModel) {
-  topKeys(model.words, LIMITS.words);
+  const prunedWords = topKeys(model.words, LIMITS.words);
   // frases vistas uma vez só são ruído: saem primeiro
   if (Object.keys(model.phrases).length > LIMITS.phrases) {
-    for (const [k, v] of Object.entries(model.phrases)) if (v < 2) delete model.phrases[k];
+    for (const k in model.phrases) if (model.phrases[k] < 2) delete model.phrases[k];
     topKeys(model.phrases, LIMITS.phrases);
   }
   const ctx = Object.keys(model.next);
   if (ctx.length > LIMITS.next) {
-    const total = (k: string) => Object.values(model.next[k]).reduce((a, b) => a + b, 0);
-    ctx.sort((a, b) => total(b) - total(a));
-    for (const k of ctx.slice(LIMITS.next)) delete model.next[k];
+    // Pré-calcula os totais uma vez (evita O(N log N) alocações durante a ordenação)
+    const totals = new Map<string, number>();
+    for (const k of ctx) {
+      let sum = 0;
+      const inner = model.next[k];
+      for (const w in inner) sum += inner[w];
+      totals.set(k, sum);
+    }
+    ctx.sort((a, b) => (totals.get(b) ?? 0) - (totals.get(a) ?? 0));
+    for (let i = LIMITS.next; i < ctx.length; i++) delete model.next[ctx[i]];
   }
-  for (const f of Object.keys(model.forms)) if (!(f in model.words)) delete model.forms[f];
+  if (prunedWords) {
+    for (const f in model.forms) if (!(f in model.words)) delete model.forms[f];
+  }
   if (model.learned.length > LIMITS.learned) model.learned = model.learned.slice(-LIMITS.learned);
 }
 

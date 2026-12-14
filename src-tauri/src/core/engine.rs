@@ -356,6 +356,41 @@ impl Core {
         }
     }
 
+    /// Sincronização individual rápida (prioritária): verifica apenas a Caixa de entrada da conta escolhida,
+    /// sem aguardar fila de outras contas nem pastas secundárias ou backfill de anexos.
+    pub async fn sync_account_priority(&self, account_id: &str) -> SyncReport {
+        let acc = match self.db.account(account_id) {
+            Ok(a) => a,
+            Err(e) => return SyncReport { account_id: account_id.into(), ok: false, error_code: Some("unknown".into()), error_detail: Some(e), ..Default::default() },
+        };
+        let inbox = self.db.folder_by_role(account_id, "inbox").or_else(|| Some("INBOX".into()));
+        let res = match acc.config.incoming_protocol {
+            IncomingProtocol::Imap => self.sync_imap(&acc, inbox, 60).await,
+            IncomingProtocol::Pop3 => self.sync_pop(&acc, 60).await,
+        };
+        let mut acc2 = self.db.account(account_id).unwrap_or(acc);
+        match res {
+            Ok((new_msgs, folders, inbox_new)) => {
+                acc2.last_sync = Some(chrono::Utc::now().to_rfc3339());
+                acc2.status = Some("ok".into());
+                acc2.last_error = None;
+                let _ = self.db.save_account(&acc2);
+                if inbox_new > 0 {
+                    self.emit("mail-new", json!({"accountId": account_id, "count": inbox_new}));
+                }
+                self.emit("sync-progress", json!({"accountId": account_id, "stage": "done", "done": 1, "total": 1}));
+                SyncReport { account_id: account_id.into(), ok: true, new_messages: new_msgs, folders, error_code: None, error_detail: None }
+            }
+            Err(e) => {
+                acc2.status = Some("error".into());
+                acc2.last_error = Some(e.code.clone());
+                let _ = self.db.save_account(&acc2);
+                self.emit("sync-progress", json!({"accountId": account_id, "stage": "error", "done": 0, "total": 0}));
+                SyncReport { account_id: account_id.into(), ok: false, new_messages: 0, folders: 0, error_code: Some(e.code), error_detail: Some(e.detail) }
+            }
+        }
+    }
+
     async fn sync_imap(&self, acc: &Account, only: Option<String>, limit: u32) -> MResult<(u32, u32, u32)> {
         self.emit("sync-progress", json!({"accountId": acc.id, "stage": "connect", "done": 0, "total": 1}));
         let mut g = self.session(acc).await?;
@@ -420,18 +455,21 @@ impl Core {
                 }
             }
             let max_uid = self.db.max_uid(&acc.id, &f.path);
-            // Atualiza flags e remoções das mensagens recentes já conhecidas.
+            // Atualiza flags e remoções das mensagens recentes já conhecidas (em lote numa única transação).
             let recent = self.db.recent_uids(&acc.id, &f.path, 300);
             if !recent.is_empty() {
                 if let Ok(flags) = imap::fetch_flags_kw(s, &recent).await {
                     let present: std::collections::HashSet<u32> = flags.iter().map(|f| f.0).collect();
+                    let batch: Vec<(u32, bool, bool, bool)> = flags.iter().map(|(u, s, fl, a, _)| (*u, *s, *fl, *a)).collect();
+                    let _ = self.db.batch_set_flags_by_uid(&acc.id, &f.path, &batch);
                     // palavras-chave do servidor (outros clientes) viram os marcadores de mesmo nome aqui
                     let by_kw: HashMap<String, String> = if is_gmail(acc) { HashMap::new() } else { self.tag_names().into_iter().map(|(id, n)| (imap::keyword_for(&n), id)).collect() };
-                    for (uid, seen, flagged, answered, kws) in &flags {
-                        let _ = self.db.set_flags_by_uid(&acc.id, &f.path, *uid, *seen, *flagged, *answered);
-                        let ids: Vec<String> = kws.iter().filter_map(|k| by_kw.get(&k.to_lowercase()).cloned()).collect();
-                        if !ids.is_empty() {
-                            let _ = self.db.add_tags_if_missing(&format!("{}:{}:{}", acc.id, f.path, uid), &ids);
+                    if !by_kw.is_empty() {
+                        for (uid, _, _, _, kws) in &flags {
+                            let ids: Vec<String> = kws.iter().filter_map(|k| by_kw.get(&k.to_lowercase()).cloned()).collect();
+                            if !ids.is_empty() {
+                                let _ = self.db.add_tags_if_missing(&format!("{}:{}:{}", acc.id, f.path, uid), &ids);
+                            }
                         }
                     }
                     let gone: Vec<String> = recent.iter().filter(|u| !present.contains(u)).map(|u| format!("{}:{}:{}", acc.id, f.path, u)).collect();
@@ -858,51 +896,112 @@ impl Core {
 
     pub async fn server_search(&self, account_id: &str, text: &str) -> Result<u32, String> {
         let acc = self.db.account(account_id)?;
-        if acc.config.incoming_protocol != IncomingProtocol::Imap || text.trim().is_empty() {
+        let q = text.trim();
+        if q.is_empty() {
             return Ok(0);
         }
-        let mut folders: Vec<String> = vec![];
-        if let Some(i) = self.db.folder_by_role(account_id, "inbox") {
-            folders.push(i);
-        }
-        if let Some(a) = self.db.folder_by_role(account_id, "all") {
-            folders.push(a);
-        } else {
-            for r in ["archive", "sent"] {
-                if let Some(f) = self.db.folder_by_role(account_id, r) {
-                    folders.push(f);
-                }
-            }
-        }
-        if folders.is_empty() {
-            folders.push("INBOX".into());
-        }
-        let ctx = self.classify_ctx();
-        let mut g = self.session(&acc).await.map_err(|e| e.detail)?;
-        let s = g.as_mut().unwrap();
+        let mut new_att_ids: Vec<String> = vec![];
         let mut total = 0u32;
-        for f in folders {
-            let uids = match imap::search(s, &f, text).await {
-                Ok(u) => u,
-                Err(e) => {
-                    *g = None;
-                    return Err(e.detail);
+
+        if acc.config.incoming_protocol == IncomingProtocol::Imap {
+            let gmail = is_gmail(&acc);
+            let mut folders: Vec<String> = vec![];
+            if let Some(a) = self.db.folder_by_role(account_id, "all") {
+                // No Gmail, "Todos os e-mails" já cobre todas as pastas (exceto spam/lixeira) numa busca só.
+                folders.push(a);
+            } else {
+                if let Some(i) = self.db.folder_by_role(account_id, "inbox") {
+                    folders.push(i);
                 }
-            };
-            total += uids.len() as u32;
-            let mut list: Vec<u32> = uids.into_iter().collect();
-            list.sort_unstable_by(|a, b| b.cmp(a));
-            list.truncate(200);
-            let missing: Vec<u32> = list.into_iter().filter(|u| self.db.summary(&format!("{}:{}:{}", acc.id, f, u)).is_err()).collect();
-            for chunk in missing.chunks(50) {
-                let fetched = imap::fetch_uids(s, chunk).await.map_err(|e| e.detail)?;
-                for fx in fetched {
-                    let _ = self.store_parsed(&acc, &f, fx.uid, &fx.partial, (fx.seen, fx.flagged, fx.answered), fx.size, fx.internal_date.clone(), fx.bs_attachment, &ctx, None);
-                    let _ = self.db.set_attachment_names(&format!("{}:{}:{}", acc.id, f, fx.uid), &fx.attachment_names);
+                for r in ["archive", "sent"] {
+                    if let Some(f) = self.db.folder_by_role(account_id, r) {
+                        folders.push(f);
+                    }
                 }
             }
+            if folders.is_empty() {
+                folders.push("INBOX".into());
+            }
+            let ctx = self.classify_ctx();
+            let mut g = self.session(&acc).await.map_err(|e| e.detail)?;
+            let s = g.as_mut().unwrap();
+            for f in &folders {
+                let uids = match imap::search(s, f, q, gmail).await {
+                    Ok(u) => u,
+                    Err(e) => {
+                        *g = None;
+                        return Err(e.detail);
+                    }
+                };
+                total += uids.len() as u32;
+                let mut list: Vec<u32> = uids.into_iter().collect();
+                list.sort_unstable_by(|a, b| b.cmp(a));
+                list.truncate(200);
+                let missing: Vec<u32> = list.iter().copied().filter(|u| self.db.summary(&format!("{}:{}:{}", acc.id, f, u)).is_err()).collect();
+                for chunk in missing.chunks(50) {
+                    let fetched = imap::fetch_uids(s, chunk).await.map_err(|e| e.detail)?;
+                    for fx in fetched {
+                        let id = format!("{}:{}:{}", acc.id, f, fx.uid);
+                        let _ = self.store_parsed(&acc, f, fx.uid, &fx.partial, (fx.seen, fx.flagged, fx.answered), fx.size, fx.internal_date.clone(), fx.bs_attachment, &ctx, None);
+                        let _ = self.db.set_attachment_names(&id, &fx.attachment_names);
+                        if fx.bs_attachment.unwrap_or(false) || !fx.attachment_names.is_empty() {
+                            new_att_ids.push(id);
+                        }
+                    }
+                }
+                // Também inclui na indexação de anexos mensagens já baixadas que o servidor (ex.: Gmail X-GM-RAW) encontrou
+                for u in list.into_iter().take(40) {
+                    let id = format!("{}:{}:{}", acc.id, f, u);
+                    if !new_att_ids.contains(&id) {
+                        if let Ok(m) = self.db.summary(&id) {
+                            if m.has_attachments && self.db.body(&id).is_none() {
+                                new_att_ids.push(id);
+                            }
+                        }
+                    }
+                }
+            }
+            drop(g);
         }
-        Ok(total)
+
+        // Indexa o conteúdo dos anexos encontrados pelo servidor para a busca local (FTS5) exibir imediatamente
+        for id in new_att_ids.into_iter().take(30) {
+            let _ = self.raw_body(&id).await;
+        }
+
+        // Verifica quantos resultados já aparecem localmente
+        let local_query = MessageQuery {
+            account_ids: Some(vec![account_id.to_string()]),
+            folder_role: Some("all".into()),
+            text: Some(q.to_string()),
+            limit: Some(50),
+            ..Default::default()
+        };
+        let mut matched = self.db.count(&local_query).unwrap_or(0);
+
+        // Se ainda não encontrou (ex.: servidor IMAP comum não indexa PDF/DOCX), indexa anexos locais ainda não lidos
+        if matched == 0 {
+            let unindexed = self.db.unindexed_attachment_messages(account_id, 30);
+            for id in unindexed {
+                let _ = self.raw_body(&id).await;
+            }
+            matched = self.db.count(&local_query).unwrap_or(0);
+        }
+
+        // Se ainda não encontrou nem no servidor nem nos locais, busca e baixa e-mails mais antigos e indexa seus anexos
+        if matched == 0 && acc.config.incoming_protocol == IncomingProtocol::Imap {
+            let target_role = if self.db.folder_by_role(account_id, "all").is_some() { "all" } else { "inbox" };
+            let fetched_older = self.fetch_older(account_id, None, Some(target_role.into()), 150).await.unwrap_or(0);
+            if fetched_older > 0 {
+                let unindexed = self.db.unindexed_attachment_messages(account_id, 25);
+                for id in unindexed {
+                    let _ = self.raw_body(&id).await;
+                }
+                matched = self.db.count(&local_query).unwrap_or(0);
+            }
+        }
+
+        Ok(matched.max(total))
     }
 
     /// Baixa do servidor até `count` mensagens mais antigas que a mais antiga já sincronizada na pasta

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { Account, Category, FolderRole, MessageFull, Space, Tag } from '../lib/types';
 import type { Lang } from '../i18n';
 
-export type View = 'mail' | 'neuro' | 'calendar' | 'tasks' | 'contacts' | 'campaigns' | 'templates' | 'webapps' | 'settings' | 'support' | 'about';
+export type View = 'mail' | 'neuro' | 'calendar' | 'tasks' | 'contacts' | 'campaigns' | 'templates' | 'settings' | 'support' | 'about';
 
 export interface Settings {
   theme: string; // id do tema ou 'system'

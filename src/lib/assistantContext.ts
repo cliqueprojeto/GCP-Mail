@@ -129,7 +129,7 @@ function settingsContext(): AssistantContext {
 }
 
 function genericContext(view: View): AssistantContext {
-  const names: Record<string, string> = { webapps: 'WebApps (sites integrados ao lado do e-mail)', support: 'Apoie o projeto', about: 'Sobre o GCP-Mail' };
+  const names: Record<string, string> = { support: 'Apoie o projeto', about: 'Sobre o GCP-Mail' };
   return { labelKey: 'as.ctx.screen', text: `Tela: ${names[view] ?? view}.`, suggestions: ['as.q3', 'as.q4', 'as.qHelpScreen', 'as.qMailUnread'] };
 }
 

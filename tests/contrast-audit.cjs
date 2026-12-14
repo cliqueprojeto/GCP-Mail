@@ -9,7 +9,6 @@ const VIEWS = [
   ['Neuro Mails', null],
   ['Calendário', null],
   ['Tarefas', null],
-  ['WebApps', null],
   ['Contatos', null],
   ['Mail marketing', null],
   ['Modelos', null],

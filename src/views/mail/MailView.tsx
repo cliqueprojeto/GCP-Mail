@@ -58,14 +58,41 @@ function buildQuery(mb: Mailbox, accountsInScope: string[] | undefined, search: 
   return q;
 }
 
+/** Comparação rasa sem alocar JSON: muito mais rápida ao atualizar listas com centenas de e-mails. */
+export function sameMessageSummary(a: MessageSummary, b: MessageSummary): boolean {
+  if (a === b) return true;
+  if (
+    a.id !== b.id ||
+    a.seen !== b.seen ||
+    a.flagged !== b.flagged ||
+    a.answered !== b.answered ||
+    a.archived !== b.archived ||
+    a.category !== b.category ||
+    a.folder !== b.folder ||
+    a.subject !== b.subject ||
+    a.snippet !== b.snippet ||
+    a.date !== b.date ||
+    a.snoozedUntil !== b.snoozedUntil ||
+    a.resurfacedAt !== b.resurfacedAt ||
+    a.hasAttachments !== b.hasAttachments ||
+    a.tags.length !== b.tags.length
+  ) return false;
+  for (let i = 0; i < a.tags.length; i++) if (a.tags[i] !== b.tags[i]) return false;
+  const an = a.attachmentNames ?? [];
+  const bn = b.attachmentNames ?? [];
+  if (an.length !== bn.length) return false;
+  for (let i = 0; i < an.length; i++) if (an[i] !== bn[i]) return false;
+  return true;
+}
+
 /** Mantém os mesmos objetos das mensagens que não mudaram (as linhas não são redesenhadas). */
-function reuseRows(prev: MessageSummary[], next: MessageSummary[]): MessageSummary[] {
+export function reuseRows(prev: MessageSummary[], next: MessageSummary[]): MessageSummary[] {
   if (!prev.length) return next;
   const old = new Map(prev.map((m) => [m.id, m]));
   let same = prev.length === next.length;
   const out = next.map((m, i) => {
     const o = old.get(m.id);
-    const keep = o && JSON.stringify(o) === JSON.stringify(m) ? o : m;
+    const keep = o && sameMessageSummary(o, m) ? o : m;
     if (same && keep !== prev[i]) same = false;
     return keep;
   });
@@ -153,14 +180,16 @@ export function MailView() {
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { setChecked(new Set()); setLimit(PAGE); }, [mb, s.search]);
 
-  // Contadores de não lidos por categoria
+  // Contadores de não lidos por categoria (em paralelo)
   useEffect(() => {
     if (!showCats) return;
     let alive = true;
     (async () => {
+      const enabled = s.categories.filter((x) => x.enabled);
+      const vals = await Promise.all(enabled.map((c) => api.count({ accountIds: scopeIds, folderRole: 'inbox', category: c.id, unread: true }).catch(() => 0)));
       const next: Record<string, number> = {};
-      for (const c of s.categories.filter((x) => x.enabled)) next[c.id] = await api.count({ accountIds: scopeIds, folderRole: 'inbox', category: c.id, unread: true }).catch(() => 0);
-      if (alive) setCatCounts(next);
+      enabled.forEach((c, i) => { next[c.id] = vals[i]; });
+      if (alive) setCatCounts((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
     })();
     return () => { alive = false; };
   }, [showCats, s.categories, scopeIds, s.refreshTick]);
@@ -270,12 +299,14 @@ export function MailView() {
     await runExport(kind, fulls, { title });
   };
 
-  const searchServer = async () => {
+  const searchServer = async (term?: string) => {
+    const query = (term ?? s.search ?? attNameDeb).trim();
+    if (!query) return;
     setServerBusy(true);
     try {
       const ids = scopeIds ?? s.accounts.map((a) => a.id);
-      let n = 0;
-      for (const id of ids) n += await api.serverSearch(id, s.search).catch(() => 0);
+      const counts = await Promise.all(ids.map((id) => api.serverSearch(id, query).catch(() => 0)));
+      const n = counts.reduce((a, b) => a + b, 0);
       s.refresh();
       s.toast(`${n} ✓`, 'success');
     } finally { setServerBusy(false); }
@@ -297,7 +328,7 @@ export function MailView() {
         <div className="mail-head">
           <div className="mail-search" ref={searchBoxRef}>
             <Search size={17} className="mail-search-icon" />
-            <input id="global-search" className="input" placeholder={t('nav.searchPlaceholder')} value={searchText} onChange={(e) => setSearchText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { setSearchText(''); (e.target as HTMLInputElement).blur(); } }} />
+            <input id="global-search" className="input" placeholder={t('nav.searchPlaceholder')} value={searchText} onChange={(e) => setSearchText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { setSearchText(''); (e.target as HTMLInputElement).blur(); } else if (e.key === 'Enter' && searchText.trim() && !items.length && !serverBusy) { useApp.setState({ search: searchText }); void searchServer(searchText); } }} />
             {searchText && <button className="mail-search-clear" aria-label="Limpar" onClick={() => setSearchText('')}><X size={15} /></button>}
             <button className={`mail-search-adv ${criteriaActive(adv) ? 'on' : ''}`} aria-label={t('adv.title')} title={t('adv.title')} onClick={() => setAdvOpen(!advOpen)}><SlidersHorizontal size={16} /></button>
           </div>
@@ -417,12 +448,12 @@ export function MailView() {
               <MessageList items={items} selectedId={s.selectedId} checked={checked} onOpen={(m) => s.select(m.id)} onCheck={onCheck} showAccount={mb.scope !== 'account'} />
               {list.length >= limit
                 ? <div className="load-more"><Button size="sm" onClick={() => setLimit(limit + PAGE)}>{t('mail.loadMore')}</Button></div>
-                : s.search
-                  ? <div className="load-more load-older"><span className="muted">{t('mail.notFoundHint')}</span><Button size="sm" icon={<Server size={15} />} loading={serverBusy} onClick={() => void searchServer()}>{t('mail.searchServer')}</Button></div>
+                : (s.search || (mb.special === 'attachments' && attNameDeb.trim()))
+                  ? <div className="load-more load-older"><span className="muted">{t('mail.notFoundHint')}</span><Button size="sm" icon={<Server size={15} />} loading={serverBusy} onClick={() => void searchServer(s.search || attNameDeb)}>{t('mail.searchServer')}</Button></div>
                   : canFetchOlder && <div className="load-more load-older"><span className="muted">{t('mail.olderHint')}</span><Button size="sm" icon={<Server size={15} />} loading={olderBusy} onClick={() => void fetchOlder()}>{t('mail.fetchOlder')}</Button></div>}
             </>
-          ) : s.search ? (
-            <Empty icon={<Search size={28} />} title={t('mail.empty.search', { q: s.search })} action={<Button icon={<Server size={16} />} loading={serverBusy} onClick={() => void searchServer()}>{t('mail.searchServer')}</Button>} />
+          ) : (s.search || (mb.special === 'attachments' && attNameDeb.trim())) ? (
+            <Empty icon={<Search size={28} />} title={t('mail.empty.search', { q: s.search || attNameDeb })} action={<Button icon={<Server size={16} />} loading={serverBusy} onClick={() => void searchServer(s.search || attNameDeb)}>{t('mail.searchServer')}</Button>} />
           ) : (
             <Empty icon={mb.special === 'snoozed' ? <Clock size={28} /> : <Inbox size={28} />} title={t('mail.empty.title')} text={t('mail.empty.text')}
               action={canFetchOlder ? <Button icon={<Server size={16} />} loading={olderBusy} onClick={() => void fetchOlder()}>{t('mail.fetchOlder')}</Button> : undefined} />

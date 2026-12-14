@@ -128,7 +128,7 @@
 .acc-strip { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px; }
 .acc-strip-btn { position: relative; flex: none; width: 34px; height: 34px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; transition: background .15s, border-color .15s; }
 .acc-strip-btn:hover { background: var(--hover); }
-.acc-strip-btn.is-active { background: var(--surface); border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent-text); }
+.acc-strip-btn.is-active { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 26%, transparent); color: var(--accent-text); }
 .acc-dot { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); border: 2px solid var(--sidebar); }
 .acc-pop { position: fixed; z-index: 300; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); padding: 6px; display: flex; flex-direction: column; gap: 2px; max-height: 70vh; overflow: auto; animation: pop-in .12s ease-out; }
 .acc-pop-search { height: 34px; margin: 2px 2px 6px; }
@@ -150,3 +150,10 @@
   border: 1px solid color-mix(in srgb, var(--fc) 32%, transparent); }
 .sb-item.is-active .sb-folder-tag { color: var(--accent-soft-text); }
 .sb-scroll { scrollbar-gutter: stable; }
+.topbar-sync-group { display: inline-flex; align-items: center; gap: 2px; }
+.topbar-sync-caret { width: 22px; height: 34px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); display: grid; place-items: center; cursor: pointer; transition: background .12s, color .12s, border-color .12s; }
+.topbar-sync-caret:hover { background: var(--hover); color: var(--text); border-color: var(--border-strong); }
+.sb-acc-sync { flex: none; width: 24px; height: 24px; border-radius: 7px; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; opacity: 0; transition: opacity .12s, background .12s, color .12s; }
+.sb-account:hover .sb-acc-sync, .sb-account:focus-within .sb-acc-sync, .sb-acc-sync.is-syncing { opacity: 1; }
+.sb-acc-sync:hover { background: var(--hover); color: var(--accent-text); }
+.sb-acc-sync.is-syncing { color: var(--accent-text); }

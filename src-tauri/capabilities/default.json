@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissões da janela principal. Janelas de WebApps (sites externos) não recebem nenhuma permissão.",
+  "description": "Permissões da janela principal do GCP-Mail.",
   "windows": [],
   "webviews": [
     "main"

@@ -375,6 +375,8 @@ registerBundle(defineBundle({
   'fp.truncated': ['Mostrando o início do arquivo.', 'Showing the beginning of the file.', 'Mostrando el inicio del archivo.'],
   'fp.error': ['Não foi possível exibir este arquivo.', 'Could not display this file.', 'No se pudo mostrar este archivo.'],
   'fp.rows': ['{n} linhas', '{n} rows', '{n} filas'],
+  'fp.prev': ['Anexo anterior (←)', 'Previous attachment (←)', 'Adjunto anterior (←)'],
+  'fp.next': ['Próximo anexo (→)', 'Next attachment (→)', 'Siguiente adjunto (→)'],
 }));
 
 // ---------- Editor v3: imagens, tabelas, gráficos, mídia, incorporações, modelos, fonte padrão, sugestões

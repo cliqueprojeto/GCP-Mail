@@ -88,7 +88,7 @@ const ACTION_DOC = `Você pode executar ações no aplicativo GCP-Mail. Para iss
 \`\`\`action
 {"type": "...", ...}
 \`\`\`
-Tipos: search {"text"} (sintaxe: from:, subject:, tag:, has:attachment, is:unread); compose {"to","subject","body"}; createTag {"name","color"}; setTheme {"id"} (ids: ${THEMES.map((t) => t.id).join(', ')}, system); setLang {"lang": "pt"|"en"|"es"}; open {"view": "mail"|"neuro"|"calendar"|"tasks"|"contacts"|"campaigns"|"templates"|"webapps"|"settings"|"support"}; createTask {"title","due" (ISO 8601 com fuso, opcional),"notes" (opcional),"listId" (opcional)}; createEvent {"title","start","end" (ISO 8601 com fuso),"location" (opcional),"description" (opcional)}.
+Tipos: search {"text"} (sintaxe: from:, subject:, tag:, has:attachment, is:unread); compose {"to","subject","body"}; createTag {"name","color"}; setTheme {"id"} (ids: ${THEMES.map((t) => t.id).join(', ')}, system); setLang {"lang": "pt"|"en"|"es"}; open {"view": "mail"|"neuro"|"calendar"|"tasks"|"contacts"|"campaigns"|"templates"|"settings"|"support"}; createTask {"title","due" (ISO 8601 com fuso, opcional),"notes" (opcional),"listId" (opcional)}; createEvent {"title","start","end" (ISO 8601 com fuso),"location" (opcional),"description" (opcional)}.
 Também aceita schedule {"to","subject","body","sendAt"} (sendAt ISO 8601 com fuso, futuro; só propõe, nunca envia); createRule {"name","matchAll","conditions":[{"field":"from|domain|subject|to|body","op":"contains|equals|startsWith","value":"..."}],"actions":[{"type":"tag|category|star|read|archive|folder","value":"id ou caminho","accountId":"obrigatório para folder"}]}. Para marcadores, categorias e pastas apenas use os identificadores fornecidos.
 Ações são propostas, executadas só após revisão do usuário. Use no máximo uma ação, apenas se o usuário a pedir.`;
 
@@ -169,7 +169,7 @@ export default function AssistantPanel() {
           st.setLang(a.lang);
           break;
         case 'open':
-          if (!['mail','neuro','calendar','tasks','contacts','campaigns','templates','webapps','settings','support'].includes(str('view'))) return fail();
+          if (!['mail','neuro','calendar','tasks','contacts','campaigns','templates','settings','support'].includes(str('view'))) return fail();
           st.go(str('view') as View);
           break;
         case 'createTask': {
