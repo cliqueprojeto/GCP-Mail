@@ -170,8 +170,8 @@ pub async fn send_mail(state: State<'_, AppState>, mail: OutgoingMail) -> R<Send
         tauri::async_runtime::spawn(async move {
             for delay in [800u64, 4000] {
                 tokio::time::sleep(std::time::Duration::from_millis(delay)).await;
-                let Some(sent) = core.db.folder_by_role(&account_id, "sent") else { return };
-                let r = core.sync_account(&account_id, Some(sent), 20).await;
+                let sent = core.db.folder_by_role(&account_id, "sent").filter(|p| p != "local/Enviados");
+                let r = core.sync_account(&account_id, sent, 20).await;
                 if r.new_messages > 0 {
                     return;
                 }

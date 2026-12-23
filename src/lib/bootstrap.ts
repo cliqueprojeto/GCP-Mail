@@ -91,7 +91,7 @@ export async function bootstrap() {
   }
 }
 
-/** Sincronização individual rápida (prioritária): verifica na hora apenas a Caixa de entrada desta conta. */
+/** Sincronização individual rápida (prioritária): começa pela Entrada e inclui as demais pastas. */
 export async function syncAccountNow(accountId: string) {
   const acc = useApp.getState().accounts.find((a) => a.id === accountId);
   useApp.setState({ syncing: { ...useApp.getState().syncing, [accountId]: true } });

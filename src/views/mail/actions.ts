@@ -28,7 +28,7 @@ export async function fileSentReply(sourceId: string, archive: boolean) {
     const now = Date.now();
     const isSnoozed = (message: MessageSummary) => Date.parse(message.snoozedUntil ?? '') > now;
     const eligible = (thread.some((message) => message.id === source.id) ? thread : [...thread, source])
-      .filter((message) => !['trash', 'spam', 'drafts'].includes(roles.get(message.folder) ?? ''));
+      .filter((message) => !['trash', 'spam', 'drafts', 'sent'].includes(roles.get(message.folder) ?? ''));
     if (!archive && !eligible.some(isSnoozed)) return;
     const originals = eligible.filter((message) => isSnoozed(message) || (roles.get(message.folder) === 'inbox' && !message.archived));
     if (originals.length) await mailActions.archive(originals);

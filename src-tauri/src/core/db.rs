@@ -255,7 +255,7 @@ impl Db {
         })
     }
     pub fn folder_by_role(&self, account_id: &str, role: &str) -> Option<String> {
-        self.with(|c| c.query_row("SELECT path FROM folders WHERE account_id=? AND role=? ORDER BY length(path) LIMIT 1", [account_id, role], |r| r.get(0)).optional()).ok().flatten()
+        self.with(|c| c.query_row("SELECT path FROM folders WHERE account_id=? AND role=? ORDER BY path='local/Enviados', length(path) LIMIT 1", [account_id, role], |r| r.get(0)).optional()).ok().flatten()
     }
     pub fn folder_uidvalidity(&self, account_id: &str, path: &str) -> Option<u32> {
         self.with(|c| c.query_row("SELECT uidvalidity FROM folders WHERE account_id=? AND path=?", [account_id, path], |r| r.get::<_, Option<u32>>(0)).optional())
@@ -375,6 +375,19 @@ impl Db {
             }
             tx.commit()
         })
+    }
+
+    pub fn reconcile_sent(&self, account: &str, path: &str) -> Result<(), String> {
+        if path == "local/Enviados" { return Ok(()); }
+        let ids: Vec<String> = self.with(|c| {
+            let mut stmt = c.prepare("SELECT l.id FROM messages l WHERE l.account_id=? AND l.folder='local/Enviados'
+                AND l.pop_uidl LIKE 'sent-%' AND l.message_id<>'' AND EXISTS
+                (SELECT 1 FROM messages r WHERE r.account_id=l.account_id AND r.folder=? AND r.message_id=l.message_id)")?;
+            let rows = stmt.query_map([account, path], |r| r.get(0))?;
+            rows.collect()
+        })?;
+        if ids.is_empty() { return Ok(()); }
+        self.delete_messages(&ids)
     }
 
     pub fn delete_messages(&self, ids: &[String]) -> Result<(), String> {
@@ -671,8 +684,7 @@ impl Db {
                 .filter(|t| !t.is_empty())
                 .map(|t| format!("\"{}\"*", t.replace('"', "")))
                 .collect();
-            if !fts.is_empty() {
-                let fts_q = fts.join(" ");
+            for fts_q in fts {
                 w.push("(m.id IN (SELECT id FROM messages_fts WHERE messages_fts MATCH ?) OR m.id IN (SELECT id FROM attachments_fts WHERE attachments_fts MATCH ?))".into());
                 p.push(V::Text(fts_q.clone()));
                 p.push(V::Text(fts_q));

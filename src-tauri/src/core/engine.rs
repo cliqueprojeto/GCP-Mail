@@ -363,9 +363,8 @@ impl Core {
             Ok(a) => a,
             Err(e) => return SyncReport { account_id: account_id.into(), ok: false, error_code: Some("unknown".into()), error_detail: Some(e), ..Default::default() },
         };
-        let inbox = self.db.folder_by_role(account_id, "inbox").or_else(|| Some("INBOX".into()));
         let res = match acc.config.incoming_protocol {
-            IncomingProtocol::Imap => self.sync_imap(&acc, inbox, 60).await,
+            IncomingProtocol::Imap => self.sync_imap(&acc, None, 60).await,
             IncomingProtocol::Pop3 => self.sync_pop(&acc, 60).await,
         };
         let mut acc2 = self.db.account(account_id).unwrap_or(acc);
@@ -419,9 +418,12 @@ impl Core {
                     targets.push((f.clone(), limit));
                 }
                 for role in SIDE_FOLDERS {
-                    if let Some(f) = folders.iter().filter(|f| f.role == *role).min_by_key(|f| f.path.len()) {
-                        targets.push((f.clone(), limit.min(50)));
+                    for f in folders.iter().filter(|f| f.role == *role) {
+                        targets.push((f.clone(), if *role == "sent" { limit } else { limit.min(50) }));
                     }
+                }
+                for f in folders.iter().filter(|f| f.role == "other") {
+                    targets.push((f.clone(), limit.min(25)));
                 }
                 // Gmail não tem pasta "Arquivo": os arquivados ficam em "Todos os e-mails".
                 if !folders.iter().any(|f| f.role == "archive") {
@@ -473,7 +475,7 @@ impl Core {
                         }
                     }
                     let gone: Vec<String> = recent.iter().filter(|u| !present.contains(u)).map(|u| format!("{}:{}:{}", acc.id, f.path, u)).collect();
-                    if !gone.is_empty() && gone.len() < recent.len() {
+                    if !gone.is_empty() && (state.exists == 0 || gone.len() < recent.len()) {
                         let _ = self.db.delete_messages(&gone);
                     }
                 }
@@ -505,6 +507,9 @@ impl Core {
                 if read {
                     read_uids.push(fx.uid);
                 }
+            }
+            if f.role == "sent" {
+                let _ = self.db.reconcile_sent(&acc.id, &f.path);
             }
             // Ações explícitas das regras do usuário (favoritar/marcar como lida).
             if !star_uids.is_empty() {
@@ -787,6 +792,7 @@ impl Core {
         let mut g: HashMap<(String, String), Vec<(String, u32)>> = HashMap::new();
         for id in ids {
             if let Some((a, f, u)) = split_id(id) {
+                if f == "local/Enviados" && self.db.account(&a).is_ok_and(|acc| acc.config.incoming_protocol == IncomingProtocol::Imap) { continue; }
                 g.entry((a, f)).or_default().push((id.clone(), u));
             }
         }
@@ -919,6 +925,14 @@ impl Core {
                     }
                 }
             }
+            if !gmail {
+                for folder in self.db.folders(account_id)? {
+                    if folder.role == "other" && !folders.contains(&folder.path) {
+                        folders.push(folder.path);
+                    }
+                }
+            }
+            folders.retain(|f| f != "local/Enviados");
             if folders.is_empty() {
                 folders.push("INBOX".into());
             }
@@ -936,7 +950,7 @@ impl Core {
                 total += uids.len() as u32;
                 let mut list: Vec<u32> = uids.into_iter().collect();
                 list.sort_unstable_by(|a, b| b.cmp(a));
-                list.truncate(200);
+                list.truncate(500);
                 let missing: Vec<u32> = list.iter().copied().filter(|u| self.db.summary(&format!("{}:{}:{}", acc.id, f, u)).is_err()).collect();
                 for chunk in missing.chunks(50) {
                     let fetched = imap::fetch_uids(s, chunk).await.map_err(|e| e.detail)?;
@@ -989,9 +1003,9 @@ impl Core {
         }
 
         // Se ainda não encontrou nem no servidor nem nos locais, busca e baixa e-mails mais antigos e indexa seus anexos
-        if matched == 0 && acc.config.incoming_protocol == IncomingProtocol::Imap {
+        if matched < 5 && acc.config.incoming_protocol == IncomingProtocol::Imap {
             let target_role = if self.db.folder_by_role(account_id, "all").is_some() { "all" } else { "inbox" };
-            let fetched_older = self.fetch_older(account_id, None, Some(target_role.into()), 150).await.unwrap_or(0);
+            let fetched_older = self.fetch_older(account_id, None, Some(target_role.into()), 250).await.unwrap_or(0);
             if fetched_older > 0 {
                 let unindexed = self.db.unindexed_attachment_messages(account_id, 25);
                 for id in unindexed {
@@ -1069,23 +1083,25 @@ impl Core {
         if let Err(e) = smtp::send(&acc.config, &self.password(&acc.id), token.as_deref(), msg).await {
             return SendResult { ok: false, error_code: Some(e.code), error_detail: Some(e.detail), message_id: None };
         }
-        let gmail = acc.config.provider == "gmail" || acc.config.smtp.host.contains("gmail.com");
-        if mail.save_to_sent != Some(false) && !gmail {
-            match acc.config.incoming_protocol {
-                IncomingProtocol::Imap => {
-                    if let Some(sent) = self.db.folder_by_role(&acc.id, "sent") {
-                        if let Ok(mut g) = self.session(&acc).await {
-                            if imap::append(g.as_mut().unwrap(), &sent, &raw).await.is_err() {
+        if mail.save_to_sent != Some(false) {
+            // SMTP já aceitou. A cópia local fica até a confirmação pelo Message-ID.
+            let path = "local/Enviados";
+            let _ = self.db.save_folder(&Folder { account_id: acc.id.clone(), path: path.into(), name: "Enviados (local)".into(), role: "sent".into(), unread: 0, total: 0 });
+            let uid = self.db.max_uid(&acc.id, path) + 1;
+            let ctx = (vec![], vec![]);
+            if let Ok((true, _, _, _)) = self.store_parsed(&acc, path, uid, &raw, (true, false, false), Some(raw.len() as u32), None, None, &ctx, Some(&format!("sent-{mid}"))) {
+                let _ = self.db.save_body(&format!("{}:{path}:{uid}", acc.id), &raw, &mail.text);
+            }
+            if acc.config.incoming_protocol == IncomingProtocol::Imap && !is_gmail(&acc) && !acc.config.smtp.host.contains("gmail.com") {
+                if let Ok(mut g) = self.session(&acc).await {
+                    let s = g.as_mut().unwrap();
+                    if let Ok(folders) = imap::list_folders(s, &acc.id).await {
+                        if let Some(sent) = folders.iter().filter(|f| f.role == "sent").min_by_key(|f| f.path.len()) {
+                            let _ = self.db.save_folder(sent);
+                            if imap::append(s, &sent.path, &raw).await.is_err() {
                                 *g = None;
                             }
                         }
-                    }
-                }
-                IncomingProtocol::Pop3 => {
-                    let uid = self.db.max_uid(&acc.id, "local/Enviados") + 1;
-                    let ctx = (vec![], vec![]);
-                    if let Ok((true, _, _, _)) = self.store_parsed(&acc, "local/Enviados", uid, &raw, (true, false, false), Some(raw.len() as u32), None, None, &ctx, Some(&format!("sent-{mid}"))) {
-                        let _ = self.db.save_body(&format!("{}:local/Enviados:{}", acc.id, uid), &raw, &mail.text);
                     }
                 }
             }
@@ -1093,7 +1109,7 @@ impl Core {
         // Marca a original como respondida (local).
         if let Some(irt) = &mail.in_reply_to {
             let irt = irt.trim_matches(['<', '>']).to_string();
-            let _ = self.db.with(|c| c.execute("UPDATE messages SET answered=1 WHERE message_id=?", [irt]));
+            let _ = self.db.with(|c| c.execute("UPDATE messages SET answered=1 WHERE message_id=? AND account_id=?", [irt, acc.id.clone()]));
         }
         SendResult { ok: true, message_id: Some(mid), error_code: None, error_detail: None }
     }

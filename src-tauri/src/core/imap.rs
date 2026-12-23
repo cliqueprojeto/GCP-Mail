@@ -336,8 +336,8 @@ pub async fn fetch_new(s: &mut Session, state: &FolderState, after_uid: u32, lim
     let mut out: Vec<Fetched> = fetches.iter().filter_map(to_fetched).filter(|f| f.uid > after_uid).collect();
     out.sort_by_key(|f| f.uid);
     if out.len() > limit as usize && after_uid > 0 {
-        let drop = out.len() - limit as usize;
-        out.drain(0..drop);
+        // Não pule UIDs intermediários em lotes grandes.
+        out.truncate(limit as usize);
     }
     Ok(out)
 }
@@ -432,20 +432,21 @@ pub async fn append(s: &mut Session, folder: &str, raw: &[u8]) -> MResult<()> {
 
 pub async fn search(s: &mut Session, folder: &str, text: &str, is_gmail: bool) -> MResult<HashSet<u32>> {
     examine(s, folder).await?;
-    let q = text.replace(['\\', '"'], "");
+    let q = text.split_whitespace().collect::<Vec<_>>().join(" ").replace(['\\', '"'], "");
     if is_gmail {
         // Gmail X-GM-RAW pesquisa no assunto, corpo, nomes e conteúdo interno dos anexos (PDF, DOCX, etc.)
         if let Ok(Ok(r)) = with_timeout("search", s.uid_search(format!("X-GM-RAW \"{q}\""))).await {
             return Ok(r);
         }
     }
-    let res = with_timeout("search", s.uid_search(format!("CHARSET UTF-8 TEXT \"{q}\""))).await?;
+    let terms = |value: &str| value.split_whitespace().map(|term| format!("TEXT \"{term}\"")).collect::<Vec<_>>().join(" ");
+    let res = with_timeout("search", s.uid_search(format!("CHARSET UTF-8 {}", terms(&q)))).await?;
     match res {
         Ok(r) => Ok(r),
         Err(_) => {
             // Alguns servidores não aceitam CHARSET; tenta sem.
             let ascii: String = q.chars().filter(|c| c.is_ascii()).collect();
-            with_timeout("search", s.uid_search(format!("TEXT \"{ascii}\""))).await?.map_err(|e| imap_err(e, "search"))
+            with_timeout("search", s.uid_search(terms(&ascii))).await?.map_err(|e| imap_err(e, "search"))
         }
     }
 }
