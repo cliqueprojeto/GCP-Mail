@@ -9,6 +9,10 @@ on:
       tag:
         description: 'Versão a publicar (ex.: v1.1.0). A tag é criada no commit escolhido.'
         required: true
+      recover_desktop:
+        description: 'Retomar rascunho com Windows pronto e gerar macOS universal no executor Intel'
+        type: boolean
+        default: false
       only_android:
         description: 'Gerar só o APK (release já publicada)'
         type: boolean
@@ -36,7 +40,7 @@ jobs:
       matrix:
         # macOS universal: um só .dmg nativo para Intel e Apple Silicon (série M). Sem assinatura Apple:
         # na primeira abertura, botão direito → Abrir.
-        include: ${{ fromJSON(inputs.only_macos && '[{"platform":"macos-latest","args":"--target universal-apple-darwin --bundles app,dmg"}]' || '[{"platform":"ubuntu-22.04","args":"--bundles deb,rpm,appimage"},{"platform":"windows-latest","args":"--bundles nsis,msi"},{"platform":"macos-latest","args":"--target universal-apple-darwin --bundles app,dmg"}]') }}
+        include: ${{ fromJSON(inputs.recover_desktop && '[{"platform":"macos-15-intel","args":"--target universal-apple-darwin --bundles app,dmg"},{"platform":"ubuntu-22.04","args":"--bundles deb,rpm,appimage"}]' || inputs.only_macos && '[{"platform":"macos-latest","args":"--target universal-apple-darwin --bundles app,dmg"}]' || '[{"platform":"ubuntu-22.04","args":"--bundles deb,rpm,appimage"},{"platform":"windows-latest","args":"--bundles nsis,msi"},{"platform":"macos-latest","args":"--target universal-apple-darwin --bundles app,dmg"}]') }}
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
@@ -108,8 +112,7 @@ jobs:
         run: gh release upload "$TAG" packaging/arch/*.pkg.tar.zst --clobber --repo "$GITHUB_REPOSITORY"
 
   android:
-    needs: desktop
-    if: ${{ always() && !inputs.only_macos && (needs.desktop.result == 'success' || needs.desktop.result == 'skipped') }}
+    if: ${{ !inputs.only_macos }}
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -140,10 +143,18 @@ jobs:
           : "${ANDROID_KEY_PASSWORD:?Falta a senha da chave de assinatura da release Android}"
           bash packaging/android/build.sh
           mv GCP-Mail.apk "GCP-Mail_${TAG#v}_android.apk"
-      - name: Anexar à release
+      - name: Aguardar rascunho e anexar APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "$TAG" GCP-Mail_*_android.apk --clobber --repo "$GITHUB_REPOSITORY"
+        run: |
+          for attempt in {1..60}; do
+            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release upload "$TAG" GCP-Mail_*_android.apk --clobber --repo "$GITHUB_REPOSITORY"
+              exit 0
+            fi
+            sleep 20
+          done
+          exit 1
 
   publish:
     needs: [desktop, arch, android]
