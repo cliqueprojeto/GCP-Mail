@@ -100,7 +100,7 @@ export function assetForKind(info: ReleaseInfo, kind: InstallKind) {
 }
 
 /** Pode atualizar sem sair do app (baixa, confere e instala)? */
-export const canSelfUpdate = (kind: InstallKind) => ['pacman', 'deb', 'rpm', 'appimage', 'windows', 'android'].includes(kind);
+export const canSelfUpdate = (kind: InstallKind) => ['pacman', 'deb', 'rpm', 'appimage', 'windows', 'macos', 'android'].includes(kind);
 
 /** Android: entrega o APK baixado ao instalador do sistema. "permission": o usuário precisa liberar a instalação. */
 export function androidInstall(path: string): 'ok' | 'permission' | string {

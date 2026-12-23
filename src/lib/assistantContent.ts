@@ -2,8 +2,13 @@ import DOMPurify from 'dompurify';
 import { markdownToHtml } from '../ui/Markdown';
 
 export function assistantHtml(response: string): string {
-  const body = response.trim().replace(/^\x60\x60\x60(?:html|markdown)?\s*\n([\s\S]*?)\n\x60\x60\x60$/i, '$1');
-  return DOMPurify.sanitize(/<\/?(?:h[1-6]|p|ul|ol|li|table|strong|em|blockquote|section|div)\b/i.test(body) ? body : markdownToHtml(body), {
+  let body = response.trim()
+    .replace(/\x60\x60\x60html\s*([\s\S]*?)\x60\x60\x60/gi, '$1').trim().replace(/^\x60\x60\x60(?:html|markdown)?\s*\n([\s\S]*?)\n\x60\x60\x60$/i, '$1');
+  // Algumas respostas chegam como HTML escapado, inclusive dentro de cercas.
+  for (let i = 0; i < 2 && /&(?:amp;)?lt;\/?[a-z][\w-]*\b/i.test(body); i++) {
+    body = body.replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&amp;/gi, '&');
+  }
+  return DOMPurify.sanitize(/<\/?(?:h[1-6]|p|ul|ol|li|table|strong|em|blockquote|section|div|br|hr|b|i|u|s|a|span|pre|code|html|body|article|header|footer|tr|td)\b/i.test(body) ? body : markdownToHtml(body), {
     ALLOWED_TAGS: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'div', 'section', 'ul', 'ol', 'li', 'strong', 'b', 'em', 'i', 'u', 's', 'br', 'hr', 'blockquote', 'code', 'pre', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a'],
     ALLOWED_ATTR: ['href', 'title', 'colspan', 'rowspan'],
     ALLOW_DATA_ATTR: false,

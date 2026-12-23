@@ -114,11 +114,36 @@ export function SignaturesPanel({ bare = false }: { bare?: boolean } = {}) {
     try { setLogo(await imageToPng(f, 480)); } catch { toast(t('sig.badImage'), 'error'); }
   };
 
+  const transfer = async (upload: boolean) => {
+    const account = accounts.find(a => a.id === accountId);
+    if (!account || !editor) return;
+    setSaving(true);
+    try {
+      const { cloudIdentity } = await import('../../lib/cloudSync');
+      const { transferSignature } = await import('../../lib/driveBackup');
+      const email = await cloudIdentity();
+      if (!email) throw new Error('Conecte uma conta Google para usar o Drive.');
+      const saved = list.find(s => s.accountId === accountId);
+      if (upload && !saved) throw new Error('Salve a assinatura antes de enviar.');
+      const data = await transferSignature(email, account.email, upload ? saved : undefined);
+      if (data) {
+        editor.commands.setContent(data.html);
+        setHtml(data.html);
+        setLogo(data.logoDataUrl);
+        setWidth(data.logoWidth);
+        setPlacement(data.logoPlacement);
+        setPane('preview');
+      }
+      toast(data ? 'Confira a assinatura e salve para aplicar.' : 'Assinatura enviada ao Drive de ' + email, 'success');
+    } catch (e) { toast(String(e), 'error'); }
+    finally { setSaving(false); }
+  };
+
   const content = (
     <>
       <div className="sig-accounts" role="tablist">
         {accounts.map((a) => (
-          <button key={a.id} type="button" role="tab" aria-selected={a.id === accountId} className={`sig-account ${a.id === accountId ? 'is-active' : ''}`} onClick={() => setAccountId(a.id)}>
+          <button key={a.id} disabled={saving} type="button" role="tab" aria-selected={a.id === accountId} className={`sig-account ${a.id === accountId ? 'is-active' : ''}`} onClick={() => setAccountId(a.id)}>
             <ProviderIcon id={a.provider} size={20} />
             <span className="ellipsis">{a.email}</span>
             {list.some((s) => s.accountId === a.id) && <span className="sig-dot" aria-hidden />}
@@ -126,6 +151,10 @@ export function SignaturesPanel({ bare = false }: { bare?: boolean } = {}) {
         ))}
       </div>
 
+      <div className="sig-drive">
+        <Button disabled={saving || !list.some(s => s.accountId === accountId)} onClick={() => void transfer(true)}>Enviar assinatura salva ao Drive</Button>
+        <Button disabled={saving} onClick={() => void transfer(false)}>Carregar do Drive</Button>
+      </div>
       <div className="sig-tabs">
         <Segmented size="sm" value={pane} onChange={setPane} options={[{ value: 'edit', label: t('editor.edit'), icon: <PenLine size={14} /> }, { value: 'preview', label: t('editor.preview'), icon: <Eye size={14} /> }]} />
       </div>

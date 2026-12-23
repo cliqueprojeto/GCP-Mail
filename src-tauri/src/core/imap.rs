@@ -291,7 +291,7 @@ pub async fn store_labels(s: &mut Session, folder: &str, uids: &[u32], add: &[St
         } else {
             format!("{sign}FLAGS.SILENT ({})", names.iter().map(|n| keyword_for(n)).collect::<Vec<_>>().join(" "))
         };
-        let _ = with_timeout("store", async { s.uid_store(&set, &q).await?.try_collect::<Vec<_>>().await }).await;
+        with_timeout("store", async { s.uid_store(&set, &q).await?.try_collect::<Vec<_>>().await }).await?.map_err(|e| imap_err(e, "store"))?;
     }
     Ok(())
 }
@@ -387,6 +387,13 @@ pub async fn fetch_full(s: &mut Session, folder: &str, uid: u32) -> MResult<Vec<
         .await?
         .map_err(|e| imap_err(e, "fetch"))?;
     fetches.iter().find_map(|f| f.body().map(|b| b.to_vec())).ok_or_else(|| MailError::new("unknown", "Mensagem não encontrada no servidor"))
+}
+
+pub async fn mark_answered(s: &mut Session, folder: &str, uid: u32) -> MResult<()> {
+    with_timeout("select", s.select(folder)).await?.map_err(|e| imap_err(e, "select"))?;
+    with_timeout("store", async { s.uid_store(uid.to_string(), "+FLAGS.SILENT (\\Answered)").await?.try_collect::<Vec<_>>().await })
+        .await?.map_err(|e| imap_err(e, "store"))?;
+    Ok(())
 }
 
 pub async fn store_flags(s: &mut Session, folder: &str, uids: &[u32], seen: Option<bool>, flagged: Option<bool>) -> MResult<()> {

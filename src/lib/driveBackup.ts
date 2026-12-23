@@ -153,3 +153,30 @@ export function startDriveBackup() {
   setTimeout(() => void tick(), 2 * 60_000);
   setInterval(() => void tick(), 3600_000);
 }
+
+/** Uma assinatura por endereço. O id da conta é específico do aparelho. */
+export async function transferSignature(email: string, address: string, upload?: import('./types').Signature) {
+  const name = 'GCP-Mail-signature-' + encodeURIComponent(address.trim().toLowerCase()).replace(/'/g, '%27') + '.json';
+  const q = encodeURIComponent(`trashed=false and name='${name}' and appProperties has { key='kind' and value='gcp-signature' }`);
+  const result = await gfetch(email, 'GET', `${DRIVE}/files?q=${q}&orderBy=modifiedTime%20desc&pageSize=1&fields=files(id)`);
+  let id = result.files?.[0]?.id;
+  if (upload) {
+    if (!id) {
+      const file = await gfetch(email, 'POST', DRIVE + '/files', { name, mimeType: 'application/json', appProperties: { kind: 'gcp-signature' } });
+      id = file.id;
+    }
+    const { html, logoDataUrl, logoWidth, logoPlacement } = upload;
+    await gfetch(email, 'PATCH', `https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`, { html, logoDataUrl, logoWidth, logoPlacement });
+    return;
+  }
+  if (!id) throw new Error('Nenhuma assinatura salva no Drive para este endereço.');
+  const data = await gfetch(email, 'GET', `${DRIVE}/files/${id}?alt=media`);
+  if (typeof data?.html !== 'string') throw new Error('Arquivo de assinatura inválido.');
+  const { default: purifier } = await import('dompurify');
+  return {
+    html: purifier.sanitize(data.html, { USE_PROFILES: { html: true }, FORBID_TAGS: ['style', 'form'], FORBID_ATTR: ['srcset'] }),
+    logoDataUrl: typeof data.logoDataUrl === 'string' && /^data:image\/(png|jpeg);base64,[a-z0-9+/=]+$/i.test(data.logoDataUrl) ? data.logoDataUrl : undefined,
+    logoWidth: Number.isFinite(data.logoWidth) ? Math.max(16, Math.min(data.logoWidth, 480)) : 144,
+    logoPlacement: data.logoPlacement === 'header' ? 'header' as const : 'signature' as const,
+  };
+}

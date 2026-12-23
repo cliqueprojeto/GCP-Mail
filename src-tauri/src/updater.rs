@@ -55,7 +55,7 @@ fn allowed(url: &str) -> bool {
     url.parse::<reqwest::Url>()
         .ok()
         .filter(|u| u.scheme() == "https")
-        .and_then(|u| u.host_str().map(|h| h == "github.com" || h.ends_with(".githubusercontent.com")))
+        .map(|u| u.host_str() == Some("github.com") && u.path().to_ascii_lowercase().starts_with("/cliqueprojeto/gcp-mail/releases/download/"))
         .unwrap_or(false)
 }
 
@@ -71,6 +71,34 @@ fn run(cmd: &str, args: &[&str]) -> R<()> {
     }
     let err = String::from_utf8_lossy(&out.stderr);
     Err(format!("A instalação falhou ({code}): {}", err.trim().lines().last().unwrap_or("")))
+}
+
+#[cfg(target_os = "macos")]
+fn update_mac(file: &Path) -> R<String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let app = exe.ancestors().nth(3).filter(|p| p.ends_with("GCP-Mail.app"))
+        .ok_or("Abra o GCP-Mail instalado na pasta Aplicativos.")?;
+    let parent = app.parent().ok_or("Pasta de instalação inválida")?;
+    let work = parent.join(format!(".gcp-update-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir(&work).map_err(|e| format!("Sem acesso à pasta Aplicativos: {e}"))?;
+    let mount = work.join("disk");
+    let staged = work.join("GCP-Mail.app");
+    let backup = work.join("previous.app");
+    let path = mount.to_str().ok_or("Caminho inválido")?;
+    run("/usr/bin/hdiutil", &["attach", "-readonly", "-nobrowse", "-mountpoint", path, &file.to_string_lossy()])?;
+    let copied = run("/usr/bin/ditto", &[&mount.join("GCP-Mail.app").to_string_lossy(), &staged.to_string_lossy()]);
+    run("/usr/bin/hdiutil", &["detach", path])?;
+    copied?;
+    let binary = exe.strip_prefix(app).map_err(|e| e.to_string())?;
+    if !staged.join(binary).is_file() { return Err("Pacote do GCP-Mail incompleto.".into()); }
+    std::fs::rename(app, &backup).map_err(|e| e.to_string())?;
+    if let Err(e) = std::fs::rename(&staged, app) {
+        std::fs::rename(&backup, app).map_err(|err| format!("Recupere {}: {err}", backup.display()))?;
+        return Err(e.to_string());
+    }
+    let _ = std::fs::remove_dir_all(&backup);
+    let _ = std::fs::remove_dir(&work);
+    Ok("restart".into())
 }
 
 fn install(kind: &str, file: &Path) -> R<String> {
@@ -112,11 +140,8 @@ fn install(kind: &str, file: &Path) -> R<String> {
             Command::new(file).spawn().map_err(|e| e.to_string())?;
             Ok("exit".into())
         }
-        "macos" => {
-            // Abre o .dmg no Finder (arrastar para Aplicativos substitui a versão antiga); o app fecha.
-            Command::new("open").arg(file).spawn().map_err(|e| e.to_string())?;
-            Ok("exit".into())
-        }
+        #[cfg(target_os = "macos")]
+        "macos" => update_mac(file),
         _ => Err("Atualização automática indisponível nesta instalação.".into()),
     }
 }
@@ -124,7 +149,7 @@ fn install(kind: &str, file: &Path) -> R<String> {
 /// Baixa e instala. Retorna "restart" (reiniciar o app) ou "exit" (o instalador continua sozinho).
 #[tauri::command]
 pub async fn update_install<Rt: Runtime>(app: AppHandle<Rt>, url: String, name: String, size: Option<u64>, sha256: Option<String>) -> R<String> {
-    if !allowed(&url) {
+    if !allowed(&url) || !url.ends_with(&format!("/{name}")) || name.contains(['/', '\\']) {
         return Err("Endereço de download não permitido".into());
     }
     let safe: String = name.chars().filter(|c| c.is_ascii_alphanumeric() || "._-".contains(*c)).collect();
@@ -161,6 +186,10 @@ pub async fn update_install<Rt: Runtime>(app: AppHandle<Rt>, url: String, name: 
         if want != got {
             return Err("O arquivo baixado não confere com a assinatura da release (SHA-256).".into());
         }
+    }
+    #[cfg(target_os = "macos")]
+    if !safe.ends_with(".dmg") || sha256.as_deref().unwrap_or("").trim_start_matches("sha256:").len() != 64 {
+        return Err("Instalador macOS sem verificação SHA-256.".into());
     }
     std::fs::write(&file, &buf).map_err(|e| e.to_string())?;
     let kind = update_install_kind();

@@ -71,7 +71,7 @@ jobs:
           tagName: ${{ env.TAG }}
           releaseName: 'GCP-Mail ${{ env.TAG }}'
           releaseBody: ${{ steps.notes.outputs.body }}
-          releaseDraft: false
+          releaseDraft: ${{ !inputs.only_macos }}
           prerelease: false
           args: ${{ matrix.args }}
       - name: Guardar .deb para o pacote Arch
@@ -144,3 +144,18 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload "$TAG" GCP-Mail_*_android.apk --clobber --repo "$GITHUB_REPOSITORY"
+
+  publish:
+    needs: [desktop, arch, android]
+    runs-on: ubuntu-latest
+    if: ${{ success() && !inputs.only_android && !inputs.only_macos }}
+    steps:
+      - name: Conferir os instaladores antes de notificar os aplicativos
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          assets=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.size > 0) | .name')
+          for suffix in .deb .rpm .AppImage .pkg.tar.zst .dmg .msi -setup.exe .apk; do
+            grep -F -- "$suffix" <<< "$assets" >/dev/null || exit 1
+          done
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest

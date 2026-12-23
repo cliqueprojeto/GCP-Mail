@@ -40,7 +40,11 @@ export default function App() {
   const aiPanel = useApp((s) => s.settings.aiPanel);
   const [drawer, setDrawer] = useState(false);
 
-  useEffect(() => { void bootstrap().then(() => { void checkForUpdates(false); }); }, []);
+  useEffect(() => {
+    void bootstrap().then(() => { void checkForUpdates(false); });
+    const timer = setInterval(() => { void checkForUpdates(false); }, 6 * 60 * 60 * 1000);
+    return () => clearInterval(timer);
+  }, []);
   // voltar/avançar: histórico do app (gesto/botão do Android, mouse) e gestos nas bordas no celular
   useEffect(() => { startNavHistory(); startEdgeSwipe(); }, []);
 

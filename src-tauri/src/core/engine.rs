@@ -356,8 +356,8 @@ impl Core {
         }
     }
 
-    /// Sincronização individual rápida (prioritária): verifica apenas a Caixa de entrada da conta escolhida,
-    /// sem aguardar fila de outras contas nem pastas secundárias ou backfill de anexos.
+    /// Sincronização individual rápida (prioritária): começa pela Entrada e inclui Enviados e as demais pastas,
+    /// sem aguardar fila de outras contas nem backfill de anexos.
     pub async fn sync_account_priority(&self, account_id: &str) -> SyncReport {
         let acc = match self.db.account(account_id) {
             Ok(a) => a,
@@ -406,6 +406,10 @@ impl Core {
             let _ = self.db.save_folder(f);
         }
         let ctx = self.classify_ctx();
+        let names = self.tag_names();
+        let by_kw: HashMap<String, String> = if is_gmail(acc) { HashMap::new() } else {
+            names.iter().map(|(id, n)| (imap::keyword_for(n).to_lowercase(), id.clone())).collect()
+        };
         let mut targets: Vec<(Folder, u32)> = vec![];
         match &only {
             Some(path) => {
@@ -465,7 +469,6 @@ impl Core {
                     let batch: Vec<(u32, bool, bool, bool)> = flags.iter().map(|(u, s, fl, a, _)| (*u, *s, *fl, *a)).collect();
                     let _ = self.db.batch_set_flags_by_uid(&acc.id, &f.path, &batch);
                     // palavras-chave do servidor (outros clientes) viram os marcadores de mesmo nome aqui
-                    let by_kw: HashMap<String, String> = if is_gmail(acc) { HashMap::new() } else { self.tag_names().into_iter().map(|(id, n)| (imap::keyword_for(&n), id)).collect() };
                     if !by_kw.is_empty() {
                         for (uid, _, _, _, kws) in &flags {
                             let ids: Vec<String> = kws.iter().filter_map(|k| by_kw.get(&k.to_lowercase()).cloned()).collect();
@@ -521,11 +524,12 @@ impl Core {
             // Marcadores e "arquivar" das regras também no servidor de origem (Gmail: marcador do Gmail;
             // outros: palavra-chave IMAP), para valer no webmail, no celular e em outros clientes.
             let gmail = is_gmail(acc);
-            let names = self.tag_names();
             let mut label_groups = std::collections::BTreeMap::<Vec<String>, Vec<u32>>::new();
             let mut archive_uids = vec![];
             for fx in &fetched {
                 let id = format!("{}:{}:{}", acc.id, f.path, fx.uid);
+                let incoming: Vec<_> = fx.keywords.iter().filter_map(|k| by_kw.get(&k.to_lowercase()).cloned()).collect();
+                if !incoming.is_empty() { let _ = self.db.add_tags_if_missing(&id, &incoming); }
                 let Ok(m) = self.db.summary(&id) else { continue };
                 let mut lbls: Vec<String> = m.tags.iter().filter_map(|t| names.get(t).cloned()).collect();
                 lbls.sort();
@@ -567,7 +571,7 @@ impl Core {
         if only.is_none() && !folders.iter().any(|f| f.role == "archive") {
             if let Some(all) = folders.iter().find(|f| f.role == "all") {
                 // Marcadores do Gmail com o mesmo nome dos marcadores do app (aplicados no Gmail web ou no celular).
-                for (tag_id, name) in self.tag_names().into_iter().take(40) {
+                for (tag_id, name) in names {
                     let Ok(uids) = imap::gmail_label_uids(s, &all.path, &name).await else { continue };
                     let uids: Vec<u32> = uids.into_iter().rev().take(500).collect();
                     let mids = self.db.message_ids_for_uids(&acc.id, &all.path, &uids);
@@ -1038,19 +1042,20 @@ impl Core {
                 }
             }
         };
-        let known = self.db.recent_uids(account_id, &path, 100_000);
-        let min_known = known.iter().copied().min().unwrap_or(u32::MAX);
+        // Uma pesquisa pode ter trazido um UID muito antigo isolado.
+        let known: std::collections::HashSet<_> = self.db.recent_uids(account_id, &path, u32::MAX).into_iter().collect();
+        let upper = known.iter().copied().max().unwrap_or(u32::MAX);
         let ctx = self.classify_ctx();
         let mut g = self.session(&acc).await.map_err(|e| e.detail)?;
         let s = g.as_mut().unwrap();
-        let older = match imap::uids_below(s, &path, min_known).await {
+        let older = match imap::uids_below(s, &path, upper).await {
             Ok(v) => v,
             Err(e) => {
                 *g = None;
                 return Err(e.detail);
             }
         };
-        let take: Vec<u32> = older.iter().rev().take(count.clamp(1, 1000) as usize).copied().collect();
+        let take: Vec<u32> = older.iter().rev().filter(|u| !known.contains(*u)).take(count.clamp(1, 1000) as usize).copied().collect();
         let mut new_total = 0u32;
         let mut sorted = take;
         sorted.sort_unstable();
@@ -1106,10 +1111,24 @@ impl Core {
                 }
             }
         }
-        // Marca a original como respondida (local).
+        // Grava a resposta antes de mover a original para o arquivo.
         if let Some(irt) = &mail.in_reply_to {
             let irt = irt.trim_matches(['<', '>']).to_string();
-            let _ = self.db.with(|c| c.execute("UPDATE messages SET answered=1 WHERE message_id=? AND account_id=?", [irt, acc.id.clone()]));
+            let _ = self.db.with(|c| c.execute("UPDATE messages SET answered=1 WHERE message_id=? AND account_id=?", [irt.clone(), acc.id.clone()]));
+            if acc.config.incoming_protocol == IncomingProtocol::Imap {
+                let originals: Vec<(String, u32)> = self.db.with(|c| {
+                    let mut stmt = c.prepare("SELECT folder, uid FROM messages WHERE account_id=? AND message_id=? AND pop_uidl IS NULL")?;
+                    let rows = stmt.query_map([&acc.id, &irt], |r| Ok((r.get(0)?, r.get(1)?)))?;
+                    rows.collect()
+                }).unwrap_or_default();
+                if !originals.is_empty() {
+                    if let Ok(mut g) = self.session(&acc).await {
+                        for (folder, uid) in originals {
+                            let _ = imap::mark_answered(g.as_mut().unwrap(), &folder, uid).await;
+                        }
+                    }
+                }
+            }
         }
         SendResult { ok: true, message_id: Some(mid), error_code: None, error_detail: None }
     }

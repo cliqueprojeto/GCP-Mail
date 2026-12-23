@@ -56,3 +56,10 @@
 .ax-review dl { margin: 0; overflow-wrap: anywhere; }
 .ax-review dd { margin: 0 0 6px; white-space: pre-wrap; }
 .ax-preview { max-height: 32dvh; overflow: auto; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.ax-response > :first-child { margin-top: 0; }
+.ax-response > :last-child { margin-bottom: 0; }
+.ax-response :is(ol, ul) { padding-inline-start: 1.5em; }
+.ax-response li + li { margin-top: .3em; }
+.ax-response pre { white-space: pre-wrap; background: var(--sidebar); padding: .7em; border-radius: 8px; }
+.ax-response td { vertical-align: top; }
+.ax-response tbody tr:nth-child(even) { background: color-mix(in srgb, var(--accent) 5%, transparent); }

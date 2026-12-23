@@ -508,3 +508,4 @@
 .cmp-design-overlay > * { flex: 1; min-width: 0; }
 .phrase-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
 @media (max-width: 560px) { .phrase-grid { grid-template-columns: 1fr; } }
+.sig-drive { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }

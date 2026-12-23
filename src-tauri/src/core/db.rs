@@ -1069,6 +1069,23 @@ mod tests {
     }
 
     #[test]
+    fn sent_copy_waits_for_matching_remote_message() {
+        let db = Db::memory();
+        let mut local = msg("a1:local/Enviados:1", "local/Enviados", "Olá", "a@example.org", "2026-12-10T10:00:00Z");
+        local.message_id = Some("abc@example.org".into());
+        db.insert_message(&local, "", Some("sent-abc@example.org")).unwrap();
+        db.reconcile_sent("a1", "Sent").unwrap();
+        assert!(db.summary(&local.id).is_ok());
+        let mut remote = local.clone();
+        remote.id = "a1:Sent:1".into();
+        remote.folder = "Sent".into();
+        db.insert_message(&remote, "", None).unwrap();
+        db.reconcile_sent("a1", "Sent").unwrap();
+        assert!(db.summary(&local.id).is_err());
+        assert!(db.summary(&remote.id).is_ok());
+    }
+
+    #[test]
     fn attachment_content_search_and_batch_flags() {
         let db = Db::memory();
         db.save_folder(&Folder { account_id: "a1".into(), path: "INBOX".into(), name: "INBOX".into(), role: "inbox".into(), unread: 0, total: 0 }).unwrap();
@@ -1087,6 +1104,8 @@ mod tests {
         assert_eq!(r.len(), 1);
         let r2 = db.query(&MessageQuery { text: Some("locacao eletrica".into()), ..Default::default() }).unwrap();
         assert_eq!(r2.len(), 1);
+        let mixed = db.query(&MessageQuery { text: Some("documentos cemig".into()), ..Default::default() }).unwrap();
+        assert_eq!(mixed.len(), 1);
         // Operador anexo: encontra conteúdo interno do anexo
         let r3 = db.query(&MessageQuery { text: Some("anexo:energia".into()), ..Default::default() }).unwrap();
         assert_eq!(r3.len(), 1);

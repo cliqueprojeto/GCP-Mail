@@ -37,7 +37,7 @@ export async function fileSentReply(sourceId: string, archive: boolean) {
 
 export async function refreshSentFolder(accountId: string) {
   try {
-    const sent = (await api.folders(accountId)).find((folder) => folder.role === 'sent');
+    const sent = (await api.folders(accountId)).find((folder) => folder.role === 'sent' && folder.path !== 'local/Enviados');
     if (sent) await api.sync(accountId, sent.path, 30);
   } catch { /* a sincronização periódica pode atualizar a pasta depois */ }
 }

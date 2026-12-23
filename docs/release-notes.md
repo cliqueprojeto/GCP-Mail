@@ -1,5 +1,14 @@
 # Notas de versão do GCP-Mail
 
+## 1.5.0 — Enviados, busca histórica e assinaturas
+
+- A sincronização individual começa pela Entrada e inclui Enviados e as pastas personalizadas. O app mantém uma cópia local após o envio normal até identificar a correspondente no servidor. O Gmail salva a própria cópia. Em outros servidores IMAP, o app tenta gravar em Enviados.
+- Enviar e arquivar preserva as mensagens de Enviados. Ao responder, o app tenta marcar a original como respondida no servidor.
+- A busca aceita palavras distribuídas entre assunto, mensagem e anexos. O carregamento de mensagens antigas preenche intervalos deixados por pesquisas anteriores.
+- Em Assinaturas, envie a assinatura salva ao Google Drive conectado. No outro aparelho, use Carregar do Drive, confira a prévia e salve. A transferência inclui o logotipo e é manual por endereço.
+- O chat interpreta respostas com HTML escapado e melhora a leitura de listas e tabelas.
+- O aplicativo aberto volta a consultar atualizações a cada seis horas, respeitando a frequência configurada. No macOS, a instalação direta requer a versão 1.5.0 ou posterior já instalada e permissão de escrita na pasta do app. Versões anteriores podem exigir abrir o DMG nesta transição.
+
 ## 1.4.0 — Busca dentro de anexos, navegação entre anexos no modal, sincronização individual prioritária e app mais leve
 
 ### Busca dentro de anexos e e-mails mais antigos

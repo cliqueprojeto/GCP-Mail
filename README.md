@@ -38,6 +38,7 @@ As mensagens ficam **no seu computador** (SQLite embutido), as senhas no **chave
 
 | Versão | Destaques |
 |---|---|
+| **1.5.0** | [Sincronização de Enviados e pastas](docs/sincronizacao.md), busca combinada em mensagens e anexos, transferência de assinaturas pelo Drive, melhorias no chat e nas atualizações |
 | **1.4.0** | **Busca dentro de anexos** (PDF, DOCX, XLSX, PPTX, ODT, CSV, texto) com busca no servidor e em e-mails mais antigos; **navegação entre vários anexos no mesmo modal** (estilo Gmail, com setas `←`/`→`, pré-carregamento e download/ZIP); **sincronização individual prioritária** por conta + automática em paralelo; abertura sempre com **Todas as contas** selecionado; **remoção dos WebApps** para um app mais leve e fluido |
 | **1.3.0** | **Escrita inteligente**: sugestões com **Tab** que aprendem com os seus e-mails, **Minhas frases e atalhos** (ex.: `att` + Tab), salvar trecho como frase e grupo no menu `/`; **abertura do app 46% mais leve** e editor mais ágil |
 | **1.2.9** | **Marcadores e regras aplicados no servidor de origem** (marcadores do Gmail / palavras-chave IMAP), **Mover para pasta** espelhado no servidor, **regras sincronizadas entre aparelhos**, pastas da barra lateral ocultáveis, aplicativos acima das contas e nomes de pastas traduzidos |
